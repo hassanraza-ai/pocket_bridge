@@ -5,6 +5,7 @@ import io
 import ipaddress
 import json
 import math
+import os
 from pathlib import Path
 import secrets
 import ssl
@@ -43,11 +44,13 @@ def decode(data):
 
 
 class Session:
-    def __init__(self, outputs, phone_url):
+    def __init__(self, outputs, phone_url, motion_token=None):
         self.outputs = outputs
         self.phone_url = phone_url
         self.sender = None
         self.viewers = set()
+        self.motion_clients = set()
+        self.motion_token = motion_token
         self.rotate()
 
     def rotate(self):
@@ -67,6 +70,48 @@ class Session:
             if q.full():
                 q.get_nowait()
             q.put_nowait(packet)
+
+    async def subscribe(self, request):
+        # Only local CLI clients. Keep the token out of URLs and browser pages.
+        if not self.motion_token:
+            raise web.HTTPNotFound()
+        if ("Origin" in request.headers or not secrets.compare_digest(
+                request.headers.get("Authorization", "").encode(),
+                ("Bearer " + self.motion_token).encode())):
+            raise web.HTTPForbidden()
+        if not self.sender or self.sender.closed:
+            raise web.HTTPConflict(text="Connect the phone first")
+        if len(self.motion_clients) >= 8:
+            raise web.HTTPServiceUnavailable()
+        queue = asyncio.Queue(maxsize=1)
+        self.motion_clients.add(queue)
+        ws = web.WebSocketResponse(heartbeat=10, max_msg_size=128, compress=False)
+
+        async def forward():
+            try:
+                while (packet := await queue.get()) is not None:
+                    await asyncio.wait_for(ws.send_str(packet), timeout=2)
+            finally:
+                await ws.close()
+
+        task = None
+        try:
+            await ws.prepare(request)
+            task = asyncio.create_task(forward())
+            async for _ in ws:
+                await ws.close(code=1008)
+        finally:
+            self.motion_clients.discard(queue)
+            if task:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+        return ws
+
+    def forward_motion(self, packet):
+        for queue in self.motion_clients:
+            if queue.full():
+                queue.get_nowait()
+            queue.put_nowait(packet)
 
     async def receive(self, request):
         ws = web.WebSocketResponse(max_msg_size=MAX_FRAME + 1, heartbeat=10, compress=False)
@@ -95,7 +140,9 @@ class Session:
                                for i in range(0, len(value), 2))
                     self.publish(json.dumps(dict(peak=peak / 32768)))
                 elif kind == "motion":
-                    self.publish(json.dumps(dict(motion=value)))
+                    packet = json.dumps(dict(motion=value))
+                    self.publish(packet)
+                    self.forward_motion(packet)
                 else:
                     await self.outputs.video(value)
                     self.publish(msg.data[1:])
@@ -103,6 +150,8 @@ class Session:
             return await close(ws, 1007)
         finally:
             if self.sender is ws:
+                self.forward_motion(None)
+                self.motion_clients.clear()
                 try:
                     await self.outputs.stop()
                 finally:
@@ -184,6 +233,8 @@ def app(session, origin, phone, assets=WEB):
     for path in ["/", "/style.css", "/" + side + ".js"] + (["/pcm.js"] if phone else []):
         site.router.add_get(path, asset)
     site.router.add_get("/ws", session.receive if phone else session.watch)
+    if not phone:
+        site.router.add_get("/api/v1/motion", session.subscribe)
     return site
 
 
@@ -193,7 +244,10 @@ async def main(args):
     tls.load_cert_chain(args.cert, args.key)
     url = f"https://{args.bind}:8443"
     local = "http://127.0.0.1:8765"
-    session = Session(Outputs(args.camera, args.mic, args.cable), url)
+    token = os.environ.pop("POCKETBRIDGE_MOTION_TOKEN", None)
+    if token and (len(token) < 32 or not token.isascii() or not token.isalnum()):
+        raise SystemExit("Use a random alphanumeric motion token of at least 32 characters.")
+    session = Session(Outputs(args.camera, args.mic, args.cable), url, token)
     runners = []
     try:
         for host, port, context, origin in [(args.bind, 8443, tls, url),

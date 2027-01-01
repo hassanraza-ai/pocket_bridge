@@ -3,6 +3,7 @@ import asyncio
 import ssl
 import sys
 import math
+import re
 import struct
 import tempfile
 import wave
@@ -70,6 +71,7 @@ async def run():
             await expect(sender.locator("#stop")).to_be_in_viewport()
             await expect(sender.locator("#settings")).to_be_hidden()
             await sender.evaluate("window.captured = document.querySelector('video').srcObject.getTracks()")
+            await expect(desktop.locator("#fps")).to_have_text(re.compile(r"[1-9]\d*\.\d"))
             await desktop.click("#stop")
             await expect(sender.locator("#start")).to_be_visible()
             await expect(desktop.locator("#pair")).to_be_visible()
@@ -77,6 +79,7 @@ async def run():
             await sender.fill("#code", await desktop.inner_text("#code"))
             await sender.uncheck("#motion")
             await sender.uncheck("#mic")
+            await sender.select_option("#quality", "low")
             await sender.tap("#start")
             await expect(sender.locator("#status")).to_have_text("Sharing with your computer")
             # Simulate a stalled connection without waiting for a TCP timeout.

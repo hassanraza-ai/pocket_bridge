@@ -139,3 +139,30 @@ class Stream(unittest.IsolatedAsyncioTestCase):
         await outputs.audio(bytes(1920))
         self.assertFalse(outputs.use_mic)
         driver.RawOutputStream.assert_called_once()
+
+    async def test_motion_access(self):
+        path = "/api/v1/motion"
+        token = "a" * 64
+        for origin, enabled, extra, status in [
+            (PHONE, True, {}, 404), (LOCAL, False, {}, 404),
+            (LOCAL, True, {}, 403), (LOCAL, True, {"Authorization": "Bearer bad"}, 403),
+            (LOCAL, True, {"Authorization": "Bearer " + token, "Origin": LOCAL}, 403),
+            (LOCAL, True, {"Authorization": "Bearer " + token}, 409),
+        ]:
+            self.session.motion_token = token if enabled else None
+            with self.assertRaises(WSServerHandshakeError) as err:
+                await self.clients[origin].ws_connect(path, headers={"Host": headers(origin)["Host"], **extra})
+            self.assertEqual(err.exception.status, status)
+
+    async def test_motion_isolation(self):
+        self.session.motion_token = "a" * 64
+        phone = await self.connect(PHONE, self.session.code)
+        self.assertEqual(await phone.receive_str(timeout=2), "ready")
+        feed = await self.clients[LOCAL].ws_connect("/api/v1/motion", headers={
+            "Host": headers(LOCAL)["Host"], "Authorization": "Bearer " + self.session.motion_token})
+        await phone.send_bytes(frame())
+        await phone.send_bytes(b"\x02" + bytes(1920))
+        await phone.send_bytes(b"\x03[77,1,2,3,null,5,6]")
+        self.assertEqual(await feed.receive_json(timeout=2), {"motion": [77, 1, 2, 3, None, 5, 6]})
+        await phone.close()
+        self.assertEqual((await feed.receive(timeout=2)).type, WSMsgType.CLOSE)

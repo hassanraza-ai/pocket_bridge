@@ -1,6 +1,22 @@
 const $ = id => document.getElementById(id);
 const socket = new WebSocket("ws://" + location.host + "/ws");
 let frame;
+let videoCount = 0, jpegBytes = 0, motionCount = 0, last = performance.now();
+
+function resetCounters() {
+  videoCount = jpegBytes = motionCount = 0;
+  last = performance.now();
+}
+
+setInterval(() => {
+  if ($("live").hidden) return;
+  const seconds = (performance.now() - last) / 1000;
+  if (seconds < 0.5) return;
+  $("fps").textContent = (videoCount / seconds).toFixed(1);
+  $("rate").textContent = (jpegBytes * 8 / 1e6 / seconds).toFixed(2);
+  $("hz").textContent = (motionCount / seconds).toFixed(1);
+  resetCounters();
+}, 1000);
 
 function clearPreview() {
   URL.revokeObjectURL(frame);
@@ -14,6 +30,8 @@ const axes = values => values.map(v => v == null ? "—" : v.toFixed(2)).join(" 
 
 socket.onmessage = ({ data }) => {
   if (data instanceof Blob) {
+    videoCount++;
+    jpegBytes += data.size;
     URL.revokeObjectURL(frame);
     frame = URL.createObjectURL(data.slice(0, data.size, "image/jpeg"));
     $("preview").src = frame;
@@ -28,10 +46,13 @@ socket.onmessage = ({ data }) => {
     $("status").textContent = idle ? "Waiting for phone" : "Phone connected";
     $("url").textContent = event.url;
     $("code").textContent = idle ? event.code.match(/.{4}/g).join(" ") : "";
+    resetCounters();
+    $("fps").textContent = $("rate").textContent = $("hz").textContent = "—";
     if (idle) clearPreview();
   }
   if ("peak" in event) $("level").value = event.peak;
   if (event.motion) {
+    motionCount++;
     $("acc").textContent = axes(event.motion.slice(1, 4));
     $("rot").textContent = axes(event.motion.slice(4));
   }

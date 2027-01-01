@@ -48,3 +48,7 @@ Use a shared browser sender and Python receiver for the first vertical slice. Th
 - Record OS, browser, driver, network mode and phone model for each physical test. Compare connectivity before, during and after sharing. Test cable removal, hotspot isolation, camera contention, denied permissions, locked screen, rotation and slow consumers.
 - Treat pairing credentials, captured media and sensor data as sensitive. Test hostile origins, replay, oversized messages and inactive sessions. Stop capture on errors, release devices and require fresh consent.
 - On a regression disable just the affected adapter, preserve preview and document the last working configuration. Track test evidence and pending work in PROGRESS.md with each milestone.
+
+## Development and release decisions
+
+Hardware acceptance is deferred to Hassan. Continue software implementation and automated testing independently. Keep distributable builds for all platforms, installers, APKs, release uploads, download pages and GitHub Pages deployment on hold until software development is finished and Hassan explicitly approves those steps. Software verification is separate from physical device acceptance. Track both in PROGRESS.md.

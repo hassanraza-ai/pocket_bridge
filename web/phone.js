@@ -38,10 +38,23 @@ async function camera(s) {
   canvas.width = 640;
   canvas.height = 480;
   const ctx = canvas.getContext("2d");
+  const profile = $("quality").value;
+  let quality = { auto: 0.74, low: 0.48, high: 0.88 }[profile];
+  let clearFrames = 0;
   let busy = false;
   s.frames = setInterval(() => {
     const w = preview.videoWidth, h = preview.videoHeight;
-    if (busy || !w || !h || s.socket.bufferedAmount > 32768) return;
+    if (!w || !h) return;
+    if (busy || s.socket.bufferedAmount > 32768) {
+      // Drop stale frames instead of adding delay to audio and motion.
+      if (profile === "auto") quality = Math.max(0.38, quality - 0.08);
+      clearFrames = 0;
+      return;
+    }
+    if (profile === "auto" && ++clearFrames >= 30) {
+      quality = Math.min(0.8, quality + 0.03);
+      clearFrames = 0;
+    }
     const scale = Math.min(640 / w, 480 / h);
     ctx.fillStyle = "black";
     ctx.fillRect(0, 0, 640, 480);
@@ -51,8 +64,8 @@ async function camera(s) {
     canvas.toBlob(blob => {
       busy = false;
       if (blob) send(s, 1, blob);
-    }, "image/jpeg", 0.74);
-  }, 1000 / 15);
+    }, "image/jpeg", quality);
+  }, 1000 / (profile === "low" ? 8 : 15));
 }
 
 async function capture(s, video, audio, motion) {

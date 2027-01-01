@@ -67,3 +67,13 @@ Run `python -m unittest -v`. The optional browser smoke test uses generated medi
 ### Linux device checks
 
 On a dedicated Linux test system, run `python linux_devices.py audio` with a working PulseAudio or PipeWire Pulse session and the PulseAudio utilities installed. It creates a temporary virtual microphone, sends a generated 500 Hz test signal and listens to that source only. Run `python linux_devices.py camera` with the optional camera requirements, FFmpeg and an idle v4l2loopback device. This sends a solid green frame to the virtual camera. Close call apps before starting. Neither test needs a phone. See [CI setup](.github/workflows/check.yml) for the isolated runner configuration.
+
+## Monitoring and quality profiles
+
+The dashboard estimates delivered frames per second, JPEG payload megabits per second and motion samples per second over the last display interval. These measurements exclude protocol overhead and other traffic. A slow dashboard can miss packets. Adaptive mode adjusts JPEG quality when encoding or transmission falls behind. Data saver caps video at 8 fps. Detail uses higher JPEG quality. All profiles retain 640 × 480 output and skip frames when congested.
+
+## Local motion feed
+
+Optional and off by default. Generate a fresh token with `python -c "import secrets; print(secrets.token_hex(32))"`. Set the same private value in the environment variable `POCKETBRIDGE_MOTION_TOKEN` for the receiver and the client. Never put it in a URL, shared log or config tracked in Git. Start the receiver, pair the phone with motion selected, then run `python examples/motion.py` in the second terminal.
+
+Local applications can open `ws://127.0.0.1:8765/api/v1/motion` with an `Authorization: Bearer <token>` header and no Origin header. Each text event is a JSON object with a `motion` array using the type 3 format above. Slow readers may skip samples. The socket closes when the phone disconnects. Restart the receiver without the variable to disable the endpoint. This feed omits media and pairing data. The existing dashboard still assumes a trusted single-user computer.
