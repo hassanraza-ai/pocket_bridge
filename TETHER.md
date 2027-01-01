@@ -48,10 +48,29 @@ cp -n /usr/share/applications/pocketbridge.desktop "${XDG_CONFIG_HOME:-$HOME/.co
 
 Only do this with the test package installed. The existing alpha launcher starts another mode. To undo login startup, remove the entry you added before upgrading or removing the test package. The receiver opens a terminal and waits for the tether. Leave it running, and avoid starting a second receiver.
 
+## Microphone and touchpad on Linux
+
+The launcher starts in preview mode. To use the phone as an input in other apps and control your pointer, stop the existing receiver with Ctrl+C. Check `echo "$XDG_SESSION_TYPE"`. With the new DEB installed, use **one** command.
+
+```sh
+# X11
+pocketbridge --tether --open-dashboard --mic --touchpad desktop
+
+# Wayland with access to /dev/uinput
+pocketbridge --tether --open-dashboard --mic --touchpad uinput
+```
+
+For an extracted DEB, substitute `./usb-preview/usr/lib/pocketbridge/PocketBridge` for `pocketbridge`. The microphone needs working `pactl` and `pacat`. Keep the receiver unprivileged. If the input backend is unavailable, test pairing with just `--tether --open-dashboard` first.
+
+**Scan first, then enter the code.** Scanning again clears the input. The QR identifies the PC and certificate. The separate one-use code appears beside or below it on the PC dashboard as four groups of four characters. Type all four groups in the Android pairing field below the scan buttons. Spaces are optional. The code refreshes every five minutes. Keep it private.
+
+Select **Microphone** and **Touchpad**, tap **Start sharing**, and allow Android microphone access. On your own PC, choose **Allow for this session** in the dashboard. Select PocketBridge as the recording source in your desktop app. [More on touchpad permissions](README.md#optional-touchpad).
+
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
+| Phone says Enter the 16-character code | The QR was read. Enter the separate current code from the PC after scanning, then tap Start sharing again. |
 | PC waits for a tether | Check `ip -br addr` and `ip route`. Linux must have a private IPv4 address and an on-link default gateway. Automatic detection expects one active RNDIS, CDC Ethernet or CDC NCM adapter. If ambiguous or using another driver, run `pocketbridge --tether-interface NAME --open-dashboard` with the actual tether interface. |
 | QR pairs but automatic reconnect fails | Open the Android app in the foreground. A battery saver, VPN, firewall or phone firmware can restrict inbound UDP on port 38441. Scan the current PC QR and use the code again. Check the reconnect switch. |
 | PC keeps waiting after Start | Verify that the dashboard says USB TETHER and the phone runs the matching test APK. Check phone-to-PC reachability on TCP 8443 only on the tether interface. Do not expose the port publicly. Check the current code and both clocks. |

@@ -112,11 +112,19 @@ class CableTest {
             onView(withText("Start sharing")).perform(click())
             awaitStatus("Scan the computer QR first")
             if (tether) {
+                // Preserve device choices across a scan. No permission
+                // or capture should happen while the pairing code is missing.
+                onView(withText("Microphone")).perform(scrollTo(), click())
+                onView(withText("Touchpad")).perform(scrollTo(), click())
                 scanDashboard(requireNotNull(args.getString("qr")), url)
                 awaitStatus("PC reachable")
                 onView(withText("Start sharing")).perform(click())
                 onView(withText("Enter the pairing code")).check(matches(isDisplayed()))
-                onView(withText("Cancel")).perform(click())
+                onView(withText("Enter code")).perform(click())
+                onView(withContentDescription("Pairing code")).check(matches(hasFocus())).perform(closeSoftKeyboard())
+                for (label in listOf("Microphone", "Touchpad")) {
+                    onView(withText(label)).check(matches(isChecked())).perform(scrollTo(), click())
+                }
                 onView(withContentDescription("Pairing code")).perform(scrollTo(), replaceText(code), closeSoftKeyboard())
                 onView(withText("Start sharing")).perform(click())
                 onView(withText("Choose what to share")).check(matches(isDisplayed()))
