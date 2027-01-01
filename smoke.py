@@ -38,6 +38,15 @@ async def run():
             await sender.fill("#code", await desktop.inner_text("#code"))
             await sender.check("#mic")
             await sender.check("#motion")
+            # Headless desktops have no physical motion sensors. Exercise both
+            # outcomes in the synthetic phone page without changing the app.
+            await sender.evaluate("""Object.defineProperty(DeviceMotionEvent, 'requestPermission',
+                {configurable: true, value: async () => 'denied'})""")
+            await sender.click("#start")
+            await expect(sender.locator("#status")).to_have_text("Motion access denied.")
+            await expect(desktop.locator("#pair")).to_be_visible()
+            await sender.evaluate("""Object.defineProperty(DeviceMotionEvent, 'requestPermission',
+                {configurable: true, value: async () => 'granted'})""")
             await sender.click("#start")
             await expect(sender.locator("#status")).to_have_text("Sharing with your computer")
             await desktop.wait_for_function("document.querySelector('#preview').naturalWidth === 640")
