@@ -2,7 +2,28 @@
 
 Source preview for supervised testing. Physical phone, USB cable, carrier internet, battery and long-call checks remain open. [Alpha packages and setup](docs/README.md) are for supervised testing only.
 
-## Matched development packages
+## Mouse and keyboard preview · Android and Linux
+
+[Matched test ZIP](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53144099757/artifacts/18403018937) · [Runtime 6e9d4e3](https://github.com/hassanraza-ai/pocket_bridge/commit/6e9d4e3437a6c3a2f4f0a3758606d9944eeca69f4c7c5fd3be98dd9ea1ee8474) · [Gestures and typing](PERIPHERALS.md#mouse-and-keyboard)
+
+Use this pair for **Mouse & keyboard**. Older builds do not include the new control. Sign in to GitHub and verify the checksums after extraction. The test ZIP expires January 15, 2027. The temporary Android signature may require a fresh install, which clears app data. The DEB still has the desktop2 test version. If you already have that version installed, use APT's `--reinstall` option with the new local DEB and restart the app.
+
+| Test | Observation |
+|---|---|
+| [Android 14 and installed DEB](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53144099757/job/164568252771) | The emulator selected Call and then Mouse & keyboard. It verified camera and microphone were off. A test harness approved the request through the private channel. A separate X11 window received one click, the exact test line and a separate Enter. The same run also tested audio playback, HTTPS requests during capture and idle reconnect. |
+| [GTK approval](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53143788840/job/164567257870) | A synthetic phone requested combined control. The actual GTK button approved it. A second GTK window received text and editing operations, the pointer moved and Stop ended the grant. |
+| [Linux kernel input](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53143788861/job/164567257583) | Read back mouse movement, left button press and release, Shift, A, punctuation and the left arrow. This tests the uinput path without claiming Wayland compositor compatibility. |
+| [Receiver](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53143788817/job/164567257704) and [Android JVM](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53144099713) | Checks cover wrong-scope and reused approval, invalid packets, no held modifier after simulated failure, drag timeout and separate text and Enter operations. |
+
+| Test file | SHA-256 |
+|---|---|
+| PocketBridge-Linux-AV-preview.zip | `8d0b058a5cd1847a28c915df95d6a08de269603ef38da9bd8dfadc8af68dea78` |
+| PocketBridge-USB-test-android.apk | `5bcaed55f10d12d91056d0191a19f7713f025aa44ffdb2fd88f38c161a46f51c` |
+| PocketBridge-USB-test-linux-x86_64.deb | `d86c6e817bd3192b2fdb2d8e46ce21ab8fb55bd34a702757d9b169398a881af4` |
+
+Physical gesture accuracy, keyboard layout behavior, real desktop permissions and latency during a call remain pending. The previous package's camera benchmark below was measured separately.
+
+## Previous matched development packages
 
 [Test run 53140285446](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53140285446) · [Runtime revision 58d8f15](https://github.com/hassanraza-ai/pocket_bridge/commit/58d8f154f01aa3641ce40212494a53799a2e74abda456242ae7e93ac5704ee19) · [Installation](DESKTOP.md)
 
@@ -166,6 +187,7 @@ See the [setup guide](USB.md) for temporary test artifacts. The ZIP from this ru
 | Location and battery | Browser and OS dependent | Separate opt-ins | Use browser where supported |
 | Ambient light and proximity | — | When reported by the phone and supported by the receiver | — |
 | Touchpad | Per-session PC approval | Per-session PC approval | Use browser |
+| Keyboard | — | Per-session native Linux approval | — |
 | Gamepad and PC audio | Separate opt-ins | Per-session Linux desktop permission | Use browser where supported |
 | Drawing tablet | — | Linux desktop approval | — |
 | Files and mirrored screen | Separate opt-ins | Use browser | Use browser where supported |
