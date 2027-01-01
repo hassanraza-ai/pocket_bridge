@@ -20,6 +20,8 @@ import androidx.activity.ComponentActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -68,7 +70,10 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
                 provider = camera
                 val display = Preview.Builder().build()
                 display.setSurfaceProvider(preview.surfaceProvider)
-                val analysis = ImageAnalysis.Builder().setTargetResolution(Size(640, 480))
+                val strategy = ResolutionStrategy(Size(640, 480),
+                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                val selector = ResolutionSelector.Builder().setResolutionStrategy(strategy).build()
+                val analysis = ImageAnalysis.Builder().setResolutionSelector(selector)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
                 analysis.setAnalyzer(workers) { image ->
                     try {

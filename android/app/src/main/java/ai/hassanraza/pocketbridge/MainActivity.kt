@@ -11,6 +11,8 @@ import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -46,8 +48,9 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(13, 20, 29))
             setPadding(gap, gap, gap, gap)
-            setOnApplyWindowInsetsListener { view, insets ->
-                view.setPadding(gap, gap + insets.systemWindowInsetTop, gap, gap + insets.systemWindowInsetBottom)
+            ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
+                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+                view.setPadding(gap + bars.left, gap + bars.top, gap + bars.right, gap + bars.bottom)
                 insets
             }
         }
