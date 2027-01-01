@@ -34,8 +34,8 @@ def frames():
 async def phone(client):
     sequence = list(frames())
     print("JPEG bytes", len(sequence[0]), flush=True)
-    tone = b"\x02" + b"".join(struct.pack("<h", round(10000 * math.sin(i * math.tau / 96)))
-                              for i in range(960))
+    tones = [b"\x02" + b"".join(struct.pack("<h", round(10000 * math.sin(i * math.tau / period)))
+                               for i in range(960)) for period in (96, 48)]
     while not PAIR.exists():
         await asyncio.sleep(.1)
     state = json.loads(PAIR.read_text())
@@ -53,10 +53,10 @@ async def phone(client):
                 await ws.send_bytes(data[i % len(data)])
                 i += 1
 
-        await asyncio.gather(send(30, sequence), send(50, [tone]))
+        await asyncio.gather(send(30, sequence), send(50, [tones[0]] * 50 + [tones[1]] * 50))
 
 
-async def browser():
+async def browser(mark):
     # The production dashboard disallows capture by design. Use a separate
     # loopback origin like a conferencing website, with normal browser devices.
     async def index(request):
@@ -73,6 +73,7 @@ async def browser():
             try:
                 page = await chrome.new_page(permissions=["camera", "microphone"])
                 page.on("console", lambda msg: print("Browser", msg.text, flush=True))
+                await page.expose_function("markSteady", mark)
                 await page.goto("http://127.0.0.1:9876")
                 return await asyncio.wait_for(
                     page.evaluate(Path(__file__).with_suffix(".js").read_text()), 38)
@@ -131,7 +132,11 @@ async def pc(client):
             await asyncio.wait_for(ready.wait(), 12)
             assert not last["unavailable"], last
             network = asyncio.create_task(fetch())
-            result = await browser()
+            baseline = {}
+            def mark():
+                baseline.update(last["deviceDrops"])
+                print("Drops through warm-up", baseline, flush=True)
+            result = await browser(mark)
             DONE.touch()
             requests = await network
             print("Browser measurement", json.dumps(result), flush=True)
@@ -139,6 +144,10 @@ async def pc(client):
             assert requests >= 60 and before == route()
             assert result["width"] == 1280 and result["height"] == 720
             assert result["fps"] >= 29 and result["p95GapMs"] <= 50 and result["maxGapMs"] < 250
+            steady = {k: n - baseline[k] for k, n in last["deviceDrops"].items()}
+            print("Steady drops", steady, flush=True)
+            assert steady["audio"] <= 5 and steady["video"] <= 6
+            assert result["transitions"] >= 18
             assert result["probes"] >= 150 and result["audible"] >= .95 * result["probes"]
             assert not last["unavailable"]
             for _ in range(50):

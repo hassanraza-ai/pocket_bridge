@@ -24,15 +24,21 @@ async () => {
   const source = audio.createMediaStreamSource(stream);
   source.connect(detector);
   const bins = new Float32Array(detector.frequencyBinCount);
-  let audible = 0, probes = 0, last = -1, fresh = 0, reads = 0;
+  let audible = 0, probes = 0, transitions = 0, lastTone = 0, last = -1, fresh = 0, reads = 0;
   const gaps = [];
   try {
-    await wait(1000);
+    await wait(2000);
+    await window.markSteady();
     const timer = setInterval(() => {
       detector.getFloatFrequencyData(bins);
       const peak = Math.max(...bins);
       const hz = bins.indexOf(peak) * audio.sampleRate / detector.fftSize;
-      if (peak > -48 && Math.abs(hz - 500) < 15) audible++;
+      const tone = [500, 1000].find(f => Math.abs(f - hz) < 15);
+      if (peak > -48 && tone) {
+        audible++;
+        if (lastTone && tone !== lastTone) transitions++;
+        lastTone = tone;
+      }
       probes++;
     }, 100);
     const start = performance.now();
@@ -57,8 +63,8 @@ async () => {
     clearInterval(timer);
     const seconds = (performance.now() - start) / 1000;
     gaps.sort((a,b) => a-b);
-    return {width, height, frameRate, seconds, reads, fresh, fps: fresh / seconds,
-            p95GapMs: gaps[Math.floor(gaps.length * .95)], maxGapMs: Math.max(...gaps), audible, probes};
+    return {width, height, frameRate, seconds, reads, fresh, fps: (fresh - 1) / seconds,
+            p95GapMs: gaps[Math.floor(gaps.length * .95)], maxGapMs: Math.max(...gaps), audible, probes, transitions};
   } finally {
     stream.getTracks().forEach(t => t.stop());
     await reader.cancel();

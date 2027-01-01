@@ -55,15 +55,23 @@ class Outputs:
 
     def _start_audio(self):
         name = f"pocketbridge_{os.getpid()}"
-        self.modules.append(pulse("load-module", "module-null-sink", f"sink_name={name}",
-                                  "channels=1", "channel_map=mono", "rate=48000"))
+        sink = ("load-module", "module-null-sink", f"sink_name={name}",
+                "channels=1", "channel_map=mono", "rate=48000")
+        # PulseAudio's default null sink can buffer two seconds before the
+        # first reader attaches. Ask for the 50 ms no-rewind implementation.
+        try:
+            module = pulse(*sink, "norewinds=true")
+        except subprocess.CalledProcessError:
+            # Some Pulse-compatible servers lack this module option.
+            module = pulse(*sink)
+        self.modules.append(module)
         self.modules.append(pulse("load-module", "module-remap-source",
                                   f"master={name}.monitor", f"source_name={name}_mic",
                                   "source_properties=device.description=PocketBridge"))
         self.player = subprocess.Popen(
             ["pacat", "--playback", "--raw", "--format=s16le", "--rate=48000",
-             "--channels=1", "--latency-msec=60", "--device=" + name],
-            stdin=subprocess.PIPE, env=host_env())
+             "--channels=1", "--latency-msec=40", "--process-time-msec=10", "--device=" + name],
+            stdin=subprocess.PIPE, pipesize=4096, env=host_env())
 
     def _write(self, data):
         if self.cable is not None:
@@ -175,10 +183,15 @@ class DeviceQueues:
             queue = self.pending[kind]
             while not queue.empty():
                 queue.get_nowait()
-            queue.put_nowait(None)
+            if not self.workers[kind].done():
+                queue.put_nowait(None)
         # Let in-flight writes finish before closing their native handles.
         await asyncio.gather(*self.workers.values())
         self.workers.clear()
+        # A worker can fail during its last write and leave a stop marker behind.
+        for queue in self.pending.values():
+            while not queue.empty():
+                queue.get_nowait()
         try:
             await self.backend.stop()
         finally:
