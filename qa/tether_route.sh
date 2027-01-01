@@ -4,6 +4,8 @@ set -euo pipefail
 temp=$(mktemp -d)
 runner=$(id -un)
 python=$(command -v python)
+script=qa/tether_route.py
+if [[ "${1:-}" == av ]]; then script=qa/av_browser.py; fi
 cleanup() {
     for ns in pbpc pbphone pbup; do
         sudo ip netns pids "$ns" | xargs -r sudo kill || true
@@ -30,7 +32,7 @@ sudo ip netns exec pbphone sysctl -qw net.ipv4.ip_forward=1
 sudo ip -n pbpc route add default via 192.168.42.1
 sudo ip -n pbup route add 192.168.42.0/24 via 198.51.100.1
 run_peer() {
-    sudo ip netns exec "$1" sudo -u "$runner" env LD_LIBRARY_PATH="$(dirname "$python")/../lib" "$python" qa/tether_route.py "$1" "$temp"
+    sudo ip netns exec "$1" sudo -u "$runner" env XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" LD_LIBRARY_PATH="$(dirname "$python")/../lib" "$python" "$script" "$1" "$temp"
 }
 run_peer pbup &
 up=$!

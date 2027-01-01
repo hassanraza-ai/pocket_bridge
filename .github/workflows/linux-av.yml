@@ -1,0 +1,62 @@
+name: Linux browser camera and microphone
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['bridge.py', 'outputs.py', 'linux_av.py', 'qa/av_browser.*', 'qa/tether_route.*', '.github/workflows/linux-av.yml']
+permissions:
+  contents: read
+jobs:
+  capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [pulse, pipewire]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Set up browser, audio server and exclusive virtual camera
+        run: |
+          python -m pip install -r requirements-camera.txt playwright
+          google-chrome --version
+          sudo apt-get update -qq
+          if [[ "${{ matrix.server }}" == pulse ]]; then
+            sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          else
+            sudo apt-get install -y --no-install-recommends pipewire pipewire-pulse wireplumber pulseaudio-utils dbus-daemon
+          fi
+          sudo apt-get install -y --no-install-recommends "linux-headers-$(uname -r)" v4l2loopback-dkms
+          sudo modprobe v4l2loopback devices=1 exclusive_caps=1 video_nr=42 card_label=PocketBridge
+          sudo udevadm settle
+          sudo chown "$(id -u)" /dev/video42
+          cat /sys/devices/virtual/video4linux/video42/name
+      - name: Measure distinct 720p frames and 500 Hz tone during routed requests
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          if [[ "${{ matrix.server }}" == pulse ]]; then
+            pulseaudio --daemonize=yes --exit-idle-time=-1 -n -L module-native-protocol-unix
+            trap 'pulseaudio --kill' EXIT
+            bash qa/tether_route.sh av
+          else
+            dbus-run-session -- bash -eu -c '
+              pipewire &
+              server=$!
+              wireplumber &
+              manager=$!
+              pipewire-pulse &
+              compat=$!
+              trap "kill $compat $manager $server || true" EXIT
+              for attempt in {1..40}; do
+                if pactl info 2>/dev/null | grep -q PipeWire && wpctl status >/dev/null 2>&1; then break; fi
+                sleep 0.25
+              done
+              pactl info | grep PipeWire
+              bash qa/tether_route.sh av
+            '
+          fi
