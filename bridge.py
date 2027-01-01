@@ -71,6 +71,7 @@ class Session:
         self.phone_url = phone_url
         self.qr_url = phone_url
         self.sender = None
+        self.connecting = 0
         self.viewers = set()
         self.motion_clients = set()
         self.motion_token = motion_token
@@ -157,8 +158,19 @@ class Session:
                 pass
 
     async def receive(self, request):
-        ws = web.WebSocketResponse(max_msg_size=MAX_FRAME + 1, heartbeat=10, compress=False)
-        await ws.prepare(request)
+        if self.connecting >= 8:
+            raise web.HTTPServiceUnavailable()
+        self.connecting += 1
+        ws = web.WebSocketResponse(max_msg_size=MAX_FRAME + 1, heartbeat=10, compress=False,
+                                   timeout=2)
+        try:
+            await ws.prepare(request)
+            try:
+                msg = await ws.receive(timeout=10)
+            except TimeoutError:
+                return await close(ws, 1008)
+        finally:
+            self.connecting -= 1
 
         def expire_game():
             if self.sender is ws:
@@ -166,8 +178,8 @@ class Session:
                 asyncio.create_task(ws.close(code=1008))
 
         try:
-            msg = await ws.receive(timeout=10)
-            if (msg.type != WSMsgType.TEXT or self.sender or time.monotonic() >= self.expires
+            if (msg.type != WSMsgType.TEXT or len(msg.data) != 16
+                    or self.sender or time.monotonic() >= self.expires
                     or not secrets.compare_digest(msg.data.encode(), self.code.encode())):
                 return await close(ws, 1008)
             self.pad.reset()
@@ -390,6 +402,10 @@ def app(session, origin, phone, assets=WEB):
         name = request.path[1:] or side + ".html"
         headers = {
             "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+            "Cross-Origin-Resource-Policy": "same-origin",
+            "Permissions-Policy": ("display-capture=()" if phone else
+                                   "camera=(), microphone=(), geolocation=(), accelerometer=(), gyroscope=()"),
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "default-src 'self'; img-src 'self' blob:; "
                                        "media-src 'self' blob:; frame-ancestors 'none'; "

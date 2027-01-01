@@ -564,3 +564,38 @@ class Stream(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(devices.drops["audio"], 1)
         backend.audio.assert_awaited_once_with(10)
         await devices.stop()
+
+    async def test_pending_handshakes_bounded(self):
+        pending = [await self.connect(PHONE) for _ in range(8)]
+        with self.assertRaises(WSServerHandshakeError) as error:
+            await self.connect(PHONE)
+        self.assertEqual(error.exception.status, 503)
+        await pending.pop().close()
+        async with asyncio.timeout(2):
+            while self.session.connecting == 8:
+                await asyncio.sleep(.01)
+        phone = await self.connect(PHONE, self.session.code)
+        self.assertEqual(await phone.receive_str(timeout=2), "ready")
+        await phone.close()
+        for ws in pending:
+            await ws.close()
+
+    async def test_browser_policy(self):
+        for origin, denied in [(PHONE, "display-capture=()"), (LOCAL, "camera=()")]:
+            response = await self.clients[origin].get("/", headers=headers(origin))
+            self.assertIn(denied, response.headers["Permissions-Policy"])
+            self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
+            self.assertEqual(response.headers["Cross-Origin-Resource-Policy"], "same-origin")
+            self.assertIn("frame-ancestors 'none'", response.headers["Content-Security-Policy"])
+
+    async def test_reject_oversized_and_rotate(self):
+        code = self.session.code
+        phone = await self.connect(PHONE, code)
+        await phone.receive_str(timeout=2)
+        await phone.send_bytes(b"\x01" + bytes(512 * 1024 + 32))
+        self.assertEqual((await phone.receive(timeout=3)).data, 1009)
+        async with asyncio.timeout(2):
+            while self.session.sender is not None:
+                await asyncio.sleep(.01)
+        self.assertNotEqual(code, self.session.code)
+        self.out.video.assert_not_awaited()

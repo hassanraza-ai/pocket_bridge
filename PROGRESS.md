@@ -94,3 +94,9 @@ Forty Linux in-memory tests passed, covering gamepad input before consent, stale
 [Loopback measurements and codec comparison](PERFORMANCE.md) cover three 30-second trials and four FFmpeg encoder settings. Forty-two in-memory tests passed on Linux after adding isolated output queues, including slow-camera and stale-audio cases. The [isolated pointer test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076527843) passed after the shared input consent refactor.
 
 Two older browser checks failed. Camera assertions now select the local preview directly. Pre-pairing file selection now retains a File object instead of relying on a second input's FileList after the original is cleared. A new assertion checks the selection before an offer.
+
+The [browser rerun](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076964471/job/164357495131) passed with camera preview, byte-for-byte file transfer, gamepad approval and revocation, generated WebRTC screen and sound, audio-only track isolation and WebKit capture. [Windows](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076964471/job/164357495159), [Ubuntu](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076964471/job/164357495140), [Linux virtual devices and codec probe](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076964471/job/164357495307) and [PipeWire](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076964471/job/164357494826) passed at the same revision.
+
+## Review of connection limits
+
+Added a cap on pending pairing attempts, a bounded sender close wait and separate browser permission policies. Forty-five local tests passed including oversized-frame disconnect and credential rotation. The temporary-file TLS handshake test also runs on the hosted OS matrix.
