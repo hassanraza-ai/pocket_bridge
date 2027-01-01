@@ -44,7 +44,7 @@ EOF
 chmod +x "$root/AppRun"
 curl -fsSL --retry 3 -o work/runtime https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
 echo "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46  work/runtime" | sha256sum -c -
-mksquashfs "$root" work/fs.squashfs -all-root -noappend -no-progress -comp xz -b 1M
+mksquashfs "$root" work/fs.squashfs -all-root -noappend -no-progress -comp zstd -b 1M
 cat work/runtime work/fs.squashfs > "packages/$base.AppImage"
 chmod +x "packages/$base.AppImage"
 "packages/$base.AppImage" --appimage-extract >/dev/null
