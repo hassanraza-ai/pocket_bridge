@@ -84,3 +84,7 @@ The [motion graph browser test](https://github.com/hassanraza-ai/pocket_bridge/a
 ## Screen and audio from the PC
 
 Opt-in, dedicated WebRTC sessions for browser screen mirroring and audio playback. The desktop controls source selection, the phone controls unmuting and the receiver routes one offer and answer per session. Thirty-two in-memory tests passed on Linux, including disabled mode, stale and repeated offers, isolation from other features and disconnect behavior. Real device audio routing and browser capture permissions remain unverified. Display mirroring does not provide an independent extended monitor.
+
+## Browser controller
+
+Forty Linux in-memory tests passed, covering gamepad input before consent, stale approval, loss of the owner, the 500 ms report timeout, cross-mode rejection, malformed packets and Linux/Windows adapter mappings with mocked device libraries. The Chromium test now selects the camera preview explicitly because the phone page also has a remote screen player. Driver compatibility and real device ergonomics are unverified.

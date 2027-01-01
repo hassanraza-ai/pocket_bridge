@@ -23,7 +23,9 @@ async def run():
     phone = "https://127.0.0.1:8443"
     local = "http://127.0.0.1:8765"
     pointer = Mock()
-    session = Session(Outputs(), phone, pointer=lambda: pointer, files=True, display=True)
+    gamepad = Mock()
+    session = Session(Outputs(), phone, pointer=lambda: pointer, files=True, display=True,
+                      gamepad=lambda: gamepad)
     session.qr_url = pairing_url(phone, Path(sys.argv[1]).read_text())
     runners = []
     audio = tempfile.TemporaryDirectory()
@@ -94,7 +96,7 @@ async def run():
             await expect(desktop.locator("#axis0")).to_have_text("Alpha")
             await expect(sender.locator("#stop")).to_be_in_viewport()
             await expect(sender.locator("#settings")).to_be_hidden()
-            await sender.evaluate("window.captured = document.querySelector('video').srcObject.getTracks()")
+            await sender.evaluate("window.captured = document.querySelector('#preview').srcObject.getTracks()")
             await expect(desktop.locator("#fps")).to_have_text(re.compile(r"[1-9]\d*\.\d"))
             await desktop.click("#stop")
             await expect(sender.locator("#start")).to_be_visible()
@@ -151,6 +153,21 @@ async def run():
             await expect(sender.locator("#start")).to_be_visible()
             await expect(desktop.locator("#pair")).to_be_visible()
             await sender.fill("#code", await desktop.inner_text("#code"))
+            await sender.check("#game")
+            await sender.tap("#start")
+            await expect(desktop.locator("#prompt")).to_contain_text("gamepad")
+            await expect(sender.locator("#controller")).to_be_hidden()
+            await desktop.click("#allow")
+            await sender.tap('[data-key="1"]')
+            async with asyncio.timeout(3):
+                while not any(c.args == (1, 0, 0) for c in gamepad.apply.call_args_list):
+                    await asyncio.sleep(.025)
+                while gamepad.apply.call_args.args != (0, 0, 0):
+                    await asyncio.sleep(.025)
+            await desktop.click("#deny")
+            await expect(sender.locator("#controller")).to_be_hidden()
+            await expect(desktop.locator("#pair")).to_be_visible()
+            gamepad.close.assert_called_once()
             await check_screen(desktop, sender)
             await sender.fill("#code", await desktop.inner_text("#code"))
             await sender.check("#camera")
@@ -159,7 +176,7 @@ async def run():
             await expect(sender.locator("#status")).to_have_text("Sharing with your computer")
             # Simulate a stalled connection without waiting for a TCP timeout.
             await sender.evaluate("""() => {
-              window.captured = document.querySelector('video').srcObject.getTracks();
+              window.captured = document.querySelector('#preview').srcObject.getTracks();
               const send = WebSocket.prototype.send;
               WebSocket.prototype.send = function(data) {
                 if (data !== "ping") send.call(this, data);

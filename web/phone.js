@@ -2,8 +2,13 @@ const $ = id => document.getElementById(id);
 const statusText = text => { $("status").textContent = text; };
 const preview = $("preview");
 let current;
-$("display").checked = false;
-$("display").onchange = () => { $("peripherals").hidden = $("display").checked; };
+$("display").checked = $("game").checked = false;
+for (const mode of ["display", "game"]) {
+  $(mode).onchange = () => {
+    $(mode === "game" ? "display" : "game").checked = false;
+    $("peripherals").hidden = $(mode).checked;
+  };
+}
 $("files").checked = false;
 $("files").onchange = () => {
   $("chooseEarly").hidden = !$("files").checked;
@@ -23,6 +28,10 @@ function stop(reason) {
   if (!s) return;
   current = null;
   mirror.close();
+  clearInterval(s.reports);
+  $("game").checked = false;
+  $("controller").hidden = true;
+  resetController();
   $("display").checked = $("peripherals").hidden = false;
   filePanel.close();
   $("files").checked = false;
@@ -142,17 +151,18 @@ async function capture(s, video, audio, motion) {
 $("start").onclick = async () => {
   const code = $("code").value.replace(/\s/g, "").toLowerCase();
   const display = $("display").checked;
-  const selected = id => !display && $(id).checked;
+  const game = $("game").checked;
+  const selected = id => !display && !game && $(id).checked;
   const video = selected("camera"), audio = selected("mic"), motion = selected("motion");
   if (!/^[a-f0-9]{16}$/.test(code)) return statusText("Enter all 16 characters of the code.");
   const files = selected("files");
   const touch = selected("touch"), geo = selected("geo"), battery = selected("battery");
   if (files && touch) return statusText("Use separate sessions for file transfer and pointer control.");
-  if (!video && !audio && !motion && !touch && !geo && !battery && !files && !display) return statusText("Choose at least one item.");
+  if (!video && !audio && !motion && !touch && !geo && !battery && !files && !display && !game) return statusText("Choose at least one item.");
   const precise = geo && $("precise").checked;
   const s = current = { touch };
   $("settings").hidden = $("start").hidden = true;
-  $("active").textContent = [display && "Receive from PC", video && "Camera", audio && "Microphone", motion && "Motion", touch && "Touchpad",
+  $("active").textContent = [game && "Gamepad", display && "Receive from PC", video && "Camera", audio && "Microphone", motion && "Motion", touch && "Touchpad",
     geo && (precise ? "Precise location requested" : "Approximate location"), battery && "Battery", files && "Files"]
     .filter(Boolean).join(" · ");
   $("active").hidden = false;
@@ -176,6 +186,14 @@ $("start").onclick = async () => {
     ws.onopen = () => { if (current === s) ws.send(code); };
     ws.onmessage = async e => {
       if (s !== current) return;
+      if (game && e.data === "game:off") return stop("Start the receiver with --gamepad first.");
+      if (game && e.data === "game:on") {
+        statusText("Gamepad connected");
+        $("controller").hidden = false;
+        s.reports = setInterval(() => reportController(s), 50);
+        reportController(s);
+        return;
+      }
       if (display && typeof e.data === "string" && e.data.startsWith("display:")) {
         if (e.data === "display:off") return stop("Enable --display on the receiver first.");
         if (e.data.startsWith("display:offer:")) {
@@ -208,6 +226,11 @@ $("start").onclick = async () => {
         if (ws.readyState === WebSocket.OPEN) ws.send("ping");
       }, 5000);
       try {
+        if (game) {
+          statusText("Allow gamepad input on the computer to continue.");
+          ws.send("game:request");
+          return;
+        }
         if (display) {
           statusText("Choose what to share on the computer.");
           ws.send("display:request");
@@ -242,6 +265,7 @@ $("start").onclick = async () => {
       }
     };
     ws.onclose = e => {
+      if (s === current && game && s.keepalive) return stop("Gamepad disconnected, unavailable or denied.");
       if (s === current) stop(e.code === 1008 ? "Check the current pairing code." : "Disconnected.");
     };
   } catch (err) {
@@ -277,3 +301,70 @@ $("left").onclick = () => pointer(2);
 $("right").onclick = () => pointer(3);
 $("up").onclick = () => pointer(1, 0, 1);
 $("down").onclick = () => pointer(1, 0, -1);
+
+
+const held = new Map();
+const stick = $("stick");
+let stickPointer, axisX = 0, axisY = 0;
+function reportController(s) {
+  if (!s?.reports || current !== s) return;
+  let mask = 0;
+  for (const key of held.values()) mask |= Number(key.dataset.key);
+  if (s.socket.bufferedAmount > 512) return stop("Gamepad connection stalled.");
+  send(s, 7, new Int8Array([mask, axisX, axisY]));
+}
+
+function resetController() {
+  for (const key of held.values()) key.classList.remove("held");
+  held.clear();
+  stickPointer = undefined;
+  axisX = axisY = 0;
+  stick.firstElementChild.style.transform = "";
+}
+
+$("controller").oncontextmenu = e => e.preventDefault();
+for (const key of document.querySelectorAll("[data-key]")) {
+  key.onpointerdown = e => {
+    if (!current?.reports) return;
+    key.setPointerCapture(e.pointerId);
+    held.set(e.pointerId, key);
+    key.classList.add("held");
+    reportController(current);
+  };
+  key.onlostpointercapture = key.onpointerup = key.onpointercancel = e => {
+    if (!held.delete(e.pointerId)) return;
+    if (![...held.values()].includes(key)) key.classList.remove("held");
+    reportController(current);
+  };
+}
+stick.onpointerdown = e => {
+  if (stickPointer !== undefined || !current?.reports) return;
+  stick.setPointerCapture(e.pointerId);
+  stickPointer = e.pointerId;
+  stick.onpointermove(e);
+  reportController(current);
+};
+stick.onpointermove = e => {
+  if (e.pointerId !== stickPointer) return;
+  const box = stick.getBoundingClientRect();
+  const radius = box.width * .32;
+  const x = e.clientX - box.left - box.width / 2;
+  const y = e.clientY - box.top - box.height / 2;
+  const scale = 1 / Math.max(radius, Math.hypot(x, y), 1);
+  axisX = Math.round(127 * x * scale);
+  axisY = Math.round(127 * y * scale);
+  stick.firstElementChild.style.transform = "translate(" + (radius * x * scale) + "px," + (radius * y * scale) + "px)";
+};
+stick.onlostpointercapture = stick.onpointerup = stick.onpointercancel = e => {
+  if (e.pointerId !== stickPointer) return;
+  stickPointer = undefined;
+  axisX = axisY = 0;
+  stick.firstElementChild.style.transform = "";
+  reportController(current);
+};
+window.addEventListener("blur", () => {
+  if (current?.reports) {
+    resetController();
+    reportController(current);
+  }
+});

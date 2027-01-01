@@ -1,5 +1,6 @@
 """Local receiver setup checks. Never opens a capture device or accepts a connection."""
 import importlib.util
+import os
 from pathlib import Path
 import shutil
 import socket
@@ -57,6 +58,21 @@ def check(args, tls, pem):
             except OSError as exc:
                 report(f"Bind {address}:{port}", str(exc))
 
+    optional = set()
+    if args.touchpad == "desktop":
+        optional.add("pynput")
+        if sys.platform.startswith("linux") and os.environ.get("XDG_SESSION_TYPE") == "wayland":
+            report("Desktop pointer", "Select --touchpad uinput for Wayland")
+    if "uinput" in (args.touchpad, args.gamepad):
+        optional.add("evdev")
+        report("Linux uinput access", None if sys.platform.startswith("linux")
+               and os.access("/dev/uinput", os.W_OK) else "Requires Linux with user access to /dev/uinput")
+    if args.gamepad == "xbox":
+        optional.add("vgamepad")
+        report("Windows gamepad platform", None if sys.platform == "win32" else "Requires Windows")
+    for package in sorted(optional):
+        report(package, None if importlib.util.find_spec(package) else
+               "Optional module unavailable. Review device prerequisites in README.md")
     if args.camera:
         for package in ["numpy", "pyvirtualcam"]:
             report(package, None if importlib.util.find_spec(package) else

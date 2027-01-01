@@ -23,6 +23,7 @@
     <fieldset id="settings">
       <label>Pairing code<input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="From your computer"></label>
       <label><input type="checkbox" id="display" autocomplete="off"> Receive PC screen or audio</label>
+      <label><input type="checkbox" id="game" autocomplete="off"> Use as gamepad</label>
       <div id="peripherals">
       <label><input type="checkbox" id="camera" checked> Camera</label>
       <select aria-label="Camera lens" id="lens">
@@ -52,6 +53,19 @@
     </fieldset>
     <button id="start">Start sharing</button>
     <p id="controlStatus" role="status" hidden></p>
+    <section id="controller" hidden>
+      <div class="shoulders">
+        <button data-key="64">LT</button><button data-key="16">LB</button>
+        <button data-key="32">RB</button><button data-key="128">RT</button>
+      </div>
+      <div class="controls">
+        <div id="stick" aria-label="Left stick"><i></i></div>
+        <div class="face">
+          <button data-key="8">Y</button><button data-key="4">X</button>
+          <button data-key="2">B</button><button data-key="1">A</button>
+        </div>
+      </div>
+    </section>
     <section id="pad" hidden>
       <div id="surface">Slide to move</div>
       <div class="padButtons">

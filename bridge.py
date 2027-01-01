@@ -17,6 +17,7 @@ from PIL import Image
 
 from outputs import Outputs
 from touchpad import Touchpad
+from gamepad import Gamepad, LinuxGamepad, WindowsGamepad
 from transfer import Relay
 
 WEB = Path(__file__).parent / "web"
@@ -64,7 +65,8 @@ def decode(data):
 
 
 class Session:
-    def __init__(self, outputs, phone_url, motion_token=None, pointer=None, files=False, display=False):
+    def __init__(self, outputs, phone_url, motion_token=None, pointer=None, files=False, display=False,
+                 gamepad=None):
         self.outputs = outputs
         self.phone_url = phone_url
         self.qr_url = phone_url
@@ -73,6 +75,7 @@ class Session:
         self.motion_clients = set()
         self.motion_token = motion_token
         self.pad = Touchpad(pointer)
+        self.game = Gamepad(gamepad)
         self.display_enabled = display
         self.display_id = None
         self.presenter = None
@@ -89,7 +92,7 @@ class Session:
         if not self.sender and time.monotonic() >= self.expires:
             self.rotate()
         return json.dumps(dict(url=self.phone_url, code=None if self.sender else self.code,
-                               display=self.display_id,
+                               display=self.display_id, game=self.game.status(),
                                fileToken=self.relay.tokens.get(False) if self.relay else None,
                                touch=self.pad.status(), pairing=self.qr_url if not self.sender else None))
 
@@ -156,12 +159,19 @@ class Session:
     async def receive(self, request):
         ws = web.WebSocketResponse(max_msg_size=MAX_FRAME + 1, heartbeat=10, compress=False)
         await ws.prepare(request)
+
+        def expire_game():
+            if self.sender is ws:
+                self.game.revoke()
+                asyncio.create_task(ws.close(code=1008))
+
         try:
             msg = await ws.receive(timeout=10)
             if (msg.type != WSMsgType.TEXT or self.sender or time.monotonic() >= self.expires
                     or not secrets.compare_digest(msg.data.encode(), self.code.encode())):
                 return await close(ws, 1008)
             self.pad.reset()
+            self.game.reset()
             self.sender = ws
             self.publish(None)
             await ws.send_str("ready")
@@ -172,6 +182,22 @@ class Session:
                     break
                 if msg.type == WSMsgType.TEXT and msg.data == "ping":
                     await ws.send_str("pong")
+                    continue
+                if self.game.requested:
+                    if msg.type != WSMsgType.BINARY or self.game.owner is None:
+                        return await close(ws, 1008)
+                    try:
+                        self.game.dispatch(msg.data, expire_game)
+                    except ValueError:
+                        return await close(ws, 1007)
+                    except Exception:
+                        return await close(ws, 1011)
+                    continue
+                if msg.type == WSMsgType.TEXT and msg.data == "game:request":
+                    if not first_payload or self.display_id or not self.game.request():
+                        await ws.send_str("game:off")
+                        return await close(ws, 1008)
+                    self.publish(None)
                     continue
                 if self.display_id:
                     if (msg.type == WSMsgType.TEXT and msg.data.startswith("display:answer:v=0")
@@ -242,6 +268,7 @@ class Session:
                 self.display_id = self.presenter = None
                 self.answered = False
                 self.pad.revoke()
+                self.game.revoke()
                 relay, self.relay = self.relay, None
                 if relay:
                     await relay.stop()
@@ -297,6 +324,19 @@ class Session:
                         continue
                     self.presenter = ws
                     await self.sender.send_str("display:offer:" + sdp)
+                elif msg.data == "game:deny" and self.game.status():
+                    self.game.revoke()
+                    await self.sender.close()
+                elif msg.data.startswith("game:allow:"):
+                    try:
+                        accepted = self.game.approve(queue, msg.data.removeprefix("game:allow:"))
+                    except Exception as exc:
+                        print("Gamepad unavailable:", exc)
+                        await self.sender.close()
+                        continue
+                    if accepted:
+                        self.publish(None)
+                        await self.sender.send_str("game:on")
                 elif msg.data == "touch:deny" and self.pad.status():
                     await self.revoke_pad()
                 elif msg.data.startswith("touch:allow:"):
@@ -311,6 +351,9 @@ class Session:
                         await self.sender.send_str("touch:on")
         finally:
             self.viewers.discard(queue)
+            if self.game.owner is queue and self.sender:
+                self.game.revoke()
+                await self.sender.close()
             if self.presenter is ws and self.sender:
                 await self.sender.close()
             if self.pad.owner is queue:
@@ -403,7 +446,9 @@ async def main(args):
         raise SystemExit("Use a random alphanumeric motion token of at least 32 characters.")
     from touchpad import Pointer, LinuxPointer
     pointer = {"desktop": Pointer, "uinput": LinuxPointer}.get(args.touchpad)
-    session = Session(Outputs(args.camera, args.mic, args.cable), url, token, pointer, args.files, args.display)
+    gamepad = {"uinput": LinuxGamepad, "xbox": WindowsGamepad}.get(args.gamepad)
+    session = Session(Outputs(args.camera, args.mic, args.cable), url, token, pointer,
+                      args.files, args.display, gamepad)
     session.qr_url = pairing_url(url, pem)
     runners = []
     try:
@@ -434,6 +479,7 @@ if __name__ == "__main__":
     parser.add_argument("--check", action="store_true", help="check setup and exit before serving")
     parser.add_argument("--open-dashboard", action="store_true", help="open the local dashboard on startup")
     parser.add_argument("--display", action="store_true", help="allow phone requests for PC display or audio")
+    parser.add_argument("--gamepad", choices=["uinput", "xbox"], help="allow virtual gamepad requests")
     parser.add_argument("--files", action="store_true", help="allow browser file offers")
     parser.add_argument("--touchpad", choices=["desktop", "uinput"], help="allow local touchpad requests")
     parser.add_argument("--camera", action="store_true", help="feed an installed virtual camera")

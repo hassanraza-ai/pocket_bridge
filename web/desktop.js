@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const socket = new WebSocket("ws://" + location.host + "/ws");
-let frame, request;
+let frame, request, control;
 let videoCount = 0, jpegBytes = 0, motionCount = 0, last = performance.now();
 
 function resetCounters() {
@@ -61,14 +61,21 @@ socket.onmessage = ({ data }) => {
     const idle = !!event.code;
     filePanel.connect(event.fileToken);
     mirror.present(socket, event.display);
-    const allowed = event.touch === "active";
-    request = allowed ? null : event.touch;
-    $("consent").hidden = !event.touch;
-    $("prompt").textContent = allowed ? "Phone controls the pointer" : "Allow touchpad control?";
+    control = event.game ? "game" : "touch";
+    const grant = event.game || event.touch;
+    const allowed = grant === "active";
+    request = allowed ? null : grant;
+    $("consent").hidden = !grant;
+    $("prompt").textContent = event.game
+      ? (allowed ? "Gamepad connected" : "Allow a virtual gamepad?")
+      : (allowed ? "Phone controls the pointer" : "Allow touchpad control?");
+    $("scope").textContent = event.game
+      ? "The phone can control apps that accept gamepad input. Close this tab to revoke access."
+      : "This lets the paired phone move, scroll and click anywhere on this computer.";
     $("allow").hidden = allowed;
     $("deny").textContent = allowed ? "Revoke control" : "Deny";
     $("pair").hidden = !idle;
-    $("live").hidden = idle || !!event.display;
+    $("live").hidden = idle || !!event.display || !!event.game;
     $("stop").hidden = idle;
     $("status").textContent = idle ? "Waiting for phone" : "Phone connected";
     $("url").textContent = event.url;
@@ -113,9 +120,9 @@ socket.onclose = () => {
 };
 
 $("allow").onclick = () => {
-  if (request) socket.send("touch:allow:" + request);
+  if (request) socket.send(control + ":allow:" + request);
 };
-$("deny").onclick = () => socket.send("touch:deny");
+$("deny").onclick = () => socket.send(control + ":deny");
 
 // Use reception time for the horizontal axis. Phone timestamps use another clock.
 const historyPoints = [];

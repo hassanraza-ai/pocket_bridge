@@ -25,3 +25,7 @@ Run once per device pair and connection mode. Start with Android Chrome and Linu
 ## Record
 
 For each row use pass, fail, unavailable or untested. Include the first failing step, exact non-sensitive error and time to recovery. A LAN pass does not establish USB support. A local dashboard preview does not establish OS device support.
+
+### Optional virtual gamepad
+
+On a host with trusted prerequisites, select a receiver backend and use a controller settings panel. Verify no device appears before approval. Test the stick corners, simultaneous buttons and release, then disconnect the network while holding a button. Check neutral state and removal. Reconnect with a new code and verify a fresh approval is required. Repeat with the dashboard closed. Record Linux input events or Windows controller state without other applications accepting input.

@@ -122,3 +122,13 @@ Start the receiver with `--display` and normal browser-trusted TLS, then select 
 - This mirrors an existing window, screen or tab. It does not create an extra OS monitor or replace your default audio output. Display sessions are separate from file transfer, input and phone capture.
 - Media uses direct WebRTC without configured external STUN or TURN services. Local UDP and peer discovery must work between the devices. The selected route can use a different network interface from the pairing socket. No internet relay fallback is configured. Use a trusted local network and keep the phone page visible.
 - Remove `--display` to disable the extension. The feature is browser-only.
+
+## Browser gamepad
+
+Enable one receiver backend, then select **Use as gamepad** on the phone. Confirm on the computer. Hold the left stick and tap A, B, X, Y, LB, RB, LT or RT. The triggers are digital. Landscape mode gives more room. Apps must accept controller input. Keep the dashboard tab open.
+
+- **Linux** uses `--gamepad uinput`, the optional Python package `evdev` and user access to `/dev/uinput`. Use a narrowly scoped local permission. Never run the receiver as root or grant everyone access. Mappings follow the [Linux gamepad specification](https://docs.kernel.org/input/gamepad.html).
+- **Windows** uses `--gamepad xbox` for an existing trusted `vgamepad` and ViGEmBus setup. Keep this experimental backend disabled if those prerequisites are missing. The [upstream setup](https://github.com/yannbouteiller/vgamepad#installation) may launch a driver installer. PocketBridge does not install it.
+- There is no macOS gamepad driver adapter yet. Browser gamepad mode works independently of the native capture apps.
+
+The receiver accepts gamepad reports only in a dedicated session after one dashboard approves. Type 7 carries a bit mask (A, B, X, Y, LB, RB, LT, RT from low to high), then signed X and Y from −127 to 127, positive right and down. Full reports repeat every 50 ms. A 500 ms gap after input releases the controls and ends the session. Revoke, close the approving tab or stop on either side to disconnect. Restart without `--gamepad` to disable it.

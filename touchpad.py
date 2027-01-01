@@ -54,7 +54,9 @@ class LinuxPointer:
         self.device.close()
 
 
-class Touchpad:
+class InputGrant:
+    """A single input device granted by one dashboard for one pairing."""
+
     def __init__(self, factory=None):
         self.factory = factory
         self.reset()
@@ -64,7 +66,6 @@ class Touchpad:
         self.owner = None
         self.nonce = None
         self.requested = False
-        self.last_move = self.last_button = float("-inf")
 
     def request(self):
         if not self.factory or self.requested:
@@ -92,8 +93,14 @@ class Touchpad:
         if previous is not None and hasattr(previous, "close"):
             try:
                 previous.close()
-            except OSError as exc:
-                print("Touchpad cleanup failed:", exc, file=sys.stderr)
+            except Exception as exc:
+                print("Input device cleanup failed:", exc, file=sys.stderr)
+
+
+class Touchpad(InputGrant):
+    def reset(self):
+        super().reset()
+        self.last_move = self.last_button = float("-inf")
 
     def dispatch(self, packet):
         if self.backend is None or len(packet) != 4:

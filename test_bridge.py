@@ -427,3 +427,95 @@ class Stream(unittest.IsolatedAsyncioTestCase):
         await phone.send_str("display:request")
         self.assertEqual(await phone.receive_str(timeout=2), "display:off")
         self.assertEqual((await phone.receive(timeout=2)).data, 1008)
+
+    async def game_request(self):
+        backend = Mock()
+        self.session.game.factory = Mock(return_value=backend)
+        desktop = await self.connect(LOCAL)
+        phone = await self.connect(PHONE, (await desktop.receive_json(timeout=2))["code"])
+        await phone.receive_str(timeout=2)
+        await desktop.receive_json(timeout=2)
+        await phone.send_str("game:request")
+        token = (await desktop.receive_json(timeout=2))["game"]
+        self.assertTrue(token)
+        await desktop.send_str("game:allow:stale")
+        await phone.send_str("ping")
+        self.assertEqual(await phone.receive_str(timeout=2), "pong")
+        self.session.game.factory.assert_not_called()
+        return desktop, phone, backend, token
+
+    async def game_allow(self):
+        desktop, phone, backend, token = await self.game_request()
+        await desktop.send_str("game:allow:" + token)
+        self.assertEqual(await phone.receive_str(timeout=2), "game:on")
+        await phone.send_bytes(bytes([7, 129, 127, 129]))
+        await phone.send_str("ping")
+        self.assertEqual(await phone.receive_str(timeout=2), "pong")
+        backend.apply.assert_called_once_with(129, 127, -127)
+        return desktop, phone, backend
+
+    async def test_game_disabled(self):
+        phone = await self.connect(PHONE, self.session.code)
+        await phone.receive_str(timeout=2)
+        await phone.send_str("game:request")
+        self.assertEqual(await phone.receive_str(timeout=2), "game:off")
+
+    async def test_game_before_consent(self):
+        desktop, phone, backend, token = await self.game_request()
+        await phone.send_bytes(bytes([7, 1, 0, 0]))
+        self.assertEqual((await phone.receive(timeout=2)).data, 1008)
+        backend.apply.assert_not_called()
+
+    async def test_game_stale_release(self):
+        desktop, phone, backend = await self.game_allow()
+        self.assertEqual((await phone.receive(timeout=2)).type, WSMsgType.CLOSE)
+        backend.apply.assert_called_with(0, 0, 0)
+        backend.close.assert_called_once()
+
+    async def test_game_owner_lost(self):
+        desktop, phone, backend = await self.game_allow()
+        await desktop.close()
+        self.assertEqual((await phone.receive(timeout=2)).type, WSMsgType.CLOSE)
+        backend.apply.assert_called_with(0, 0, 0)
+        backend.close.assert_called_once()
+
+    async def test_game_isolation(self):
+        desktop, phone, backend = await self.game_allow()
+        await phone.send_str("files:request")
+        self.assertEqual((await phone.receive(timeout=2)).data, 1008)
+        self.assertIsNone(self.session.relay)
+
+    async def test_game_bad_reports(self):
+        desktop, phone, backend = await self.game_allow()
+        for bad in (b"\x07", b"\x07\x00\x00\x80", b"\x04\x00\x00\x00"):
+            with self.assertRaises(ValueError):
+                self.session.game.dispatch(bad, Mock())
+        await desktop.send_str("game:deny")
+        self.assertEqual((await phone.receive(timeout=2)).type, WSMsgType.CLOSE)
+        backend.apply.assert_called_with(0, 0, 0)
+
+    def test_game_windows_mapping(self):
+        from gamepad import WindowsGamepad
+        module = Mock()
+        with patch("sys.platform", "win32"), patch.dict("sys.modules", {"vgamepad": module}):
+            adapter = WindowsGamepad()
+        d = adapter.device
+        adapter.apply(65, -127, 127)
+        d.press_button.assert_called_once_with(button=module.XUSB_BUTTON.XUSB_GAMEPAD_A)
+        d.left_trigger.assert_called_with(value=255)
+        d.right_trigger.assert_called_with(value=0)
+        d.left_joystick_float.assert_called_once_with(x_value_float=-1, y_value_float=-1)
+        d.update.assert_called_once()
+
+    def test_game_linux_mapping(self):
+        from gamepad import LinuxGamepad
+        module = Mock()
+        with patch("sys.platform", "linux"), patch.dict("sys.modules", {"evdev": module}):
+            adapter = LinuxGamepad()
+        d, e = adapter.device, module.ecodes
+        adapter.apply(130, -127, 0)
+        d.write.assert_any_call(e.EV_KEY, e.BTN_EAST, 1)
+        d.write.assert_any_call(e.EV_KEY, e.BTN_SOUTH, 0)
+        d.write.assert_any_call(e.EV_KEY, e.BTN_TR2, 1)
+        d.write.assert_any_call(e.EV_ABS, e.ABS_X, -127)
+        d.syn.assert_called_once()
