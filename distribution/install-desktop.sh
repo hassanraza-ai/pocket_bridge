@@ -15,7 +15,7 @@ EOF
 chmod 0755 "$deb/usr/bin/pocketbridge-desktop"
 sed -i 's/^Name=.*/Name=PocketBridge/;s/^Exec=.*/Exec=pocketbridge-desktop/;s/^Terminal=.*/Terminal=false/' "$deb/usr/share/applications/pocketbridge.desktop"
 echo 'StartupWMClass=PocketBridge' >> "$deb/usr/share/applications/pocketbridge.desktop"
-sed -i 's/^Version:.*/Version: 0.4.0~desktop1/;s/^Depends:.*/Depends: libc6 (>= 2.35), python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, librsvg2-common, adwaita-icon-theme, pkexec | policykit-1, kmod/' "$deb/DEBIAN/control"
+sed -i 's/^Version:.*/Version: 0.4.0~desktop1/;s/^Depends:.*/Depends: libc6 (>= 2.35), python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, librsvg2-common, adwaita-icon-theme, pkexec | policykit-1, kmod, libsecret-tools/' "$deb/DEBIAN/control"
 cat > "$deb/DEBIAN/prerm" <<'EOF'
 #!/bin/sh
 set -e

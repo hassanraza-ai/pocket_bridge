@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['desktop/**', 'desktop_link.py', 'bridge.py', 'linux_av.py', 'qa/desktop_window.py', 'distribution/*.sh', '.github/workflows/linux-desktop.yml']
+    paths: ['desktop/**', 'desktop_link.py', 'pairing_store.py', 'test_pairing_store.py', 'bridge.py', 'linux_av.py', 'qa/desktop_window.py', 'distribution/*.sh', '.github/workflows/linux-desktop.yml']
 permissions:
   contents: read
 jobs:
@@ -28,6 +28,14 @@ jobs:
           sudo /usr/lib/pocketbridge/ui/setup_devices.py install-boot
           sudo udevadm settle
           sudo chown "$(id -u)" "/dev/$(basename "$(dirname "$(grep -lx PocketBridge /sys/devices/virtual/video4linux/video*/name)")")"
+      - name: Test keyring conversion and deletion in a temporary login session
+        run: |
+          sudo apt-get install -y --no-install-recommends gnome-keyring
+          export HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)"
+          dbus-run-session -- bash -eu -c '
+            head -c 48 /dev/urandom | base64 | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            PB_DISPOSABLE_KEYRING=1 /usr/bin/python3 -m unittest -v test_pairing_store
+          '
       - name: Open the installed GTK window, pair, stream and disconnect
         run: |
           sudo ip netns add pbdesk

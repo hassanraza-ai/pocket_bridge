@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['desktop/**', 'desktop_link.py', 'distribution/install-desktop.sh', 'linux_av.py', 'outputs.py', 'tether.py', 'test_tether.py', 'usb_link.py', 'qa/usb_emulator.py', '.github/workflows/usb-test.yml', 'android/app/**', 'distribution/receiver.py', 'distribution/linux.sh', 'bridge.py', 'identity.py', 'web/desktop.*']
+    paths: ['desktop/**', 'desktop_link.py', 'pairing_store.py', 'distribution/install-desktop.sh', 'linux_av.py', 'outputs.py', 'tether.py', 'test_tether.py', 'usb_link.py', 'qa/usb_emulator.py', '.github/workflows/usb-test.yml', 'android/app/**', 'distribution/receiver.py', 'distribution/linux.sh', 'bridge.py', 'identity.py', 'web/desktop.*']
 permissions:
   contents: read
 jobs:

@@ -10,7 +10,7 @@ import secrets
 import socket
 import struct
 import sys
-import tempfile
+from pairing_store import PairingStore, forget
 
 PORT = 38441
 DRIVERS = {"rndis_host", "cdc_ncm", "cdc_ether"}
@@ -73,28 +73,12 @@ class Trust:
     """One phone. A new successful enrollment replaces its predecessor."""
     def __init__(self, path=None):
         self.path = path or key_path()
-        self.key = None
-        try:
-            st = self.path.lstat()
-            if not self.path.is_file() or self.path.is_symlink() or st.st_uid != os.getuid() or st.st_mode & 0o077:
-                raise PermissionError("Unsafe tether.key permissions")
-            key = self.path.read_bytes()
-            if len(key) != 64 or not all(b in b"0123456789abcdef" for b in key):
-                raise ValueError("Invalid tether.key")
-            self.key = key
-        except FileNotFoundError:
-            pass
+        self.store = PairingStore(self.path)
+        self.key = self.store.key
 
     def enroll(self):
-        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         key = secrets.token_hex(32).encode()
-        with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as tmp:
-            try:
-                tmp.write(key)
-                tmp.close()
-                os.replace(tmp.name, self.path)
-            finally:
-                Path(tmp.name).unlink(missing_ok=True)
+        self.store.replace(key)
         self.key = key
         return key.decode()
 
@@ -127,8 +111,12 @@ async def monitor(link, session, selected):
 async def serve(args, run):
     if sys.platform != "linux":
         raise SystemExit("Automatic USB tether detection requires Linux. Use --bind on other systems.")
+    if getattr(args, "protect_tether", False):
+        PairingStore(key_path()).protect()
+        print("Saved pairing is protected by the desktop keyring.")
+        return
     if args.forget_tether:
-        key_path().unlink(missing_ok=True)
+        forget(key_path())
         print("Forgot the trusted phone. Restart any running receiver.")
         return
     selected = args.tether_interface

@@ -212,7 +212,7 @@ class Session:
             self.nonce = secrets.token_hex(16)
             if enroll:
                 try:
-                    key = self.trust.enroll()
+                    key = await asyncio.to_thread(self.trust.enroll)
                 except OSError:
                     return await close(ws, 1011)
                 await ws.send_str("remembered:" + key)
@@ -530,7 +530,7 @@ async def main(args, link=None):
     session.qr_url = pairing_url(url, pem)
     if link:
         session.transport = "tether"
-        session.trust = tether.Trust()
+        session.trust = await asyncio.to_thread(tether.Trust)
         session.qr_url = session.qr_url.replace("/#pb1=", "/#pbt1=")
     if cable:
         session.transport = "usb"
@@ -580,6 +580,7 @@ def cli():
     transport = parser.add_mutually_exclusive_group(required=True)
     transport.add_argument("--tether", action="store_true", help="wait for a Linux USB tether and reconnect without ADB")
     transport.add_argument("--tether-interface", metavar="NAME", help="watch one specific Linux tether interface")
+    transport.add_argument("--protect-tether", action="store_true", help="move the saved phone pairing into the login keyring")
     transport.add_argument("--forget-tether", action="store_true", help="forget the trusted phone while the receiver is stopped")
     transport.add_argument("--bind", type=ipaddress.IPv4Address)
     transport.add_argument("--usb", action="store_true", help="Android over authorized USB debugging, loopback only")
@@ -613,7 +614,7 @@ def cli():
             parser.error("Choose --system-devices or individual output flags")
     if args.camera_device and not args.camera:
         parser.error("--camera-device requires --camera")
-    if args.tether or args.tether_interface or args.forget_tether:
+    if args.tether or args.tether_interface or args.forget_tether or args.protect_tether:
         if args.files or args.display or args.cert or args.key:
             parser.error("Tether mode uses native Android pairing with a temporary certificate")
         args.ephemeral = True
@@ -623,6 +624,8 @@ def cli():
                 asyncio.run(run(args, main))
             else:
                 asyncio.run(tether.serve(args, main))
+        except (OSError, ValueError) as error:
+            raise SystemExit(str(error)) from None
         except KeyboardInterrupt:
             pass
         return

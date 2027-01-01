@@ -8,6 +8,7 @@ import time
 
 import qrcode
 import tether
+from pairing_store import is_protected
 
 
 def encode(data):
@@ -18,6 +19,7 @@ class Panel:
     def __init__(self):
         self.session = self.qr = None
         self.events = asyncio.Queue(16)
+        self.attach(None)
 
     def attach(self, session):
         if self.session:
@@ -28,13 +30,17 @@ class Panel:
         self.qr = None
         if session:
             session.viewers.add(self.events)
+        else:
+            self.waiting = {"phase": "waiting", "remembered": tether.key_path().is_file(),
+                            "protected": is_protected(tether.key_path())}
 
     def report(self):
         s = self.session
         if not s:
-            return {"phase": "waiting", "remembered": tether.key_path().is_file()}
+            return self.waiting
         status = json.loads(s.state())
         state = dict(phase="pair", remembered=status["remembered"], setup=s.setup,
+                     protected=bool(s.trust and s.trust.store.item),
                      rejected=s.pair_error, address=s.phone_url)
         if status["code"]:
             if not self.qr:

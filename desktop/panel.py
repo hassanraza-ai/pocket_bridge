@@ -153,6 +153,7 @@ class Window(Gtk.ApplicationWindow):
         self.autostart.set_sensitive(HERE == HELPER.parent and LAUNCHER.exists())
         self.autostart.connect("toggled", self.change_startup)
         label(footer, "Sharing starts on the phone.", expand=True)
+        self.protect = button(footer, "Protect _pairing", self.confirm_protect)
         self.forget = button(footer, "_Forget phone", self.confirm_forget)
         self.connect("delete-event", self.quit)
         self.show_all()
@@ -183,7 +184,9 @@ class Window(Gtk.ApplicationWindow):
         self.stop.set_label("_Disconnect" if self.phase == "standby" else "_Stop sharing")
         self.retry.set_sensitive(not self.busy and not paired)
         self.install.set_sensitive(bool(self.devices and self.devices[3]) and not paired and not self.busy)
-        self.forget.set_sensitive(self.ready and self.remembered and not self.busy)
+        self.protect.set_visible(self.remembered and not paired and not self.protected)
+        self.protect.set_sensitive(self.ready and not self.busy)
+        self.forget.set_sensitive(self.remembered and not self.busy)
 
     def work(self, job, done):
         self.busy = True
@@ -249,6 +252,24 @@ class Window(Gtk.ApplicationWindow):
             toggle.set_inconsistent(True)
             self.message("Startup file could not be changed. Check your desktop's startup settings.")
 
+    def confirm_protect(self):
+        dialog = Gtk.MessageDialog(transient_for=self, modal=True, text="Use your login keyring?")
+        dialog.format_secondary_text("Move the saved phone credential to Linux Secret Service. Your keyring must be unlocked when reconnecting. Keep a working login keyring until you forget this phone.")
+        dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Protect pairing", Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        answer = dialog.run()
+        dialog.destroy()
+        if answer == Gtk.ResponseType.OK and not self.busy and self.phase in ("waiting", "pair"):
+            self.message("Unlock the login keyring if prompted…")
+            def protect():
+                try:
+                    self.receiver.protect()
+                    return "Saved pairing protected by your login keyring."
+                except (OSError, subprocess.SubprocessError):
+                    return "Could not verify the login keyring. Check Secret Service and libsecret-tools."
+            self.restart(protect)
+
     def confirm_forget(self):
         dialog = Gtk.MessageDialog(transient_for=self, modal=True, text="Forget this phone?")
         dialog.format_secondary_text("This ends sharing and removes the saved pairing here. Also choose Forget trusted PC on Android.")
@@ -260,8 +281,11 @@ class Window(Gtk.ApplicationWindow):
         if answer == Gtk.ResponseType.OK and not self.busy:
             self.message("Removing the saved pairing…")
             def forget():
-                self.receiver.forget()
-                return "Saved pairing removed from this PC."
+                try:
+                    self.receiver.forget()
+                    return "Saved pairing removed from this PC."
+                except (OSError, subprocess.SubprocessError):
+                    return "Could not remove pairing. Unlock your keyring and retry."
             self.restart(forget)
 
     def install_dialog(self):
@@ -318,9 +342,11 @@ class Window(Gtk.ApplicationWindow):
         if child.poll() is not None:
             self.receiver.shutdown()
             self.reset()
+            self.remembered = (Path.home() / ".config/pocketbridge/tether.key").is_file()
+            self.controls()
             self.status.set_text("Offline")
             self.title_text.set_text("Receiver stopped")
-            self.message("Check for another receiver, port 8443 or pairing file permissions. Choose Recheck devices to restart.")
+            self.message("Check for another receiver, port 8443, pairing file permissions or a locked keyring. Choose Recheck devices to restart.")
             return True
         try:
             while True:
@@ -337,6 +363,7 @@ class Window(Gtk.ApplicationWindow):
         previous = self.phase
         self.phase = phase
         self.remembered = event["remembered"]
+        self.protected = event.get("protected", False)
         self.rates.update(event)
         if changed:
             self.last_qr = self.profile = None

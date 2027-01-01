@@ -128,10 +128,16 @@ class Receiver:
                 self.child.wait()
         self.child = self.sock = None
 
+    def protect(self):
+        if self.child:
+            raise RuntimeError("Stop the receiver before migrating a pairing")
+        subprocess.run([*self.command, "--protect-tether"], check=True, timeout=45,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
     def forget(self):
         if self.child:
             raise RuntimeError("Stop the receiver before forgetting a device")
-        subprocess.run([*self.command, "--forget-tether"], check=True, timeout=10,
+        subprocess.run([*self.command, "--forget-tether"], check=True, timeout=20,
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
