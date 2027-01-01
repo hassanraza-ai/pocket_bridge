@@ -2,6 +2,19 @@
 
 Source preview for supervised testing. No physical phone, USB tether, internet concurrency, battery or long-call results have been recorded. [Alpha packages and setup](docs/README.md) are for supervised testing only.
 
+## Direct USB test evidence
+
+The [Android 14 emulator run](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53091255084/job/164403084405) tested [revision 8f34345](https://github.com/hassanraza-ai/pocket_bridge/commit/8f3434588d208bb95160e7edba94f468e709faf3ed08c538bc86a39d187ffad3) against the installed x86-64 Linux test DEB. Instrumentation entered the QR payload manually on an emulator with camera permission granted. Each path rejected an incorrect code, accepted the valid code, showed battery telemetry, delivered 12 emulated JPEG frames and rotated the code after stop. The harness verified tunnel cleanup before the private-IP run and again at exit.
+
+| Transport | Phone endpoint | Result |
+|---|---|---|
+| Direct USB using ADB reverse on an emulator | 127.0.0.1:8443 | Passed |
+| Virtual private network with no reverse tunnel | 192.168.42.10:8443 | Passed |
+
+The [desktop and browser checks](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53091255132) passed, including a separate Linux virtual webcam check at 640 × 480 and 1280 × 720. [Android JVM checks](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53091255076) passed. These tests leave physical cable negotiation, optical scanning, tethering with mobile data, real camera quality and performance unverified.
+
+See the [setup guide](USB.md) for temporary test artifacts. The ZIP from this run has SHA-256 `cc049c816bb9b66fb9708e6293b6c050c489cc0749a6c9eddf50221ea181665a`. The public alpha is unchanged.
+
 ## Phone feature matrix
 
 | Capability | Browser | Android source | iPhone source |

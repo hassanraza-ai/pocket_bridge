@@ -11,6 +11,10 @@ Use a phone's camera, microphone and motion sensors on a computer over an existi
 
 Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting and removal](OPERATIONS.md). The phone feature matrix is in [development status](PROGRESS.md).
 
+## Direct USB test for Android and Linux
+
+If your desktop stays on **Waiting for phone**, try the [direct USB guide](USB.md). The test pair supports a cable connection through Android Debug Bridge (ADB) without selecting a network interface. Use the matching test APK and receiver. The public alpha below supports the original tether or Wi-Fi address method.
+
 ## Alpha downloads
 
 [Installation and pairing guide](docs/README.md) · [Download page source](docs/index.html)
@@ -38,7 +42,7 @@ python -m pip install -r requirements.txt
 
 On Windows PowerShell use `py -3.12 -m venv .venv` and `.\.venv\Scripts\Activate.ps1`.
 
-3. **Native Android or iPhone source** — For the pinned client, skip the manual certificate setup and use `python bridge.py --bind 192.168.42.10 --ephemeral --open-dashboard` with your actual private address. Scan the dashboard QR from the app. Alternatively, expand **Native app · Manual pairing** on the PC and enter the full address and fingerprint in the app. Use only your own trusted dashboard. The separate one-use code is never included in the copied address. The temporary certificate is valid for 24 hours. Restart and rescan to renew it. This mode does not establish browser trust. The alpha APK is listed above.
+3. **Native Android or iPhone source** — For the pinned client, skip the manual certificate setup and use `python bridge.py --bind 192.168.42.10 --ephemeral --open-dashboard` with your actual private address. Scan the dashboard QR from the app. Alternatively, expand **Enter the pairing address manually** on the PC and enter the full address and fingerprint in the app. Use only your own trusted dashboard. The separate one-use code is never included in the copied address. The temporary certificate is valid for 24 hours. Restart and rescan to renew it. This mode does not establish browser trust. The alpha APK is listed above.
 
    **Browser mode** — Provide a certificate and private key in PEM format for the selected IP. The phone must trust the certificate for [camera and microphone capture](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). For a development setup on your own devices, follow [mkcert's mobile instructions](https://github.com/FiloSottile/mkcert#mobile-devices). Substitute your PC address throughout.
 
