@@ -34,14 +34,35 @@ import kotlin.math.min
 
 data class Selection(val video: Boolean, val front: Boolean, val mic: Boolean, val motion: Boolean, val touch: Boolean,
                      val geo: Boolean, val precise: Boolean, val battery: Boolean, val hd: Boolean, val speaker: Boolean = false,
-                     val controller: String? = null) {
-    val hasReadings get() = video || mic || motion || geo || battery
+                     val controller: String? = null, val light: Boolean = false, val proximity: Boolean = false) {
+    val hasReadings get() = video || mic || motion || geo || battery || light || proximity
 }
 
 class Capture(private val activity: ComponentActivity, private val preview: PreviewView,
-              private val link: Link) : SensorEventListener {
+              private val link: Link, private val changed: (String, Boolean) -> Unit) : SensorEventListener {
     private val sensors = activity.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-    private val readings = Readings(activity, link)
+    private val readings = Readings(activity, link) { stopSensor(it, false) }
+    private val registered = mutableMapOf<Sensor, String>()
+    private val lastEnvironmental = mutableMapOf<String, Long>()
+    private val accuracy = mutableMapOf<Int, Int>()
+    private var lastOrientation = -1L
+    private var lastAccel = 0L
+    private var lastGyro = 0L
+
+    private fun register(type: Int, name: String, period: Int) {
+        val sensor = sensors.getDefaultSensor(type) ?: return
+        if (sensors.registerListener(this, sensor, period)) registered[sensor] = name
+    }
+
+    fun stopSensor(kind: String, byUser: Boolean = true) {
+        for (sensor in registered.filterValues { it == kind }.keys) {
+            registered.remove(sensor)
+            sensors.unregisterListener(this, sensor)
+        }
+        readings.stopSensor(kind)
+        link.endSensor(kind)
+        changed(kind, byUser)
+    }
     private val workers = Executors.newFixedThreadPool(2)
     private var provider: ProcessCameraProvider? = null
     @Volatile private var stopped = false
@@ -56,13 +77,17 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
         try {
             if (selection.geo || selection.battery) readings.start(selection)
             if (selection.motion) {
-                val available = listOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_GYROSCOPE)
-                    .mapNotNull { sensors.getDefaultSensor(it) }
-                    .map { sensors.registerListener(this, it, 20000) }
-                if (available.none { it }) {
-                    link.fail("Motion sensors unavailable")
-                    return
-                }
+                register(Sensor.TYPE_ACCELEROMETER, "motion", 20000)
+                register(Sensor.TYPE_GYROSCOPE, "motion", 20000)
+                if ("motion" !in registered.values) stopSensor("motion", false)
+            }
+            if (selection.light) {
+                if (link.sensorProtocol) register(Sensor.TYPE_LIGHT, "light", 200000)
+                if ("light" !in registered.values) stopSensor("light", false)
+            }
+            if (selection.proximity) {
+                if (link.sensorProtocol) register(Sensor.TYPE_PROXIMITY, "proximity", 200000)
+                if ("proximity" !in registered.values) stopSensor("proximity", false)
             }
             if (selection.video) startCamera(selection.front, selection.hd)
             if (selection.mic) workers.execute { record() }
@@ -200,8 +225,35 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
 
     override fun onSensorChanged(event: SensorEvent) {
         if (stopped) return
-        if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) acceleration = event.values.copyOf()
-        else rotation = event.values.copyOf()
+        val kind = registered[event.sensor] ?: return
+        if (event.values.any { !it.isFinite() }) return
+        if (kind != "motion") {
+            val previous = lastEnvironmental[kind]
+            if (previous != null && event.timestamp - previous < 100_000_000) return
+            val value = event.values.firstOrNull()?.toDouble() ?: return
+            if (value !in 0.0..(if (kind == "light") 1e7 else 1e5)) return
+            lastEnvironmental[kind] = event.timestamp
+            link.send(Telemetry.sensor(kind, value, event.timestamp / 1_000_000))
+            return
+        }
+        if (event.values.size < 3) return
+        accuracy[event.sensor.type] = event.accuracy.coerceIn(-1, 3)
+        if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+            acceleration = event.values.copyOf()
+            lastAccel = event.timestamp
+        } else {
+            rotation = event.values.copyOf()
+            lastGyro = event.timestamp
+        }
+        if (event.timestamp - lastAccel > 250_000_000) acceleration = null
+        if (event.timestamp - lastGyro > 250_000_000) rotation = null
+        if (link.sensorProtocol && (lastOrientation < 0 || event.timestamp - lastOrientation >= 500_000_000)) {
+            lastOrientation = event.timestamp
+            val display = activity.window.decorView.display?.rotation ?: 0
+            val metadata = JSONArray().put(display).put(accuracy[Sensor.TYPE_ACCELEROMETER] ?: org.json.JSONObject.NULL)
+                .put(accuracy[Sensor.TYPE_GYROSCOPE] ?: org.json.JSONObject.NULL)
+            link.send(Telemetry.sensor("orientation", metadata, event.timestamp / 1_000_000))
+        }
         if (event.timestamp - lastMotion < 20_000_000) return
         lastMotion = event.timestamp
         val values = JSONArray().put(event.timestamp / 1_000_000.0)
@@ -217,6 +269,7 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
         stopped = true
         readings.stop()
         sensors.unregisterListener(this)
+        registered.clear()
         provider?.unbindAll()
         workers.shutdownNow()
     }

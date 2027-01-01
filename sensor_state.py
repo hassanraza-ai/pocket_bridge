@@ -75,12 +75,14 @@ class Readings:
         if kind == "motion":
             if self.interval is None or now - self.last[kind][0] > 1:
                 self.interval, self.hz = (now, 0), None
-            t, count = self.interval
-            if now - t >= 1:
-                self.hz = round((count + 1) / (now - t))
-                self.interval = now, 0
             else:
-                self.interval = t, count + 1
+                # Count intervals between samples. The first sample establishes time zero.
+                t, count = self.interval
+                if now - t >= 1:
+                    self.hz = round((count + 1) / (now - t))
+                    self.interval = now, 0
+                else:
+                    self.interval = t, count + 1
         self.last[kind] = now, value[2] if kind == "location" else value
         return True
 
@@ -102,6 +104,10 @@ class Readings:
                 rate = f" · {self.hz} Hz" if self.hz is not None else ""
                 lines.append(f"Motion{rate}   {axes(1)} m/s²")
                 lines.append(f"Rotation   {axes(4)} °/s")
+                if any(x is not None for x in self.orientation[1:]):
+                    levels = {None: "—", -1: "no contact", 0: "unreliable", 1: "low", 2: "medium", 3: "high"}
+                    ratings = " / ".join(levels[x] for x in self.orientation[1:])
+                    lines.append("Accuracy · accel / gyro    " + ratings)
             else:
                 unit = "lux" if kind == "light" else "cm"
                 lines.append(f"{kind.title()} · {value[1]:.1f} {unit}")

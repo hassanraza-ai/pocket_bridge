@@ -3,6 +3,11 @@ package ai.hassanraza.pocketbridge
 import kotlin.math.round
 
 object Telemetry {
+    fun sensor(kind: String, value: Any?, ms: Long = android.os.SystemClock.elapsedRealtime()): ByteArray {
+        val sample = org.json.JSONArray().put(kind).put(ms).put(value ?: org.json.JSONObject.NULL)
+        return byteArrayOf(10) + sample.toString().toByteArray()
+    }
+
     fun location(lat: Double, lon: Double, accuracy: Double, precise: Boolean): ByteArray {
         require(lat in -90.0..90.0 && lon in -180.0..180.0 && accuracy in 0.0..40075000.0)
         // Reduce resolution even if Android granted full precision in an earlier session.

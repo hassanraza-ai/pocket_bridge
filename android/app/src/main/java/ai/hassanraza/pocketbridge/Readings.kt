@@ -13,7 +13,7 @@ import android.os.Looper
 import android.os.SystemClock
 
 /** Only active while this foreground session owns the socket. */
-class Readings(private val context: Context, private val link: Link) : LocationListener {
+class Readings(private val context: Context, private val link: Link, private val unavailable: (String) -> Unit) : LocationListener {
     private val handler = Handler(Looper.getMainLooper())
     private var provider: LocationManager? = null
     private var precise = false
@@ -22,17 +22,21 @@ class Readings(private val context: Context, private val link: Link) : LocationL
     fun start(selection: Selection) {
         if (selection.geo) {
             if (context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
-                != PackageManager.PERMISSION_GRANTED) throw SecurityException()
-            precise = selection.precise && context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
-                PackageManager.PERMISSION_GRANTED
-            val manager = requireNotNull(context.getSystemService(LocationManager::class.java))
-            val source = if (precise) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
-            if (!manager.isProviderEnabled(source)) {
-                link.fail("Selected location provider is unavailable")
-                return
+                != PackageManager.PERMISSION_GRANTED) unavailable("location")
+            else {
+                precise = selection.precise && context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
+                val manager = requireNotNull(context.getSystemService(LocationManager::class.java))
+                val source = if (precise) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
+                if (!manager.isProviderEnabled(source)) {
+                    unavailable("location")
+                } else {
+                    provider = manager
+                    try {
+                        manager.requestLocationUpdates(source, 3000L, 0f, this, Looper.getMainLooper())
+                    } catch (_: SecurityException) { unavailable("location") }
+                }
             }
-            provider = manager
-            manager.requestLocationUpdates(source, 3000L, 0f, this, Looper.getMainLooper())
         }
         if (selection.battery) {
             val power = requireNotNull(context.getSystemService(BatteryManager::class.java))
@@ -41,7 +45,7 @@ class Readings(private val context: Context, private val link: Link) : LocationL
                     if (stopped) return
                     val level = power.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
                     if (level !in 0..100) {
-                        link.fail("Battery reading unavailable")
+                        unavailable("battery")
                         return
                     }
                     link.send(Telemetry.battery(level, power.isCharging))
@@ -52,17 +56,17 @@ class Readings(private val context: Context, private val link: Link) : LocationL
     }
 
     override fun onLocationChanged(fix: Location) {
-        if (stopped || !fix.hasAccuracy()) return
+        if (stopped || provider == null || !fix.hasAccuracy()) return
         if (SystemClock.elapsedRealtimeNanos() - fix.elapsedRealtimeNanos > 60000000000L) return
         try {
             link.send(Telemetry.location(fix.latitude, fix.longitude, fix.accuracy.toDouble(), precise))
         } catch (_: IllegalArgumentException) {
-            link.fail("Invalid coordinates")
+            unavailable("location")
         }
     }
 
     override fun onProviderDisabled(name: String) {
-        if (!stopped) link.fail("Location disabled")
+        if (!stopped && provider != null) unavailable("location")
     }
     override fun onProviderEnabled(name: String) = Unit
     @Deprecated("Legacy listener callback")
@@ -70,7 +74,13 @@ class Readings(private val context: Context, private val link: Link) : LocationL
 
     fun stop() {
         stopped = true
-        handler.removeCallbacksAndMessages(null)
+        stopSensor("location")
+        stopSensor("battery")
+    }
+
+    fun stopSensor(kind: String) {
+        if (kind == "battery") handler.removeCallbacksAndMessages(null)
+        if (kind != "location") return
         try { provider?.removeUpdates(this) } catch (_: SecurityException) { /* permission revoked */ }
         provider = null
     }

@@ -101,8 +101,19 @@ class Link(
         handler.postDelayed(deadline, 15000)
     }
 
+    var sensorProtocol = false
+        private set
+
+    fun endSensor(kind: String) {
+        if (!sensorProtocol || ended.get()) return
+        // Revocations must bypass the lossy sample queue.
+        if (socket?.send(Telemetry.sensor(kind, null).toByteString()) != true)
+            fail("Could not stop the sensor. Disconnecting.")
+    }
+
     override fun onOpen(webSocket: WebSocket, response: Response) {
         handler.post {
+            sensorProtocol = response.header("X-PocketBridge-Sensors") == "1"
             if (!ended.get()) webSocket.send(code)
             code = ""
         }

@@ -1,6 +1,8 @@
 package ai.hassanraza.pocketbridge
 
 import android.Manifest
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -46,6 +48,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var touch: Switch
     private lateinit var geo: Switch
     private lateinit var precise: Switch
+    private lateinit var motion: Switch
+    private lateinit var light: Switch
+    private lateinit var proximity: Switch
+    private lateinit var sensorsPanel: LinearLayout
     private lateinit var battery: Switch
     private lateinit var padStatus: TextView
     private lateinit var preview: PreviewView
@@ -348,7 +354,14 @@ class MainActivity : ComponentActivity() {
             hd.visibility = front.visibility
         }
         val audio = toggle("Microphone", R.drawable.ic_mic)
-        val motion = toggle("Motion sensors", R.drawable.ic_motion)
+        val manager = getSystemService(SensorManager::class.java)
+        fun present(type: Int) = manager?.getDefaultSensor(type) != null
+        motion = toggle("Motion sensors", R.drawable.ic_motion)
+        motion.visibility = if (present(Sensor.TYPE_ACCELEROMETER) || present(Sensor.TYPE_GYROSCOPE)) View.VISIBLE else View.GONE
+        light = toggle("Ambient light · lux", R.drawable.ic_motion)
+        light.visibility = if (present(Sensor.TYPE_LIGHT)) View.VISIBLE else View.GONE
+        proximity = toggle("Proximity · cm", R.drawable.ic_motion)
+        proximity.visibility = if (present(Sensor.TYPE_PROXIMITY)) View.VISIBLE else View.GONE
         geo = toggle("Live location · approximate", R.drawable.ic_location)
         precise = toggle("Request precise GPS", R.drawable.ic_location).apply { visibility = View.GONE }
         geo.setOnCheckedChangeListener { _, selected ->
@@ -363,7 +376,7 @@ class MainActivity : ComponentActivity() {
         val exclusive = listOf(speaker, game, tablet)
         for (choice in exclusive) {
             choice.setOnCheckedChangeListener { _, selected ->
-                for (item in listOf(video, audio, motion, geo, touch, battery)) {
+                for (item in listOf(video, audio, motion, geo, touch, battery, light, proximity)) {
                     if (selected) item.isChecked = false
                     item.isEnabled = !selected
                 }
@@ -379,7 +392,8 @@ class MainActivity : ComponentActivity() {
                 val selection = Selection(video.isChecked, front.isChecked, audio.isChecked, motion.isChecked, touch.isChecked,
                     geo.isChecked, precise.isChecked && geo.isChecked, battery.isChecked,
                     video.isChecked && hd.isChecked, speaker.isChecked,
-                    when { game.isChecked -> "game"; tablet.isChecked -> "tablet"; else -> null })
+                    when { game.isChecked -> "game"; tablet.isChecked -> "tablet"; else -> null },
+                    light.isChecked, proximity.isChecked)
                 if (peer == null) status.text = "Scan the computer QR first"
                 else if (!standby && !normalizedCode().matches(Regex("[a-f0-9]{16}")))
                     promptCode()
@@ -413,6 +427,8 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
+        sensorsPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(sensorsPanel)
         content.addView(playbackPanel)
         playbackPanel.addView(heading("PC AUDIO   /   PLAYBACK VOLUME"))
         volume = SeekBar(this).apply {
@@ -591,15 +607,44 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-        status.text = (if (target.usb) "Sharing over USB" else "Sharing with " + target.address) + "\n" + listOfNotNull(
-            (if (selection.hd) "Camera 720p" else "Camera 480p").takeIf { selection.video }, "Microphone".takeIf { selection.mic },
-            (if (selection.precise && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-                == PackageManager.PERMISSION_GRANTED) "GPS" else "Approximate location").takeIf { selection.geo },
-            "Battery".takeIf { selection.battery },
-            "Motion".takeIf { selection.motion }, "Touchpad".takeIf { selection.touch }).joinToString(" · ")
+        val prefix = if (target.usb) "Sharing over USB" else "Sharing with " + target.address
+        val media = listOfNotNull(
+            (if (selection.hd) "Camera 720p" else "Camera 480p").takeIf { selection.video },
+            "Microphone".takeIf { selection.mic }, "Touchpad".takeIf { selection.touch })
+        val names = linkedMapOf<String, String>()
+        if (selection.motion) names["motion"] = "motion"
+        if (selection.geo) names["location"] = if (selection.precise &&
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+            "GPS" else "approximate location"
+        if (selection.battery) names["battery"] = "battery"
+        if (selection.light) names["light"] = "ambient light"
+        if (selection.proximity) names["proximity"] = "proximity"
+        fun refresh() {
+            val enabled = media + names.values
+            status.text = prefix + "\n" + if (enabled.isEmpty()) "No sensors active" else enabled.joinToString(" · ")
+        }
+        refresh()
+        val controls = mutableMapOf<String, Button>()
+        if (active.sensorProtocol) for ((kind, label) in names) {
+            val button = Button(this).apply {
+                text = "Stop $label"
+                setOnClickListener { capture?.stopSensor(kind) }
+            }
+            controls[kind] = button
+            sensorsPanel.addView(button)
+        }
         if (selection.video) preview.visibility = View.VISIBLE
-        if (selection.hasReadings)
-            capture = Capture(this, preview, active).also { it.start(selection) }
+        if (selection.hasReadings) {
+            capture = Capture(this, preview, active) { kind, byUser ->
+                val label = names.remove(kind)
+                controls[kind]?.apply {
+                    isEnabled = false
+                    text = if (byUser) "$label stopped" else "$label unavailable"
+                }
+                refresh()
+                if (!byUser) Toast.makeText(this, "$label unavailable", Toast.LENGTH_SHORT).show()
+            }.also { it.start(selection) }
+        }
         if (selection.touch) {
             padStatus.visibility = View.VISIBLE
             padStatus.text = "Allow touchpad access on the computer"
@@ -687,6 +732,10 @@ class MainActivity : ComponentActivity() {
         speaker.isChecked = false
         touch.isChecked = false
         geo.isChecked = false
+        sensorsPanel.removeAllViews()
+        motion.isChecked = false
+        light.isChecked = false
+        proximity.isChecked = false
         battery.isChecked = false
         stopButton.visibility = View.GONE
         startButton.visibility = View.VISIBLE
