@@ -40,7 +40,7 @@ python bridge.py --bind 192.168.42.10 --cert pc.pem --key pc-key.pem
 
    Add `--check` to check the certificate address, key, dates, local ports and selected optional adapters before serving. The check exits with a nonzero code on failure. Run it before starting the receiver. For normal use add `--open-dashboard` to open the desktop UI automatically.
 
-5. On the phone open the HTTPS address shown on the desktop. Enter the one-use code, select features and tap **Start sharing**. Keep the phone tab visible. Either side can stop sharing. Refresh the desktop page if the receiver restarts. Closing the desktop tab alone leaves the receiver running. Use Ctrl+C to exit.
+5. Scan the QR on the desktop or open its HTTPS address on the phone. The QR contains only the PC address. Certificate trust is still required. Enter the one-use code, select features and tap **Start sharing**. Keep the phone tab visible. Either side can stop sharing. Refresh the desktop page if the receiver restarts. Closing the desktop tab alone leaves the receiver running. Use Ctrl+C to exit.
 6. Check that you can browse the internet on the PC during capture. If the phone cannot reach the address, check TCP 8443 on the selected private interface, local network permissions and tether isolation. Try a trusted Wi-Fi LAN if necessary. Never forward this port to the internet.
 
 ## Make devices available to other apps

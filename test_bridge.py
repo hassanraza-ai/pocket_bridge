@@ -166,3 +166,18 @@ class Stream(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await feed.receive_json(timeout=2), {"motion": [77, 1, 2, 3, None, 5, 6]})
         await phone.close()
         self.assertEqual((await feed.receive(timeout=2)).type, WSMsgType.CLOSE)
+
+    async def test_address_qr(self):
+        for origin in [LOCAL, PHONE]:
+            with patch.dict("sys.modules", qrcode=Mock()) as modules:
+                qr = modules["qrcode"]
+                qr.make.return_value.save.side_effect = lambda target, format: target.write(b"PNG")
+                response = await self.clients[origin].get("/address.png", headers=headers(origin))
+                if origin == PHONE:
+                    self.assertEqual(response.status, 404)
+                    qr.make.assert_not_called()
+                else:
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(response.content_type, "image/png")
+                    self.assertEqual(await response.read(), b"PNG")
+                    self.assertEqual(qr.make.call_args.args, (PHONE,))

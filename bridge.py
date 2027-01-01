@@ -234,6 +234,15 @@ def app(session, origin, phone, assets=WEB):
         site.router.add_get(path, asset)
     site.router.add_get("/ws", session.receive if phone else session.watch)
     if not phone:
+        async def address_qr(request):
+            # Encode the public address only. Never embed the pairing credential.
+            import qrcode
+            output = io.BytesIO()
+            qrcode.make(session.phone_url, box_size=6, border=4).save(output, format="PNG")
+            return web.Response(body=output.getvalue(), content_type="image/png", headers={
+                "Cache-Control": "no-store", "Cross-Origin-Resource-Policy": "same-origin"})
+
+        site.router.add_get("/address.png", address_qr)
         site.router.add_get("/api/v1/motion", session.subscribe)
     return site
 

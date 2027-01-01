@@ -8,7 +8,7 @@
 
 ## Software work in progress
 
-- Local motion-only subscription and example Python client. Ten receiver tests pass in the Linux workspace, including token access, filtering and disconnect behavior.
+- Local motion-only subscription and example Python client. Eleven receiver tests pass in the Linux workspace, including token access, filtering, disconnect behavior and the address-only QR route. Browser pairing now has a locally generated address QR. Native certificate pinning remains separate.
 - Dashboard rates, adaptive JPEG quality and data saver/detail profiles. Setup checks are available via `--check` and automatic browser launch via `--open-dashboard`.
 - Next work includes sustained streaming and congestion tests, native phone clients, QR pairing, consent controls and the optional peripherals listed in ROADMAP.md. Distribution and download pages await Hassan's approval after development.
 

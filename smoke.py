@@ -48,6 +48,7 @@ async def run():
                 page.on("console", lambda msg: print(msg.text) if msg.type == "error" else None)
             await desktop.goto(local)
             await expect(desktop.locator("#code")).to_be_visible()
+            await expect(desktop.locator("#address")).not_to_have_js_property("naturalWidth", 0)
             await sender.goto(phone)
             await sender.fill("#code", await desktop.inner_text("#code"))
             await sender.check("#mic")
