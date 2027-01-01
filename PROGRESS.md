@@ -2,6 +2,22 @@
 
 Source preview for supervised testing. No physical phone, USB tether, internet concurrency, battery or long-call results have been recorded. [Alpha packages and setup](docs/README.md) are for supervised testing only.
 
+## Automatic USB tethering on Linux and Android
+
+The [tested source](https://github.com/hassanraza-ai/pocket_bridge/commit/a54ff7a3d78b7beb54cd8707502d36ebde7ce1bed346ca2e92154dc3098b9493) adds [optional trusted reconnection](TETHER.md). The [Android 14 test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53108077200/job/164455642692) used the installed DEB and APK. The receiver ran with an empty executable search path for the tether case. The harness used ADB to manage the emulator, with no ADB tunnel for tethering. The first pairing entered the QR payload manually and tested code rejection. The simulated adapter disappeared and returned with a changed IPv4 address. The second Android invocation received neither the code nor the pairing address as arguments.
+
+| USB tether test | Observed result |
+|---|---|
+| Initial session | 9 emulated JPEGs, battery reading, stop and code rotation |
+| Trusted reconnect | Authenticated idle connection, no readings until Start sharing, then 12 JPEGs and a battery reading |
+| Concurrent traffic | A public HTTPS request completed during each stream. The VM's primary route was unchanged. |
+
+The emulator sits behind NAT. The test harness relayed the Linux gateway's signed datagram to the guest's UDP listener and checked rejection of a modified address. This checks discovery processing and authentication. Physical phone delivery to UDP 38441 still needs verification.
+
+In a separate [isolated routing test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53107462998/job/164453721429), the simulated PC had a single interface and one default route through a simulated phone. It received 17 JPEGs while five requests reached an isolated upstream server through that gateway. No real mobile carrier was involved. [Linux receiver checks](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53108798718/job/164457860375) passed 58 tests, including rejection of reused proofs and pre-start sensor data.
+
+The test ZIP from [run 53108077200](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53108077200) has SHA-256 `ca46416845bf79bc8e96f33308378ddb03e4c9480d29c8bf511ed2ea8218ed48`. Public downloads are unchanged.
+
 ## Direct USB test evidence
 
 The [Android 14 emulator run](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53091255084/job/164403084405) tested [revision 8f34345](https://github.com/hassanraza-ai/pocket_bridge/commit/8f3434588d208bb95160e7edba94f468e709faf3ed08c538bc86a39d187ffad3) against the installed x86-64 Linux test DEB. Instrumentation entered the QR payload manually on an emulator with camera permission granted. Each path rejected an incorrect code, accepted the valid code, showed battery telemetry, delivered 12 emulated JPEG frames and rotated the code after stop. The harness verified tunnel cleanup before the private-IP run and again at exit.
@@ -86,7 +102,7 @@ Run `python stream_load.py` for a 30-second local transport check. In the Linux 
 
 ## Native Android
 
-[Android source](android/README.md) includes foreground capture, QR certificate verification, one-use pairing, permission handling and per-session stop controls. The desktop QR adds a public certificate fingerprint. The browser still needs normal HTTPS trust. No persistent native trust is stored. JVM checks and hardware acceptance are separate. No APK or release was created.
+[Android source](android/README.md) includes foreground capture, QR certificate verification, one-use pairing, permission handling and per-session stop controls. The desktop QR adds a public certificate fingerprint. The browser still needs normal HTTPS trust. Persistent trust is optional only in the Android automatic tether mode. JVM checks and hardware acceptance are separate. No APK or release was created.
 
 The desktop option `--ephemeral` generates a per-process leaf certificate for the pinned native client. Browser trust is unchanged. Fifteen receiver tests ran in memory on Linux. The separate TLS handshake test requires temporary file access and runs in CI.
 
