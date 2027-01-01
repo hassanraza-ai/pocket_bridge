@@ -23,6 +23,7 @@ jobs:
           python distribution/freeze.py
           mkdir packages
           PB_USB_TEST=1 bash distribution/linux.sh
+          sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends pulseaudio xvfb xauth dbus-daemon python3-aiohttp python3-pil zbar-tools desktop-file-utils
           desktop-file-validate /usr/share/applications/pocketbridge.desktop
           sudo /usr/lib/pocketbridge/ui/setup_devices.py install-boot

@@ -21,6 +21,7 @@ jobs:
         run: |
           python -m pip install -r requirements.txt
           python -m unittest -v test_trusted_lan
+          sudo apt-get update -qq
           sudo apt-get install -y zbar-tools
       - name: Test one selected interface, two peers and an independent USB route
         run: |
