@@ -70,6 +70,8 @@ class Panel:
                      phase="standby" if s.standby else "live", peak=peak,
                      delivered=outputs.delivered, drops=outputs.drops,
                      failed=sorted(outputs.failed), at=time.monotonic())
+        if s.radios:
+            state["radios"] = s.radios.report()
         if s.readings.last:
             state["readings"] = s.readings.labels()
         if s.speaker and s.speaker.phase:
@@ -110,6 +112,17 @@ class Panel:
                 if s and not s.sender:
                     verb, _, ticket = message.strip().partition(b" ")
                     s.invitations.decide(ticket.decode("ascii"), verb == b"pair-accept")
+                continue
+            if message.startswith(b"radios "):
+                s = self.session
+                parts = message.decode("ascii").split()
+                if len(parts) == 3 and s and s.radios and s.sender and not s.sender.closed:
+                    command = s.radios.command(*parts[1:])
+                    if command:
+                        try:
+                            await s.sender.send_str(command)
+                        except ConnectionError:
+                            pass
                 continue
             if message.startswith(b"allow-input "):
                 s = self.session

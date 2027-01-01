@@ -15,6 +15,7 @@ import time
 import tether
 import sensor_state
 from one_scan import Invitations
+from phone_radios import Radios
 
 from aiohttp import web, WSMsgType
 from PIL import Image
@@ -108,6 +109,7 @@ class Session:
         self.rotate()
 
     def rotate(self):
+        self.radios = None
         self.expected = ()
         self.arrivals = {}
         self.preview_size = None
@@ -203,6 +205,7 @@ class Session:
         ws = web.WebSocketResponse(max_msg_size=MAX_FRAME + 2, heartbeat=10, compress=False,
                                    timeout=2)
         if self.invitations:
+            ws.headers["X-PocketBridge-Radios"] = "1"
             ws.headers["X-PocketBridge-Call"] = "1"
         ws.headers["X-PocketBridge-Sensors"] = "1"
         if self.remote.factory:
@@ -276,6 +279,15 @@ class Session:
                         return await close(ws, 1008)
                     self.standby = False
                     self.publish(None)
+                    continue
+                if self.radios:
+                    if msg.type != WSMsgType.TEXT or not self.radios.receive(msg.data):
+                        return await close(ws, 1008)
+                    continue
+                if (self.invitations and first_payload and not self.expected
+                        and msg.type == WSMsgType.TEXT and msg.data == "radios:start"):
+                    self.radios = Radios()
+                    first_payload = False
                     continue
                 if (self.invitations and first_payload and not self.expected and msg.type == WSMsgType.TEXT
                         and msg.data in ("call:video", "call:audio", "call:video,audio")):

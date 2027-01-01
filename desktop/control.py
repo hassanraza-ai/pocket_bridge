@@ -103,6 +103,14 @@ class Receiver:
         finally:
             channel.close()
 
+    def radio(self, ticket, action):
+        if not self.sock or not ticket or not (action == "scan" or action.startswith("read:")):
+            return
+        try:
+            self.sock.sendall(f"radios {ticket} {action}\n".encode("ascii"))
+        except OSError:
+            pass
+
     def pairing(self, action, ticket=None):
         if not self.sock:
             return

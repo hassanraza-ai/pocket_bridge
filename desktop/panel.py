@@ -144,6 +144,17 @@ class Window(Gtk.ApplicationWindow):
         self.preview = put(live, Gtk.Image(), True)
         self.preview.get_accessible().set_name("Phone camera preview")
         self.placeholder = label(live, "Camera off", "heading", center=True, expand=True)
+        radio = style(box(), "scene")
+        self.stack.add_named(radio, "radios")
+        self.hotspot = label(radio, "", "heading", center=True)
+        self.radio_hint = label(radio, "", wrap=True, center=True)
+        self.radio_scan = button(radio, "Scan Bluetooth accessories",
+            lambda: self.receiver.radio(self.radio_ticket, "scan"))
+        self.radio_list = put(radio, Gtk.ComboBoxText())
+        self.radio_read = button(radio, "Read accessory battery",
+            lambda: self.receiver.radio(self.radio_ticket, "read:" + (self.radio_list.get_active_id() or "")))
+        self.radio_ticket = None
+        self.radio_devices = {}
         self.sensors = label(left, "", wrap=True)
         self.sensors.set_no_show_all(True)
         self.sensors.get_accessible().set_name("Shared phone readings")
@@ -482,6 +493,40 @@ class Window(Gtk.ApplicationWindow):
                 self.message("Browser test timed out. Check your browser installation.")
         return True
 
+    def render_radios(self, data):
+        self.stack.set_visible_child_name("radios")
+        self.title_text.set_text("Phone radios")
+        self.detail.set_text("Android handles the Bluetooth connection. Approve each request on the phone.")
+        self.health.set_text("USB tether session active. Radio controls do not change the internet route.")
+        self.hotspot.set_text("Phone Wi-Fi hotspot · " + data["hotspot"])
+        self.radio_ticket = data["ticket"]
+        if self.radio_devices != data["devices"]:
+            self.radio_devices = data["devices"]
+            self.radio_list.remove_all()
+            for number, (key, name) in enumerate(self.radio_devices.items(), 1):
+                self.radio_list.append(key, f"{number} · {name}")
+            if self.radio_devices:
+                self.radio_list.set_active(0)
+        mode = data["state"]
+        available = mode not in ("confirm", "scanning", "reading", "unsupported")
+        self.radio_scan.set_sensitive(available)
+        self.radio_read.set_sensitive(available and bool(self.radio_devices))
+        self.radio_list.set_sensitive(available and bool(self.radio_devices))
+        name = self.radio_devices.get(data["selection"], "Accessory")
+        self.radio_hint.set_text({
+            "ready": "Find nearby Bluetooth Low Energy accessories using your phone.",
+            "confirm": "Check your phone to approve this request.",
+            "scanning": "Scanning for up to 10 seconds…",
+            "done": "Choose a device below." if self.radio_devices else "No accessories found. Try again nearby.",
+            "reading": "Looking for a readable battery service…",
+            "battery": f"{name} · {data['battery']}% battery",
+            "unsupported": "Bluetooth discovery requires Android 12 or newer and BLE support.",
+            "denied": "Request declined or Nearby devices permission missing.",
+            "expired": "Request expired. Try again.",
+            "off": "Turn on Bluetooth on the phone and retry.",
+            "missing": "This accessory has no readable standard battery service."
+        }.get(mode, "Bluetooth unavailable. Check permissions, move closer and rescan."))
+
     def render(self, event):
         phase = event["phase"]
         changed = phase != self.phase
@@ -507,6 +552,12 @@ class Window(Gtk.ApplicationWindow):
         lines = event.get("readings", [])
         self.sensors.set_text("\n".join(lines))
         self.sensors.set_visible(bool(lines))
+        if self.radio_ticket and not event.get("radios"):
+            self.radio_ticket = None
+            self.radio_devices = {}
+            self.radio_list.remove_all()
+            self.radio_hint.set_text("")
+            self.hotspot.set_text("")
         if changed:
             self.last_qr = self.profile = None
             self.qr.clear()
@@ -571,6 +622,8 @@ class Window(Gtk.ApplicationWindow):
             }.get(event.get("issue"), "Incorrect code. Check all four groups." if code and event["rejected"]
                   else "Scan the QR and enter the code on the phone." if code
                   else "Scan in PocketBridge, choose devices and tap Start sharing."))
+        elif event.get("radios"):
+            self.render_radios(event["radios"])
         elif event.get("speaker"):
             mode = event["speaker"]
             self.title_text.set_text("Phone speaker")

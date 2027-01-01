@@ -62,7 +62,7 @@ def respond(response):
     return True
 
 
-async def phone(event, output=False, keyboard=None):
+async def phone(event, output=False, keyboard=None, radios=False):
     url = event["address"]
     # The test peer verifies the certificate pin from the actual on-screen QR.
     import base64
@@ -82,6 +82,18 @@ async def phone(event, output=False, keyboard=None):
             assert reply.startswith("compare:")
             event["number"] = reply[8:]
             assert await ws.receive_str() == "ready"
+            if radios:
+                await ws.send_str("radios:start")
+                await ws.send_str("radios:hotspot:on")
+                assert await ws.receive_str(timeout=5) == "radios:scan"
+                for reply in ("scanning", "device:0123456789abcdef:Desk sensor", "done"):
+                    await ws.send_str("radios:" + reply)
+                assert await ws.receive_str(timeout=5) == "radios:read:0123456789abcdef"
+                await ws.send_str("radios:reading")
+                await ws.send_str("radios:battery:62")
+                async for _ in ws:
+                    pass
+                return
             if keyboard is not None:
                 await ws.send_str("remote:request")
                 assert await ws.receive_str(timeout=12) == "remote:on"
@@ -229,6 +241,26 @@ def test():
         assert not errors and b"pb_phone_" not in subprocess.check_output(["pactl", "list", "short", "sinks"])
         subprocess.check_call(["pactl", "unload-module", guard])
         print("Native speaker approval and removal passed", flush=True)
+        event = latest.copy()
+        def radio_peer():
+            try:
+                asyncio.run(phone(event, radios=True))
+            except Exception as exc:
+                errors.append(type(exc).__name__)
+        accessory = threading.Thread(target=radio_peer, daemon=True)
+        accessory.start()
+        approve_scan()
+        spin(lambda: win.hotspot.get_text().endswith("on"))
+        assert win.stack.get_visible_child_name() == "radios" and not win.radio_read.get_sensitive()
+        win.radio_scan.clicked()
+        spin(lambda: win.radio_read.get_sensitive())
+        assert "Desk sensor" in win.radio_list.get_active_text()
+        win.radio_read.clicked()
+        spin(lambda: "62%" in win.radio_hint.get_text())
+        win.stop.clicked()
+        spin(lambda: win.phase == "pair" and not accessory.is_alive())
+        assert not errors and win.radio_list.get_active_id() is None and not win.hotspot.get_text()
+        print("Simulated Bluetooth discovery, battery, hotspot status and cleanup passed", flush=True)
         event = latest.copy()
         ready_to_type = threading.Event()
         def keyboard_peer():

@@ -120,6 +120,20 @@ class Link(
         handler.postDelayed(deadline, 15000)
     }
 
+    private var radioProtocol = false
+    private var radioCommand: ((String) -> Unit)? = null
+
+    fun startRadios(command: (String) -> Unit): Boolean {
+        if (!radioProtocol || !paired || ended.get()) return false
+        radioCommand = command
+        return socket?.send("radios:start") == true
+    }
+
+    fun radio(data: String) {
+        if (!ended.get() && radioCommand != null && socket?.send("radios:$data") != true)
+            fail("Radio connection interrupted")
+    }
+
     private var callProtocol = false
 
     fun announceCall(video: Boolean, audio: Boolean) {
@@ -141,6 +155,7 @@ class Link(
     override fun onOpen(webSocket: WebSocket, response: Response) {
         handler.post {
             inputProtocol = response.header("X-PocketBridge-Input") == "1"
+            radioProtocol = response.header("X-PocketBridge-Radios") == "1"
             callProtocol = response.header("X-PocketBridge-Call") == "1"
             sensorProtocol = response.header("X-PocketBridge-Sensors") == "1"
             if (!ended.get()) webSocket.send(code)
@@ -170,6 +185,8 @@ class Link(
                     ready()
                 }
                 text == "pong" && paired -> arm()
+                paired && radioCommand != null && text.matches(Regex("radios:(scan|read:[a-f0-9]{16})")) ->
+                    radioCommand?.invoke(text.removePrefix("radios:"))
                 text == "keys:sent" && delivered != null -> {
                     handler.removeCallbacks(inputTimeout)
                     val action = delivered
@@ -232,6 +249,7 @@ class Link(
     fun stop() {
         if (!ended.compareAndSet(false, true)) return
         awaitingSpeaker = null
+        radioCommand = null
         delivered = null
         controllerReady = null
         playback?.stop()
