@@ -1,0 +1,21 @@
+name: Isolated Linux second display
+on:
+  workflow_dispatch:
+  push:
+    paths: ['second_screen.py', 'test_second_screen.py', 'qa/virtual_monitor.py', 'qa/monitor_session.sh', '.github/workflows/second-screen.yml']
+permissions:
+  contents: read
+jobs:
+  sway:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install compositor and test windows in the VM
+        run: sudo apt-get install -y --no-install-recommends sway grim foot fonts-dejavu-core python3-pil dbus-daemon
+      - name: Test approvals, backpressure and clean disconnect
+        run: /usr/bin/python3 -m unittest -v test_second_screen
+      - name: Prove separate monitors in a private Wayland session
+        run: dbus-run-session -- bash qa/monitor_session.sh
