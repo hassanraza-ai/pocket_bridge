@@ -49,8 +49,8 @@ async def run():
                 {configurable: true, value: async () => 'granted'})""")
             await sender.click("#start")
             await expect(sender.locator("#status")).to_have_text("Sharing with your computer")
-            await desktop.wait_for_function("document.querySelector('#preview').naturalWidth === 640")
-            await desktop.wait_for_function("document.querySelector('#level').value > 0")
+            await expect(desktop.locator("#preview")).to_have_js_property("naturalWidth", 640)
+            await expect(desktop.locator("#level")).not_to_have_js_property("value", 0)
             await sender.evaluate("""window.dispatchEvent(new DeviceMotionEvent('devicemotion',
                 {accelerationIncludingGravity: {x: 1, y: 2, z: 3}}))""")
             await expect(desktop.locator("#acc")).to_contain_text("3.00")
