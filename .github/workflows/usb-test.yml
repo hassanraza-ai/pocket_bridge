@@ -66,3 +66,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+  packaged-linux:
+    needs: cable
+    uses: ./.github/workflows/linux-av.yml
+    with:
+      packaged: true

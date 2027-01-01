@@ -23,7 +23,7 @@ class Detection(unittest.TestCase):
             label.read_text.return_value = name + "\n"
             labels.append(label)
             with patch("linux_av.os.access", return_value=True):
-                self.assertEqual(webcam(root)[0], "/dev/video1" if n == 1 else None)
+                self.assertEqual(webcam(root)[0], str(Path("/dev/video1")) if n == 1 else None)
         labels.pop()
         with patch("linux_av.os.access", return_value=False):
             self.assertIn("permissions", webcam(root)[1])

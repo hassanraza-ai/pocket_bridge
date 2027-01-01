@@ -33,7 +33,9 @@ function showReading(id, text) {
   expiry.set(id, setTimeout(() => clearReading(id), 60000));
 }
 
+let lastDevices;
 function clearPreview() {
+  lastDevices = undefined;
   clearTraces();
   $("deviceStatus").hidden = true;
   $("systemStatus").hidden = true;
@@ -116,12 +118,21 @@ socket.onmessage = ({ data }) => {
   if (event.deviceDrops) {
     const {video, audio} = event.deviceDrops;
     const active = [];
-    if (event.delivered?.video && !event.unavailable.includes("video")) active.push("Virtual camera");
-    if (event.delivered?.audio && !event.unavailable.includes("audio")) active.push("Microphone output");
-    $("systemStatus").textContent = active.join(" + ") + " active";
+    const elapsed = event.measuredAt - lastDevices?.measuredAt;
+    const rate = (channel, unit) => {
+      if (!(elapsed > 0) || event.delivered[channel] < lastDevices.delivered[channel]) return " starting";
+      const count = event.delivered[channel] - lastDevices.delivered[channel];
+      return count ? " " + (count / elapsed).toFixed(1) + " " + unit : " waiting";
+    };
+    if (event.delivered?.video && !event.unavailable.includes("video"))
+      active.push("Virtual camera" + rate("video", "fps"));
+    if (event.delivered?.audio && !event.unavailable.includes("audio"))
+      active.push("Microphone output" + rate("audio", "blocks/s"));
+    lastDevices = event;
+    $("systemStatus").textContent = active.join(" · ");
     $("systemStatus").hidden = !active.length;
     const warnings = [];
-    if (event.unavailable.length) warnings.push("Restart receiver to retry " + event.unavailable.join(" and ") + " output.");
+    if (event.unavailable.length) warnings.push("Reconnect to retry " + event.unavailable.join(" and ") + " output.");
     if (video || audio) warnings.push("Slow device skipped " + video + " frames and " + audio + " audio blocks.");
     $("deviceStatus").textContent = warnings.join(" ");
     $("deviceStatus").hidden = !warnings.length;

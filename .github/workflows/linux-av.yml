@@ -1,6 +1,11 @@
 name: Linux browser camera and microphone
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      packaged:
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ['bridge.py', 'outputs.py', 'linux_av.py', 'qa/av_browser.*', 'qa/tether_route.*', '.github/workflows/linux-av.yml']
@@ -21,6 +26,17 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        if: inputs.packaged
+        with:
+          name: PocketBridge-Linux-AV-preview
+          path: packages
+      - name: Verify and extract the same DEB tested with Android
+        if: inputs.packaged
+        run: |
+          (cd packages && sha256sum -c SHA256SUMS)
+          dpkg-deb -x packages/PocketBridge-USB-test-linux-x86_64.deb av-preview
+          test -x av-preview/usr/lib/pocketbridge/PocketBridge
       - name: Set up browser, audio server and exclusive virtual camera
         run: |
           python -m pip install -r requirements-camera.txt playwright
@@ -36,7 +52,7 @@ jobs:
           sudo udevadm settle
           sudo chown "$(id -u)" /dev/video42
           cat /sys/devices/virtual/video4linux/video42/name
-      - name: Measure distinct 720p frames and 500 Hz tone during routed requests
+      - name: Measure distinct 720p frames and alternating tones during routed requests
         run: |
           export XDG_RUNTIME_DIR="$(mktemp -d)"
           if [[ "${{ matrix.server }}" == pulse ]]; then

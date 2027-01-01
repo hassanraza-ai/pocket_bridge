@@ -360,6 +360,7 @@ class Session:
                     next_report = time.monotonic() + 1
                     await ws.send_json({"deviceDrops": self.outputs.drops,
                                         "delivered": self.outputs.delivered,
+                                        "measuredAt": time.monotonic(),
                                         "unavailable": sorted(self.outputs.failed)})
                 if packet is None:
                     continue

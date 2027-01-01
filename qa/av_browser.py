@@ -69,7 +69,7 @@ async def browser(mark):
         await web.TCPSite(runner, "127.0.0.1", 9876).start()
         async with async_playwright() as pw:
             chrome = await pw.chromium.launch(executable_path=shutil.which("google-chrome"),
-                args=["--autoplay-policy=no-user-gesture-required", "--disable-features=WebRtcPipeWireCamera"])
+                args=["--autoplay-policy=no-user-gesture-required"])
             try:
                 page = await chrome.new_page(permissions=["camera", "microphone"])
                 page.on("console", lambda msg: print("Browser", msg.text, flush=True))
@@ -91,7 +91,10 @@ async def pc(client):
     before = route()
     assert "default via 192.168.42.1 dev tether0" in before
     assert "pocketbridge_" not in sources()
-    proc = subprocess.Popen([sys.executable, "bridge.py", "--tether-interface", "tether0", "--system-devices"])
+    bundle = Path("av-preview/usr/lib/pocketbridge/PocketBridge")
+    command = [str(bundle)] if bundle.is_file() else [sys.executable, "bridge.py"]
+    print("Testing receiver", command, flush=True)
+    proc = subprocess.Popen([*command, "--tether-interface", "tether0", "--system-devices"])
     try:
         while proc.poll() is None:
             try:
