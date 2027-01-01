@@ -108,6 +108,9 @@ class Session:
         self.rotate()
 
     def rotate(self):
+        self.expected = ()
+        self.arrivals = {}
+        self.preview_size = None
         if self.invitations:
             self.invitations.reset()
         self.nonce = secrets.token_hex(16)
@@ -199,6 +202,8 @@ class Session:
         self.connecting += 1
         ws = web.WebSocketResponse(max_msg_size=MAX_FRAME + 2, heartbeat=10, compress=False,
                                    timeout=2)
+        if self.invitations:
+            ws.headers["X-PocketBridge-Call"] = "1"
         ws.headers["X-PocketBridge-Sensors"] = "1"
         if self.remote.factory:
             ws.headers["X-PocketBridge-Input"] = "1"
@@ -271,6 +276,11 @@ class Session:
                         return await close(ws, 1008)
                     self.standby = False
                     self.publish(None)
+                    continue
+                if (self.invitations and first_payload and not self.expected and msg.type == WSMsgType.TEXT
+                        and msg.data in ("call:video", "call:audio", "call:video,audio")):
+                    # A hint for diagnostics only. It never opens an output or grants input.
+                    self.expected = tuple(msg.data[5:].split(","))
                     continue
                 if msg.type == WSMsgType.TEXT and msg.data in ("keys:request", "remote:request"):
                     mode = msg.data.split(":")[0]
@@ -383,6 +393,8 @@ class Session:
                         await self.revoke_pad()
                     continue
                 kind, value = await asyncio.to_thread(decode, msg.data)
+                if kind in ("audio", "video"):
+                    self.arrivals[kind] = time.monotonic()
                 if kind == "audio":
                     await self.outputs.audio(value)
                     peak = max(abs(int.from_bytes(value[i:i+2], "little", signed=True))

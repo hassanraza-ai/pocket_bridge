@@ -4,6 +4,7 @@ set -euo pipefail
 deb=work/deb
 ui=$deb/usr/lib/pocketbridge/ui
 mkdir -p "$ui" "$deb/lib/systemd/system"
+install -m 0644 qa/check_call.py "$ui/"
 install -m 0644 desktop/{control.py,panel.py,panel.css} "$ui/"
 install -m 0644 linux_av.py "$deb/usr/lib/pocketbridge/"
 install -m 0755 desktop/setup_devices.py "$ui/"

@@ -28,8 +28,8 @@ Choose **Set up devices**. The window explains missing packages and offers **Pre
 ## Join a call
 
 1. Connect a data cable and enable **USB tethering** in Android settings. Keep the app visible on the phone. USB debugging and ADB are unnecessary. Confirm Linux can browse. `ip route get 1.1.1.1` identifies the interface Linux would use.
-2. Scan the QR **in the native window**. Enter the four groups of the separate 16-character code on the phone. Keep the QR and code private. **Reconnect to this PC automatically** is optional and should be used only on a personal PC.
-3. Turn on **Camera** and **Microphone** on Android. Leave HD enabled for 720p. Tap **Start sharing**, grant the Android permissions, and look for the live picture and meter on Linux.
+2. Scan the QR **in the native window**. Keep the QR private. If an older app cannot read it, select **Use manual code**, scan again and enter all four groups. **Reconnect to this PC automatically** is optional and should be used only on a personal PC.
+3. Turn on **Camera** and **Microphone** on Android. Leave HD enabled for 720p. Tap **Start sharing**, grant Android permissions, compare both six-digit numbers and approve on Linux only if they match. There is no number to type in one-scan mode. If the request expires, scan again. Mouse and keyboard access requires a separate desktop approval.
 4. Grant camera and microphone access to your call site and select **PocketBridge** for both inputs. If the app listed devices before sharing started, reopen its device menu. Keep desktop playback on headphones or speakers. Choose **Stop sharing** to release the outputs. Closing the desktop app also shuts down its receiver.
 
 The camera counter measures writes to the virtual device. The desktop preview refreshes at up to eight frames per second to reduce CPU work. The separate call stream targets 30 fps. The microphone meter measures incoming audio. Approximately 50 blocks/s means the receiver is writing 20 ms blocks. The [optional Chrome check](LINUX_AV.md#optional-website-check-on-the-pc) measures what a website actually receives.
@@ -43,6 +43,19 @@ On the matching development pair, select **Mouse & keyboard** on the phone, tap 
 With the matching APK, [phone readings](SENSORS.md) appear under the preview. The native window omits coordinates. [Biometric confirmation](AUTHENTICATION.md) can be requested when saving a PC on Android 11 or later.
 
 The GTK app listens for common screen saver activation signals and [systemd lock and sleep notifications](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html). A signal clears the preview, ends sharing and stops the receiver, including during pairing. A lock request on another seat can also pause this preview. After returning, choose **Recheck devices**. Unlock alone does not resume sharing. Some desktops may not send these notifications in time. Always stop sensitive sharing before leaving your desk. The CLI receiver runs separately.
+
+## Call diagnostics
+
+The native app checks selected streams automatically. If the phone reports a selection but no stream appears after four seconds, check its permissions. Two seconds without arrivals suggests interruption before Linux. Arrivals without device writes indicate an output problem. The window flags recent skips, under 27 camera fps or 46 microphone blocks/s over two seconds, and five seconds of very low microphone peaks. A quiet room can trigger the last hint. The window resets its measurements on disconnect. An older sender can only be checked after its first sample.
+
+For an independent local browser check, start both devices and click **Test my call**. Move and speak during the five-second sample. Use **Cancel test** to end early. This uses Chrome or Chromium in a temporary Playwright context with a local page. The test selects a single PocketBridge input of each type by exact device ID and refuses ambiguous or missing devices. No recording is saved. A successful sample cannot verify another website's permissions.
+
+The optional browser probe needs Chrome or Chromium and Python Playwright. Automatic diagnostics work without either. To enable the probe with an isolated Python environment when Playwright is missing, install Python venv support and run the following as your regular user.
+
+```sh
+python3 -m venv "$HOME/.local/share/pocketbridge/call-check"
+"$HOME/.local/share/pocketbridge/call-check/bin/python3" -m pip install 'playwright>=1.50,<2'
+```
 
 ## Pairing and removal
 

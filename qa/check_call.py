@@ -4,13 +4,13 @@ import json
 import shutil
 import sys
 
-from playwright.async_api import async_playwright
+
 
 
 MEASURE = """async seconds => {
   const devices = await navigator.mediaDevices.enumerateDevices();
   function pick(kind) {
-    const matches = devices.filter(d => d.kind === kind && d.label.includes("PocketBridge") &&
+    const matches = devices.filter(d => d.kind === kind && /^PocketBridge(?:$|[ :(])/.test(d.label) &&
       d.deviceId !== "default" && d.deviceId !== "communications");
     if (matches.length !== 1)
       throw Error("Expected one PocketBridge " + kind + ". Start sharing both devices and check permissions.");
@@ -83,8 +83,11 @@ MEASURE = """async seconds => {
 
 
 async def measure(seconds=20):
+    from playwright.async_api import async_playwright
     async with async_playwright() as pw:
         executable = shutil.which("google-chrome") or shutil.which("chromium")
+        if not executable:
+            raise FileNotFoundError("Install Chrome or Chromium")
         chrome = await pw.chromium.launch(executable_path=executable,
             args=["--autoplay-policy=no-user-gesture-required"])
         try:
@@ -107,6 +110,17 @@ async def measure(seconds=20):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--test-camera-and-mic", "--desktop"]:
+        try:
+            result = asyncio.run(measure(5))
+        except (ImportError, FileNotFoundError):
+            result = {"error": "missing"}
+        except TimeoutError:
+            result = {"error": "timeout"}
+        except Exception:
+            result = {"error": "capture"}
+        print(json.dumps(result))
+        raise SystemExit
     if sys.argv[1:] != ["--test-camera-and-mic"]:
         raise SystemExit("Start PocketBridge video and audio. Run again with --test-camera-and-mic to consent.")
     print("Checking PocketBridge for 20 seconds. Move in front of the camera and speak.", flush=True)

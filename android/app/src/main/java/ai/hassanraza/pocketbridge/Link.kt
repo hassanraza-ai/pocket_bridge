@@ -120,6 +120,14 @@ class Link(
         handler.postDelayed(deadline, 15000)
     }
 
+    private var callProtocol = false
+
+    fun announceCall(video: Boolean, audio: Boolean) {
+        if (!callProtocol || !paired || ended.get() || !(video || audio)) return
+        val devices = if (video && audio) "video,audio" else if (video) "video" else "audio"
+        if (socket?.send("call:$devices") != true) fail("Call connection lost. Reconnect to retry.")
+    }
+
     var sensorProtocol = false
         private set
 
@@ -133,6 +141,7 @@ class Link(
     override fun onOpen(webSocket: WebSocket, response: Response) {
         handler.post {
             inputProtocol = response.header("X-PocketBridge-Input") == "1"
+            callProtocol = response.header("X-PocketBridge-Call") == "1"
             sensorProtocol = response.header("X-PocketBridge-Sensors") == "1"
             if (!ended.get()) webSocket.send(code)
             code = ""

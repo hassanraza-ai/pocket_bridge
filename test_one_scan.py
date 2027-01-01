@@ -43,11 +43,15 @@ class OneScan(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.invite.decide(self.invite.ticket, True))
         self.assertFalse(self.invite.decide(self.invite.ticket, True))
         self.assertEqual(await ws.receive_str(timeout=2), "ready")
+        await ws.send_str("call:audio")
         await ws.send_bytes(bytes([6, 81, 1]))
         await ws.send_str("ping")
         self.assertEqual(await ws.receive_str(timeout=2), "pong")
+        self.assertEqual(self.session.expected, ("audio",))
+        self.assertEqual(self.session.arrivals, {})
         await ws.close()
         await self.rejected(await self.send("scan:" + token))
+        self.assertFalse(self.session.expected)
 
     async def test_decline_timeout_competing_phone_and_early_data(self):
         ws = await self.scan()

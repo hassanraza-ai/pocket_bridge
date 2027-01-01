@@ -17,7 +17,7 @@ Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting
 
 ## Linux desktop · development preview
 
-[Install and use the native GTK app](DESKTOP.md). Its setup window can prepare the camera driver and audio utilities on Ubuntu and Debian after administrator approval. Pair with the QR and separate code, monitor video and microphone output, and stop sharing from one window. The desktop has its own private receiver connection.
+[Install and use the native GTK app](DESKTOP.md). Its setup window can prepare the camera driver and audio utilities on Ubuntu and Debian after administrator approval. Scan once, compare numbers and approve on Linux. The window monitors camera and microphone health automatically. Select **Use manual code** for older clients. The desktop has its own private receiver connection.
 
 The [Android and Linux peripheral preview](PERIPHERALS.md) adds **Call**, **Mouse & keyboard** and **Speaker** presets. It supports a separate phone playback output, a touchpad with tap and drag, explicit text entry, gamepad and a pressure-aware drawing tablet. Each requires fresh desktop approval.
 

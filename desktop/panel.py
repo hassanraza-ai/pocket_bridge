@@ -2,6 +2,8 @@
 import base64
 import os
 import queue
+import signal
+import time
 import subprocess
 import sys
 import threading
@@ -14,7 +16,7 @@ from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from control import (HERE, ROOT, HELPER, LAUNCHER, LOADER, RESULT, STARTUP,
-                     Rates, Receiver, setup, startup)
+                     CallHealth, Rates, Receiver, check_result, setup, startup)
 import setup_devices as driver
 sys.path.insert(0, str(ROOT))
 from linux_av import webcam, microphone
@@ -80,6 +82,9 @@ class Window(Gtk.ApplicationWindow):
         super().__init__(application=app, title="PocketBridge")
         self.receiver = receiver
         self.rates = Rates()
+        self.call = CallHealth()
+        self.check = self.last_report = None
+        self.check_ready = False
         self.phase = self.last_qr = self.profile = None
         self.ready = self.busy = self.closing = False
         self.devices = None
@@ -154,6 +159,8 @@ class Window(Gtk.ApplicationWindow):
         put(side, Gtk.Separator())
         self.health = label(side, "Checking your devices…", wrap=True, expand=True)
         self.install = button(side, "Set up _devices", self.install_dialog, "primary")
+        self.call_button = button(side, "_Test my call", self.test_call)
+        self.call_button.set_tooltip_text("Sample both PocketBridge devices in a private browser for five seconds.")
         self.retry = button(side, "_Recheck devices", self.retry_devices)
         self.input_kind = self.permission = None
         self.allow_input = button(side, "_Allow input", lambda: self.receiver.approve_input(
@@ -243,6 +250,7 @@ class Window(Gtk.ApplicationWindow):
         self.allow_input.set_sensitive(self.ready and not self.busy and paired)
         self.grant.set_visible(bool(self.speaker_ticket))
         self.grant.set_sensitive(self.ready and not self.busy and paired)
+        self.call_button.set_visible(self.check_ready or self.check is not None)
         self.stop.set_visible(paired)
         self.stop.set_sensitive(self.ready and not self.busy)
         self.stop.set_label("_Disconnect" if self.phase == "standby" else "_Stop sharing")
@@ -401,6 +409,42 @@ class Window(Gtk.ApplicationWindow):
         self.message("Waiting for approval and preparing devices. The driver build may take several minutes.")
         self.restart(lambda: setup(action))
 
+    def test_call(self):
+        if self.check:
+            self.cancel_check()
+            self.message("Call test cancelled.")
+            return
+        if not self.check_ready:
+            return
+        python = Path.home() / ".local/share/pocketbridge/call-check/bin/python3"
+        script = HERE / "check_call.py"
+        if not script.exists():
+            script = ROOT / "qa/check_call.py"
+        try:
+            self.check = subprocess.Popen(
+                [str(python) if python.is_file() else sys.executable, "-I", str(script),
+                 "--test-camera-and-mic", "--desktop"], start_new_session=True,
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        except OSError:
+            self.message("Cannot start the browser test. See DESKTOP.md.")
+            return
+        self.check_until = time.monotonic() + 30
+        self.call_button.set_label("Cancel test")
+        self.message("Testing both devices locally. Move and speak for five seconds. Nothing is recorded.")
+
+    def cancel_check(self):
+        if self.check:
+            child, self.check = self.check, None
+            if child.poll() is None:
+                try:
+                    os.killpg(child.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                threading.Thread(target=child.wait, daemon=True).start()
+            child.stdout.close()
+            self.call_button.set_label("_Test my call")
+            self.message("")
+
     def tick(self):
         if self.closing:
             return False
@@ -423,6 +467,19 @@ class Window(Gtk.ApplicationWindow):
                 self.render(event)
         except queue.Empty:
             pass
+        if self.phase == "live" and self.last_report and time.monotonic() - self.last_report > 3:
+            self.check_ready = False
+            self.cancel_check()
+            self.controls()
+            self.health.set_text("Receiver updates stopped. Check the cable and reconnect.")
+        if self.check:
+            if self.check.poll() is not None:
+                result = check_result(self.check.stdout.read(8192))
+                self.cancel_check()
+                self.message(result)
+            elif time.monotonic() > self.check_until:
+                self.cancel_check()
+                self.message("Browser test timed out. Check your browser installation.")
         return True
 
     def render(self, event):
@@ -439,6 +496,14 @@ class Window(Gtk.ApplicationWindow):
         self.remembered = event["remembered"]
         self.protected = event.get("protected", False)
         self.rates.update(event)
+        self.last_report = time.monotonic()
+        conditions = self.devices[1:3] if self.devices else (None, None)
+        diagnosis = self.call.update(event, conditions)
+        self.check_ready = (phase == "live" and not event.get("speaker") and not event["failed"]
+                            and all(event["delivered"].values())
+                            and all(event["at"] - event["arrivals"].get(k, -10) < 2 for k in self.call.kinds))
+        if not self.check_ready:
+            self.cancel_check()
         lines = event.get("readings", [])
         self.sensors.set_text("\n".join(lines))
         self.sensors.set_visible(bool(lines))
@@ -461,7 +526,9 @@ class Window(Gtk.ApplicationWindow):
                 node, video, audio = self.devices[:3]
                 self.camera.set_text(node or "Setup needed")
                 self.audio.set_text("Setup needed" if audio else "Ready · 48 kHz")
-            if self.devices and not any(self.devices[1:3]):
+            if self.devices and any(conditions):
+                self.health.set_text(" ".join(filter(None, conditions)))
+            elif self.devices:
                 self.health.set_text("The preview is reduced to save CPU. Camera fps measures frames sent to Linux."
                                      if phase == "live" else "Both devices are ready. Start sharing from your phone.")
             if phase == "live":
@@ -525,6 +592,7 @@ class Window(Gtk.ApplicationWindow):
         elif phase == "standby":
             self.detail.set_text("Choose devices on your phone, then tap Start sharing.")
         else:
+            self.health.set_text(diagnosis)
             if "jpeg" in event:
                 display(self.preview, event["jpeg"], 448, 260, "jpeg")
                 if event.get("size"):
@@ -541,8 +609,8 @@ class Window(Gtk.ApplicationWindow):
                     widget.set_text("Starting…" if rate is None else f"{rate:.1f} {units}")
             drops = event["drops"]
             self.drops.set_text(f"Skipped   {drops['video']} frames · {drops['audio']} audio blocks")
-            self.detail.set_text("Preview only for unavailable devices. Disconnect to run setup."
-                                 if event["setup"] else "Select PocketBridge for the camera and microphone in your call.")
+            self.detail.set_text("Select the shared PocketBridge devices in your call app."
+                                 if self.call.active else "Choose camera or microphone on your phone to check a call.")
 
         if lines and not self.preview.get_visible() and not self.input_kind:
             self.title_text.set_text("Phone readings")
@@ -580,6 +648,7 @@ class Window(Gtk.ApplicationWindow):
             self.message("Wait for device setup to finish or cancel the authorization prompt.")
             return True
         if not self.closing:
+            self.cancel_check()
             self.closing = True
             self.hide()
             def finish():

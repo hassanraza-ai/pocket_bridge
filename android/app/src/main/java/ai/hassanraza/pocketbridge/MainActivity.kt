@@ -722,6 +722,7 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        active.announceCall(selection.video, selection.mic)
         val prefix = if (target.usb) "Sharing over USB" else "Sharing with " + target.address
         val media = listOfNotNull(
             (if (selection.hd) "Camera 720p" else "Camera 480p").takeIf { selection.video },

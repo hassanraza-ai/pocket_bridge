@@ -99,6 +99,7 @@ async def phone(event, output=False, keyboard=None):
                 async for _ in ws:
                     pass
                 return
+            await ws.send_str("call:video,audio")
             await ws.send_bytes(bytes([6, 81, 1]))
             await ws.send_bytes(b'\x0a["light",123,240]')
             await ws.send_bytes(b'\x05[12.345,1.123,1000]')
@@ -187,6 +188,15 @@ def test():
         print("Sensor summary and coordinate redaction passed", flush=True)
         assert win.stop.get_sensitive() and not win.install.get_sensitive()
         spin(lambda: win.rates.camera >= 28 and win.rates.mic >= 47)
+        spin(lambda: win.call_button.get_visible() and "Linux is receiving" in win.health.get_text())
+        with patch("panel.subprocess.Popen") as start, patch("panel.os.killpg") as stop:
+            start.return_value.poll.return_value = None
+            win.call_button.clicked()
+            assert win.check is not None
+            win.call_button.clicked()
+            assert win.check is None and stop.called
+        win.message("")
+        print("Live call diagnostics and cancellation passed", flush=True)
         capture(win, "live")
         print("Verified QR, private channel, camera and audio", win.camera.get_text(), win.audio.get_text(), flush=True)
         win.stop.clicked()

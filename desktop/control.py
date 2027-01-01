@@ -187,3 +187,93 @@ class Rates:
         if elapsed >= 1:
             self.camera, self.mic = (max(0, (current[k] - counts[k]) / elapsed) for k in ("video", "audio"))
             self.sample = now, current
+
+
+class CallHealth:
+    """Only use counters, arrival times and a peak. Never activate a device."""
+    kinds = ("video", "audio")
+    names = {"video": "Camera", "audio": "Microphone"}
+
+    def __init__(self):
+        self.started = self.last_signal = self.sample = None
+        self.active = set()
+        self.progress = {}
+        self.slow = set()
+        self.skipping = set()
+
+    def update(self, event, problems=(None, None)):
+        if event["phase"] != "live" or event.get("speaker"):
+            self.__init__()
+            return ""
+        now, arrivals = event["at"], event["arrivals"]
+        counts, drops = event["delivered"], event["drops"]
+        if self.started is None or now < self.started:
+            self.__init__()
+            self.started = self.last_signal = now
+        self.active.update(event["expected"])
+        self.active.update(arrivals)
+        if not self.active:
+            return "No call devices streaming."
+        if event["peak"] >= .005:
+            self.last_signal = now
+        for kind in self.active:
+            count, last = self.progress.get(kind, (0, self.started))
+            if counts[kind] != count:
+                last = now
+            self.progress[kind] = counts[kind], last
+        if not self.sample:
+            self.sample = now, counts.copy(), drops.copy()
+        start, before, skipped = self.sample
+        elapsed = now - start
+        if elapsed >= 2:
+            self.slow = {k for k, minimum in (("video", 27), ("audio", 46))
+                         if (counts[k] - before[k]) / elapsed < minimum}
+            self.skipping = {k for k in self.kinds if drops[k] - skipped[k] >= 3}
+            self.sample = now, counts.copy(), drops.copy()
+        issues = []
+        for index, kind in enumerate(self.kinds):
+            if kind not in self.active:
+                continue
+            name = self.names[kind]
+            if not event["enabled"][index]:
+                issues.append(problems[index] or f"{name} unavailable. Stop sharing and recheck devices.")
+            elif kind in event["failed"]:
+                issues.append(f"{name} output failed. Close other apps using it and reconnect.")
+            elif kind not in arrivals:
+                issues.append(f"Waiting for {name.lower()}…" if now - self.started < 4 else
+                              f"No {name.lower()} data. Check Android permissions and keep the app open.")
+            elif now - arrivals[kind] >= 2:
+                issues.append(f"{name} stopped arriving. Check the phone and cable.")
+            elif now - self.progress[kind][1] >= 2:
+                issues.append(f"{name} output stalled on Linux. Stop and recheck devices.")
+            elif not counts[kind] or now - self.started < 2:
+                issues.append(f"Checking {name.lower()}…")
+            elif kind in self.skipping:
+                issues.append(f"{name} skipping data. Reduce PC load or use 480p.")
+            elif kind in self.slow:
+                issues.append("Below 27 fps. Try brighter light or 480p." if kind == "video" else
+                              "Audio below 46 blocks/s. Check the link and PC load.")
+            elif kind == "audio" and now - self.last_signal >= 5:
+                issues.append("Very quiet mic. Speak and check the phone's mute setting.")
+        if issues:
+            return " ".join(issues)
+        devices = " and ".join(self.names[k].lower() for k in self.kinds if k in self.active)
+        return f"Linux is receiving {devices}. Check app permissions before your call."
+
+
+def check_result(raw):
+    """Only numerical results or known messages may reach the GTK window."""
+    try:
+        info = json.loads(raw)
+        if info.get("error"):
+            return {
+                "missing": "Install optional Playwright and Chrome or Chromium. See DESKTOP.md.",
+                "timeout": "Browser test timed out. Check the phone, then retry.",
+                "capture": "Browser could not open both PocketBridge devices. Check permissions and close other calls.",
+            }.get(info["error"], "Browser check unavailable.")
+        fps, changed = float(info["browserFps"]), float(info["changedPreviewFps"])
+        audio = "sound detected" if info["aboveMinus50dB"] else "very quiet, check mute"
+        motion = " · no visible movement" if changed < 1 else ""
+        return f"Browser sample · {fps:.1f} fps{motion} · {audio}. Each site needs its own permission."
+    except (AttributeError, TypeError, KeyError, ValueError):
+        return "Browser test interrupted. Close other calls and retry."
