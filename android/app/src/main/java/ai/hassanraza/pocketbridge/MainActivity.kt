@@ -57,6 +57,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var preview: PreviewView
     private lateinit var pairing: LinearLayout
     private lateinit var remember: Switch
+    private lateinit var confirmSave: Switch
+    private val confirmation by lazy { LocalConfirmation(this) }
     private lateinit var forget: Button
     private var listener: Tether? = null
     private var standby = false
@@ -308,6 +310,21 @@ class MainActivity : ComponentActivity() {
             visibility = View.GONE
         }
         pairing.addView(remember)
+        confirmSave = Switch(this).apply {
+            row()
+            minHeight = dp(52)
+            isSaveEnabled = false
+            text = "Confirm this save with biometrics"
+            setTextColor(mint)
+            textSize = 16f
+            visibility = View.GONE
+        }
+        pairing.addView(confirmSave)
+        remember.setOnCheckedChangeListener { _, checked ->
+            confirmSave.isChecked = false
+            confirmSave.visibility = if (checked && android.os.Build.VERSION.SDK_INT >= 30)
+                View.VISIBLE else View.GONE
+        }
         forget = Button(this).apply {
             style()
             text = "Forget trusted PC"
@@ -663,14 +680,34 @@ class MainActivity : ComponentActivity() {
             else finishSession("USB tether lost")
             return
         }
-        if (connection != null) return
+        if (connection != null || confirmation.busy) return
+        if (proof == null && target.tether && remember.isChecked && confirmSave.isChecked) {
+            val entered = normalizedCode()
+            startButton.isEnabled = false
+            status.text = "Confirm saving this PC on your phone"
+            confirmation.ask(target, { peer }) { accepted ->
+                startButton.isEnabled = true
+                if (accepted && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+                    connection == null && remember.isChecked && confirmSave.isChecked &&
+                    peer === target && entered == normalizedCode()) {
+                    openLink(target, selection, null)
+                } else {
+                    status.text = "Save not confirmed. Check strong biometrics or turn off automatic reconnect."
+                }
+            }
+            return
+        }
+        openLink(target, selection, proof)
+    }
+
+    private fun openLink(target: Peer, selection: Selection?, proof: String?) {
         automatic = proof != null
         startButton.visibility = View.GONE
         settings.visibility = View.GONE
         stopButton.visibility = View.VISIBLE
         stopButton.text = if (automatic) "Disconnect" else "Stop sharing"
         status.text = if (target.usb) "Checking USB connection…" else "Connecting to " + target.address
-        val enroll = target.tether && remember.isChecked
+        val enroll = proof == null && target.tether && remember.isChecked
         val credential = proof ?: (if (enroll) "enroll:" else "") + normalizedCode()
         try {
             val link = Link(target, credential, {
@@ -745,6 +782,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        confirmation.cancel()
+        startButton.isEnabled = true
         cancelProbe()
         listener?.stop()
         listener = null

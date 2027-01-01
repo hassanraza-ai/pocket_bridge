@@ -53,12 +53,15 @@ async def exercise(usb, tether=False, resume=False):
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             rejected = connected = battery = stopped = False
             frames = audio = 0
+            samples = 0
+            revoked = None
             ready = False
             idle_at = None
             internet = None
             route = default_route() if tether else None
 
             async def observe():
+                nonlocal samples, revoked
                 nonlocal rejected, connected, battery, stopped, frames, ready, idle_at, internet, audio
                 async for msg in ws:
                     if msg.type == aiohttp.WSMsgType.BINARY:
@@ -85,6 +88,11 @@ async def exercise(usb, tether=False, resume=False):
                         if "peak" in data:
                             assert ready
                             audio += 1
+                        if "motion" in data:
+                            assert ready and revoked is None
+                            samples += 1
+                        if data.get("sensorOff") == "motion":
+                            revoked = audio
                         if "battery" in data:
                             assert ready
                             battery = True
@@ -115,6 +123,8 @@ async def exercise(usb, tether=False, resume=False):
             if tether:
                 if not resume:
                     assert audio > 0, "No Android microphone packets"
+                    assert samples > 0 and revoked is not None and audio > revoked
+                    print("Android motion samples", samples, "continued mic blocks after revocation", audio - revoked)
                 assert internet and await internet and default_route() == route
                 print("HTTPS request succeeded during camera streaming and primary route stayed unchanged")
 

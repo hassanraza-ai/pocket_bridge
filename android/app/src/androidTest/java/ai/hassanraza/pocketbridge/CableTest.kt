@@ -172,14 +172,27 @@ class CableTest {
             if (tether) onView(withText("Microphone")).perform(scrollTo(), click())
             val bad = (if (code.startsWith('0')) "1" else "0") + code.drop(1)
             onView(withContentDescription("Pairing code")).perform(scrollTo(), replaceText(bad), closeSoftKeyboard())
+            if (tether) {
+                // No enrolled biometric on this clean emulator. Never configure a lock or enrollment.
+                onView(withText("Confirm this save with biometrics")).perform(scrollTo(), click())
+                onView(withText("Start sharing")).perform(click())
+                awaitStatus("Save not confirmed")
+                onView(withText("Confirm this save with biometrics")).perform(scrollTo(), click())
+            }
             onView(withText("Start sharing")).perform(click())
             awaitStatus("Check the current code")
             // A failed pairing resets sensitive toggles. Opt in again on the successful attempt.
+            if (tether) onView(withText("Motion sensors")).perform(scrollTo(), click())
             onView(withText("Battery and charging")).perform(scrollTo(), click())
             onView(withContentDescription("Pairing code")).perform(scrollTo(), replaceText(code), closeSoftKeyboard())
             onView(withText("Start sharing")).perform(click())
             awaitStatus(if (usb) "Sharing over USB" else "Sharing with")
-            Thread.sleep(7000)
+            if (tether) {
+                Thread.sleep(4000)
+                onView(withText("Stop motion")).perform(scrollTo(), click())
+                onView(withText("motion stopped")).check(matches(isDisplayed()))
+                Thread.sleep(3000)
+            } else Thread.sleep(7000)
             onView(withText("Stop sharing")).perform(click())
             awaitStatus("Stopped")
         }
