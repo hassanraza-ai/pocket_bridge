@@ -2,6 +2,17 @@
 
 These controls require a matching development APK and desktop DEB. [Set up USB tethering and pair](DESKTOP.md) as usual. Leave mobile data on. Each session needs a fresh choice on Android and approval in the Linux window, even for remembered phones. Keep both screens in view. To refuse or revoke, press **Stop sharing** on the PC. Close the phone app to disconnect.
 
+## Mouse and keyboard
+
+In the matching Android and Linux development builds, choose **Mouse & keyboard** and tap **Start sharing**. This preset clears camera, microphone and other sensor choices. You can also choose **Keyboard** or **Touchpad** independently. To use the phone as a remote during a call, select the relevant switches together before you start. Linux asks for exactly the requested control. Choose **Allow mouse and keyboard** on the PC only if you trust the phone.
+
+1. Focus a blank text editor. Move a finger to point. Tap to click, tap with two fingers to right-click, and slide two fingers to scroll. Hold still until the pad says **Dragging**, move your finger and lift to release. Dedicated click and scroll buttons and pointer speed remain available.
+2. Tap **Type on your PC** and compose a line on the phone. **Send** types up to 96 printable ASCII characters into the focused PC application. **Enter** is separate. If the connection drops before confirmation, check the PC before sending again. The app does not retry text.
+3. Use arrows, Backspace, Delete, Tab, Escape, Home, End and page keys. The editing shortcuts send Ctrl+A, C, X, V, Z and F. Copy and paste use the PC clipboard. PocketBridge does not read it. Close the phone keyboard to get back to the full touch area.
+4. Press **Stop sharing** from either side to revoke the whole session. Reconnecting never restores input permission. A drag needs renewal every 120 ms and the receiver releases after 500 ms without renewal.
+
+Prefer X11 for the first trial. It uses XTEST and the PC's base and Shift layout levels. Release modifier keys and turn off Caps Lock. Wayland uses a virtual US keyboard through uinput and needs existing write access to /dev/uinput. Set a matching US layout and turn off Caps Lock first. Unicode text, secure login prompts, native Windows typing and browser keyboard control are outside this preview. Use a trusted phone keyboard and avoid typing secrets. The phone keyboard app may have its own suggestions or retention policy.
+
 ## Send one app's audio to the phone
 
 1. On Android select **Use phone as speaker**. It clears capture choices, including the microphone, to avoid feedback. Tap **Start sharing**.
@@ -27,4 +38,6 @@ A lost controller or pen report stream triggers release after 500 ms. Reconnecti
 
 ## Wire format
 
-The phone requests speaker, tablet, game or touch by name with a request message. The desktop approves a fresh request over its private channel. The receiver replies with the matching on or off message. See the [packet table](README.md#protocol-and-limits). Type 8 travels to Android only. Type 9 uses a contact byte followed by three unsigned big-endian 16-bit values. X and Y range from 0 to 32767 and pressure from 0 to 1023. Pressure must be zero after release. Gamepad and pen send periodic full state while active.
+The phone requests speaker, tablet, game, touch, keys or remote by name. The native receiver advertises the keyboard and drag extension with the WebSocket response header `X-PocketBridge-Input: 1`. The `keys` grant permits typing alone. The `remote` grant permits both mouse and keyboard. A pointer-only grant cannot be upgraded in place. The desktop approves a fresh request over its private channel. The receiver replies with the matching on or off message. See the [packet table](README.md#protocol-and-limits). Type 8 travels to Android only. Type 9 uses a contact byte followed by three unsigned big-endian 16-bit values. X and Y range from 0 to 32767 and pressure from 0 to 1023. Pressure must be zero after release. Gamepad and pen send periodic full state while active.
+
+Type 4 actions 4, 5 and 6 start, release and renew a drag, with both deltas zero. Type 11 carries a one-byte operation. Zero takes one printable ASCII line without a newline. Operations 1–13 are Enter, Backspace, Tab, Escape, left, right, up, down, Delete, Home, End, Page Up and Page Down. Operations 32–37 are Ctrl+A, C, V, X, Z and F. Each action includes key release. The receiver replies `keys:sent` after injection. This confirms delivery to the OS only. No text is echoed. Typing is limited to 160 strokes per second.

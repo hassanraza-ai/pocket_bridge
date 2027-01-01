@@ -34,6 +34,10 @@ Choose **Set up devices**. The window explains missing packages and offers **Pre
 
 The camera counter measures writes to the virtual device. The desktop preview refreshes at up to eight frames per second to reduce CPU work. The separate call stream targets 30 fps. The microphone meter measures incoming audio. Approximately 50 blocks/s means the receiver is writing 20 ms blocks. The [optional Chrome check](LINUX_AV.md#optional-website-check-on-the-pc) measures what a website actually receives.
 
+## Use the phone as a remote
+
+On the matching development pair, select **Mouse & keyboard** on the phone, tap **Start sharing**, then approve the matching request on Linux. Try pointing and typing in an empty text editor. [Gestures, keyboard shortcuts and limitations](PERIPHERALS.md#mouse-and-keyboard) explain both X11 and Wayland. Use **Call** for camera and microphone or **Speaker** for PC playback. These presets update selections and never start sharing by themselves.
+
 ## Readings, lock and resume
 
 With the matching APK, [phone readings](SENSORS.md) appear under the preview. The native window omits coordinates. [Biometric confirmation](AUTHENTICATION.md) can be requested when saving a PC on Android 11 or later.

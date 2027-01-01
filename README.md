@@ -13,11 +13,13 @@ Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting
 
 [Compatibility and rollback](SUPPORT.md) · [Phone readings and local clients](SENSORS.md) · [Optional biometric confirmation](AUTHENTICATION.md)
 
+[Product priorities](PRODUCT.md) · [Use Android as a mouse and keyboard](PERIPHERALS.md#mouse-and-keyboard)
+
 ## Linux desktop · development preview
 
 [Install and use the native GTK app](DESKTOP.md). Its setup window can prepare the camera driver and audio utilities on Ubuntu and Debian after administrator approval. Pair with the QR and separate code, monitor video and microphone output, and stop sharing from one window. The desktop has its own private receiver connection.
 
-The [Android and Linux peripheral preview](PERIPHERALS.md) adds a separate phone playback output, touchpad, gamepad and pressure-aware drawing tablet. Each requires fresh desktop approval.
+The [Android and Linux peripheral preview](PERIPHERALS.md) adds **Call**, **Mouse & keyboard** and **Speaker** presets. It supports a separate phone playback output, a touchpad with tap and drag, explicit text entry, gamepad and a pressure-aware drawing tablet. Each requires fresh desktop approval.
 
 The browser sender in the latest source also offers **Pointer speed**, two-finger scrolling and a configurable gamepad stick dead zone. Touchpad and gamepad control require desktop consent for each session. During a PC-to-phone audio session, **Phone volume** appears on browsers that support programmatic volume changes. Playback starts muted until you tap **Enable sound**.
 
@@ -112,6 +114,7 @@ For first-time pairing, the phone opens WSS at `/ws` and sends the 16 hex digit 
 | 8 | PC to Android only, 960 stereo frames of interleaved signed little-endian 16-bit PCM at 48 kHz |
 | 9 | Approved pen contact, absolute X, Y and pressure |
 | 10 | [Negotiated sensor extensions](SENSORS.md), orientation metadata and individual revocation |
+| 11 | [Approved Linux keyboard](PERIPHERALS.md#wire-format) text, editing keys and shortcuts |
 
 The loopback dashboard uses a separate socket. It receives JPEGs and JSON events for pairing, peak level and motion. Any local process with access to loopback can potentially view or control this session. Use a trusted single-user PC. The receiver does not record media. Optional tether reconnection stores one pairing key. This prototype has no production DoS protection, A/V drift correction, native background capture or automatic driver installation.
 
@@ -137,12 +140,14 @@ Local applications can open `ws://127.0.0.1:8765/api/v1/motion` with an `Authori
 
 ## Optional touchpad
 
+The following instructions cover the CLI and browser dashboard. For the native GTK app with keyboard and dragging, see [Mouse and keyboard](PERIPHERALS.md#mouse-and-keyboard).
+
 Off by default. Use only with a trusted phone on a single-user desktop. Pointer access lets the phone click anywhere in the current desktop session.
 
 - On Windows, macOS or Linux X11 install `python -m pip install "pynput>=1.7.7,<2"` and append `--touchpad desktop` to the receiver command. macOS may ask for Accessibility access.
 - On Linux including Wayland, use `python -m pip install "evdev>=1.7,<2"` and `--touchpad uinput` if the normal desktop user already has access to /dev/uinput. Keep the receiver unprivileged.
 - In the phone browser or native Android client select **Touchpad**. You may deselect camera. Pair and press **Start sharing**. In the PC dashboard choose **Allow for this session**. Slide a finger across the pad and use the dedicated click and scroll buttons.
-- Choose **Revoke control**, close the approving dashboard or stop the session to disable input. Reconnect for a fresh request. No keyboard or held-button events are accepted. A failed driver setup disables pointer control without disabling other selected features. Restart without the flag to remove this capability.
+- Choose **Revoke control**, close the approving dashboard or stop the session to disable input. Reconnect for a fresh request. This CLI path accepts neither keyboard events nor held buttons. A failed driver setup disables pointer control without disabling other selected features. Restart without the flag to remove this capability.
 
 The phone sends `touch:request` after pairing. Approval requires the current request ID on the loopback dashboard. On `touch:on`, phone packets contain four bytes (type 4, action, signed x, signed y). Actions are move (0, ±80 per axis), scroll (1, x=0, y=±1), left click (2) or right click (3). Click deltas must be zero. The receiver rate-limits events and sends `touch:off` when control ends.
 

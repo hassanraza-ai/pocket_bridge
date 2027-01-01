@@ -17,6 +17,12 @@ The GTK window starts a receiver with an inherited Unix socket pair. Native mode
 
 The desktop runs without root privileges. The installed DEB provides a root-owned, isolated Python helper with three fixed actions. It is invoked after a setup review using [pkexec](https://polkit.pages.freedesktop.org/polkit/pkexec.1.html). It accepts only install, install with boot startup, or disable boot startup. It does not take arbitrary package names, driver paths or commands. Boot loading and opening the app at login are separate opt-ins. See [setup and removal](DESKTOP.md).
 
+### Mouse and keyboard
+
+Typing and dragging require matching development apps. **Allow keyboard** lets the phone type in any focused application, including a terminal. **Allow mouse and keyboard** also lets it click controls. An approved phone could execute commands with your privileges. Approve only a device you control. Keep sensitive windows closed and never type credentials through this preview. **Stop sharing** revokes the session. A fresh pairing or reconnect needs fresh approval.
+
+The GTK app grants typing using a one-use request on its private receiver channel. A touchpad grant alone cannot authorize a keystroke. The receiver checks text length and key operations, releases modifiers and times out held drags. The phone waits for acknowledgement without resending text. The app keeps no keystroke log or shared clipboard. The Android keyboard and target PC application may independently store input.
+
 ### Native speaker and controls
 
 [Linux peripheral sessions](PERIPHERALS.md) need a fresh approval in the native window. Phone speaker receives whatever is routed to its output, even when muted on Android. Input control can interact with unrelated programs. Press **Stop sharing** to revoke the session. Neither permission survives reconnect. The driver installer does not grant access to /dev/uinput.
