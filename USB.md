@@ -13,8 +13,8 @@ The direct connection does not use an internet relay or require an inbound firew
 
 ## Try it without replacing the alpha
 
-1. Stop the existing receiver with Ctrl+C. Close the old dashboard. Open a successful [USB tether and cable virtual tests](https://github.com/hassanraza-ai/pocket_bridge/actions/workflows/usb-test.yml) run for the intended commit. Sign in to GitHub and download **PocketBridge-USB-test** under Artifacts. The ZIP expires after 14 days.
-2. Extract the ZIP into a fresh folder. On x86-64 Debian or Ubuntu with glibc 2.35 or later, run these commands in that folder. Stop if either checksum fails. Extracting the DEB avoids replacing the installed alpha. The two DEBs use the same system paths.
+1. Stop the existing receiver with Ctrl+C. Close the old dashboard. Download the [APK](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/PocketBridge-USB-test-android.apk), [DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/PocketBridge-USB-test-linux-x86_64.deb) and [checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/SHA256SUMS) from the same public preview.
+2. Place all three files in a fresh folder. On x86-64 Debian or Ubuntu with glibc 2.35 or later, run these commands in that folder. Stop if either checksum fails. Extracting the DEB avoids replacing the installed alpha. The two DEBs use the same system paths.
 
    ```sh
    sha256sum -c SHA256SUMS

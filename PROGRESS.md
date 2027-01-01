@@ -16,7 +16,7 @@ The emulator sits behind NAT. The test harness relayed the Linux gateway's signe
 
 In a separate [isolated routing test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53107462998/job/164453721429), the simulated PC had a single interface and one default route through a simulated phone. It received 17 JPEGs while five requests reached an isolated upstream server through that gateway. No real mobile carrier was involved. [Linux receiver checks](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53108798718/job/164457860375) passed 58 tests, including rejection of reused proofs and pre-start sensor data.
 
-The test ZIP from [run 53108077200](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53108077200) has SHA-256 `ca46416845bf79bc8e96f33308378ddb03e4c9480d29c8bf511ed2ea8218ed48`. Public downloads are unchanged.
+The test ZIP from [run 53108077200](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53108077200) has SHA-256 `ca46416845bf79bc8e96f33308378ddb03e4c9480d29c8bf511ed2ea8218ed48`. The APK and DEB from this archive are now available in [v0.1.1-alpha](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.1.1-alpha).
 
 ## Direct USB test evidence
 
@@ -29,7 +29,7 @@ The [Android 14 emulator run](https://github.com/hassanraza-ai/pocket_bridge/act
 
 The [desktop and browser checks](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53091255132) passed, including a separate Linux virtual webcam check at 640 × 480 and 1280 × 720. [Android JVM checks](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53091255076) passed. These tests leave physical cable negotiation, optical scanning, tethering with mobile data, real camera quality and performance unverified.
 
-See the [setup guide](USB.md) for temporary test artifacts. The ZIP from this run has SHA-256 `cc049c816bb9b66fb9708e6293b6c050c489cc0749a6c9eddf50221ea181665a`. The public alpha is unchanged.
+See the [setup guide](USB.md) for temporary test artifacts. The ZIP from this run has SHA-256 `cc049c816bb9b66fb9708e6293b6c050c489cc0749a6c9eddf50221ea181665a`. These older tunnel-only test artifacts are superseded by the tether release.
 
 ## Phone feature matrix
 

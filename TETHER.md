@@ -10,9 +10,9 @@ You choose what to share and tap **Start sharing**. The camera, microphone and s
 
 ## Install the test pair
 
-The public v0.1.0-alpha and the older direct USB test builds lack this mode. Use the APK and DEB from the **same** successful [USB tether and cable virtual tests](https://github.com/hassanraza-ai/pocket_bridge/actions/workflows/usb-test.yml) run. Sign in to GitHub, download the **PocketBridge-USB-test** artifact and unzip it in a new folder. Test artifacts expire after 14 days.
+Download the [Android APK](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/PocketBridge-USB-test-android.apk), [Linux x86-64 DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/PocketBridge-USB-test-linux-x86_64.deb) and [SHA256SUMS](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/SHA256SUMS) to one folder. These [v0.1.1-alpha](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.1.1-alpha) downloads are the matching pair tested on the Android emulator. The earlier v0.1.0-alpha and direct USB test builds lack automatic tethering.
 
-1. Stop any old receiver with Ctrl+C. On an x86-64 Linux PC with glibc 2.35 or newer, open the extracted folder in a terminal. Verify the two files before installing or running them.
+1. Stop any old receiver with Ctrl+C. On an x86-64 Linux PC with glibc 2.35 or newer, open the download folder in a terminal. Verify the two files before installing or running them.
 
    ```sh
    sha256sum -c SHA256SUMS

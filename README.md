@@ -15,11 +15,17 @@ Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting
 
 [Pair once and reconnect over USB tethering](TETHER.md). The test pair can share camera and sensor data while Android supplies internet through the same cable. No ADB or USB debugging is required. Leave both apps open and enable USB tethering on Android. You choose when to start capture.
 
-The [optional debugging tunnel](USB.md) remains available separately. The public alpha below supports manual network pairing.
+The [optional debugging tunnel](USB.md) remains available separately. Use the matching pair below for automatic tethering.
 
-## Alpha downloads
+## USB tethering downloads · v0.1.1-alpha
 
-[Installation and pairing guide](docs/README.md) · [Download page source](docs/index.html)
+[Android APK](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/PocketBridge-USB-test-android.apk) · [Linux x86-64 DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/PocketBridge-USB-test-linux-x86_64.deb) · [SHA-256 checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/SHA256SUMS) · [Release notes](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.1.1-alpha)
+
+The test DEB conflicts with the previous Linux package. Follow the [extraction guide](TETHER.md) to try it without replacing the old install. The APK is a debug build signed with a temporary key.
+
+## Manual pairing downloads · v0.1.0-alpha
+
+[Installation and pairing guide](docs/README.md) · [Download website](https://hassanraza-ai.github.io/pocket_bridge/)
 
 | Platform | Choose a file |
 |---|---|
