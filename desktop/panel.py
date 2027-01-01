@@ -144,6 +144,8 @@ class Window(Gtk.ApplicationWindow):
         self.health = label(side, "Checking your devices…", wrap=True, expand=True)
         self.install = button(side, "Set up _devices", self.install_dialog, "primary")
         self.retry = button(side, "_Recheck devices", self.retry_devices)
+        self.speaker_ticket = None
+        self.grant = button(side, "Allow phone _speaker", lambda: self.receiver.approve_speaker(self.speaker_ticket), "primary")
         self.stop = button(side, "_Stop sharing", self.receiver.disconnect, "stop")
         self.notice = label(page, "", wrap=True)
         self.notice.set_max_width_chars(95)
@@ -179,6 +181,8 @@ class Window(Gtk.ApplicationWindow):
 
     def controls(self):
         paired = self.phase in ("standby", "live")
+        self.grant.set_visible(bool(self.speaker_ticket))
+        self.grant.set_sensitive(self.ready and not self.busy and paired)
         self.stop.set_visible(paired)
         self.stop.set_sensitive(self.ready and not self.busy)
         self.stop.set_label("_Disconnect" if self.phase == "standby" else "_Stop sharing")
@@ -362,6 +366,7 @@ class Window(Gtk.ApplicationWindow):
         changed = phase != self.phase
         previous = self.phase
         self.phase = phase
+        self.speaker_ticket = event.get("speakerTicket")
         self.remembered = event["remembered"]
         self.protected = event.get("protected", False)
         self.rates.update(event)
@@ -408,6 +413,24 @@ class Window(Gtk.ApplicationWindow):
             self.detail.set_text("Incorrect code. Enter the current four groups." if event["rejected"] else
                                  "Open PocketBridge to reconnect, or scan here to pair again." if self.remembered
                                  else "Scan the QR, enter the code and select Camera and Microphone.")
+        elif event.get("speaker"):
+            mode = event["speaker"]
+            self.title_text.set_text("Phone speaker")
+            self.camera.set_text("Off during playback")
+            self.audio.set_text("Off during playback")
+            self.placeholder.set_text({
+                "requested": "Allow audio on this PC?",
+                "starting": "Preparing audio output…",
+                "active": "PocketBridge Phone",
+            }.get(mode, "Audio output unavailable"))
+            self.status.set_text("Playback" if mode == "active" else "Speaker request")
+            self.drops.set_text(f"{event['played']} blocks sent · {event['skipped']} skipped")
+            self.health.set_text("Only audio routed to PocketBridge Phone is sent. Stop sharing to remove the output.")
+            self.detail.set_text({
+                "requested": "Allow this session to create a Linux playback device, or stop sharing to decline.",
+                "starting": "Checking the audio server…",
+                "active": "Route your app to PocketBridge Phone, then tap Enable sound on Android.",
+            }.get(mode, "Check your audio service and default output. Stop and retry."))
         elif phase == "standby":
             self.detail.set_text("Choose devices on your phone, then tap Start sharing.")
         else:

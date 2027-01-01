@@ -103,6 +103,13 @@ class Receiver:
         finally:
             channel.close()
 
+    def approve_speaker(self, token):
+        if self.sock and token and len(token) == 32:
+            try:
+                self.sock.sendall(b"allow-speaker " + token.encode("ascii") + b"\n")
+            except OSError:
+                pass
+
     def disconnect(self):
         if self.sock:
             try:

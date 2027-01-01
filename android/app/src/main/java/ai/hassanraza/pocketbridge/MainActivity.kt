@@ -34,6 +34,12 @@ class MainActivity : ComponentActivity() {
     private lateinit var startButton: Button
     private lateinit var code: EditText
     private lateinit var pad: LinearLayout
+    private lateinit var speaker: Switch
+    private lateinit var playbackPanel: LinearLayout
+    private lateinit var sound: Button
+    private lateinit var volume: SeekBar
+    internal var phoneAudio: PhoneAudio? = null
+        private set
     private lateinit var touch: Switch
     private lateinit var geo: Switch
     private lateinit var precise: Switch
@@ -348,6 +354,13 @@ class MainActivity : ComponentActivity() {
         }
         battery = toggle("Battery and charging", R.drawable.ic_battery)
         touch = toggle("Touchpad", R.drawable.ic_pointer)
+        speaker = toggle("Use phone as speaker", R.drawable.ic_speaker)
+        speaker.setOnCheckedChangeListener { _, selected ->
+            for (toggle in listOf(video, audio, motion, geo, touch, battery)) {
+                if (selected) toggle.isChecked = false
+                toggle.isEnabled = !selected
+            }
+        }
         val start = Button(this).apply {
             style(primary = true)
             text = "Start sharing"
@@ -356,11 +369,11 @@ class MainActivity : ComponentActivity() {
                 cancelProbe()
                 val selection = Selection(video.isChecked, front.isChecked, audio.isChecked, motion.isChecked, touch.isChecked,
                     geo.isChecked, precise.isChecked && geo.isChecked, battery.isChecked,
-                    video.isChecked && hd.isChecked)
+                    video.isChecked && hd.isChecked, speaker.isChecked)
                 if (peer == null) status.text = "Scan the computer QR first"
                 else if (!standby && !normalizedCode().matches(Regex("[a-f0-9]{16}")))
                     promptCode()
-                else if (!selection.hasReadings && !selection.touch)
+                else if (!selection.hasReadings && !selection.touch && !selection.speaker)
                     promptDevice(video)
                 else {
                     val needed = mutableListOf<String>()
@@ -386,6 +399,38 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(start)
         startButton = start
+        playbackPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        content.addView(playbackPanel)
+        playbackPanel.addView(heading("PC AUDIO   /   PLAYBACK VOLUME"))
+        volume = SeekBar(this).apply {
+            max = 100
+            progress = 50
+            contentDescription = "Playback volume"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                    phoneAudio?.volume(value)
+                }
+                override fun onStartTrackingTouch(bar: SeekBar) {}
+                override fun onStopTrackingTouch(bar: SeekBar) {}
+            })
+        }
+        playbackPanel.addView(volume)
+        sound = Button(this).apply {
+            style(primary = true)
+            text = "Enable sound"
+            setOnClickListener {
+                val player = phoneAudio ?: return@setOnClickListener
+                if (player.playing) {
+                    player.mute()
+                    text = "Enable sound"
+                } else if (player.enable()) text = "Mute"
+                else status.text = "Audio busy. Try enabling sound again."
+            }
+        }
+        playbackPanel.addView(sound)
         padStatus = TextView(this).apply { visibility = View.GONE }
         content.addView(padStatus)
         pad = LinearLayout(this).apply {
@@ -483,6 +528,19 @@ class MainActivity : ComponentActivity() {
         settings.visibility = View.GONE
         startButton.visibility = View.GONE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (selection.speaker) {
+            status.text = "Approve phone speaker on the Linux desktop"
+            active.requestSpeaker {
+                status.text = "Route PC audio to PocketBridge Phone"
+                playbackPanel.visibility = View.VISIBLE
+                sound.text = "Enable sound"
+                volume.progress = 50
+                PhoneAudio(this, { sound.text = "Enable sound" }, {
+                    finishSession("Unable to play PC audio")
+                }).also { phoneAudio = it }
+            }
+            return
+        }
         status.text = (if (target.usb) "Sharing over USB" else "Sharing with " + target.address) + "\n" + listOfNotNull(
             (if (selection.hd) "Camera 720p" else "Camera 480p").takeIf { selection.video }, "Microphone".takeIf { selection.mic },
             (if (selection.precise && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -571,6 +629,9 @@ class MainActivity : ComponentActivity() {
         preview.visibility = View.GONE
         pad.visibility = View.GONE
         padStatus.visibility = View.GONE
+        phoneAudio = null
+        playbackPanel.visibility = View.GONE
+        speaker.isChecked = false
         touch.isChecked = false
         geo.isChecked = false
         battery.isChecked = false

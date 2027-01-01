@@ -60,6 +60,9 @@ class Panel:
         state.update(phase="standby" if s.standby else "live", peak=peak,
                      delivered=outputs.delivered, drops=outputs.drops,
                      failed=sorted(outputs.failed), at=time.monotonic())
+        if s.speaker and s.speaker.phase:
+            state.update(speaker=s.speaker.phase, speakerTicket=s.speaker.ticket,
+                         played=s.speaker.sent, skipped=s.speaker.dropped)
         if frame:
             state["jpeg"] = encode(frame)
             state["size"] = s.preview_size
@@ -78,6 +81,11 @@ class Panel:
     async def commands(self, reader):
         while True:
             message = await reader.readline()
+            if message.startswith(b"allow-speaker ") and len(message) == 47:
+                s = self.session
+                if s and s.sender and s.speaker:
+                    s.speaker.approve(message[14:-1].decode("ascii"), s.sender)
+                continue
             if message != b"stop\n":
                 return  # Window quit, EOF or invalid command
             s = self.session

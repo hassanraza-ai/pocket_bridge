@@ -33,7 +33,7 @@ import java.util.concurrent.Executors
 import kotlin.math.min
 
 data class Selection(val video: Boolean, val front: Boolean, val mic: Boolean, val motion: Boolean, val touch: Boolean,
-                     val geo: Boolean, val precise: Boolean, val battery: Boolean, val hd: Boolean) {
+                     val geo: Boolean, val precise: Boolean, val battery: Boolean, val hd: Boolean, val speaker: Boolean = false) {
     val hasReadings get() = video || mic || motion || geo || battery
 }
 

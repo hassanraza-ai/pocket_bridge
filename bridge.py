@@ -82,6 +82,7 @@ class Session:
         self.connecting = 0
         self.viewers = set()
         self.preview_size = None
+        self.speaker = None
         self.motion_clients = set()
         self.motion_token = motion_token
         self.pad = Touchpad(pointer)
@@ -233,6 +234,16 @@ class Session:
                     self.standby = False
                     self.publish(None)
                     continue
+                if self.speaker and self.speaker.phase:
+                    # Speaker sessions are receive-only. Heartbeats are handled above.
+                    return await close(ws, 1008)
+                if msg.type == WSMsgType.TEXT and msg.data == "speaker:request":
+                    if (not first_payload or self.game.requested or self.display_id
+                            or not self.speaker or not self.speaker.request()):
+                        await ws.send_str("speaker:off")
+                        return await close(ws, 1008)
+                    first_payload = False
+                    continue
                 if self.game.requested:
                     if msg.type != WSMsgType.BINARY or self.game.owner is None:
                         return await close(ws, 1008)
@@ -318,6 +329,8 @@ class Session:
             return await close(ws, 1007)
         finally:
             if self.sender is ws:
+                if self.speaker:
+                    await self.speaker.stop()
                 self.display_id = self.presenter = None
                 self.answered = False
                 self.pad.revoke()
@@ -538,7 +551,10 @@ async def main(args, link=None):
     runners = []
     panel = getattr(args, "panel", None)
     endpoints = [(args.bind, 8443, tls, url)]
-    if not panel:
+    if panel:
+        from phone_speaker import Speaker
+        session.speaker = Speaker()
+    else:
         endpoints.append(("127.0.0.1", 8765, None, local))
     try:
         for host, port, context, origin in endpoints:

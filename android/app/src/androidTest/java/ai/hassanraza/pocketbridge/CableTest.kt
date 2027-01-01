@@ -90,6 +90,32 @@ class CableTest {
 
     @Test fun connectAndStream() {
         val args = InstrumentationRegistry.getArguments()
+        if (args.getString("speaker") == "yes") {
+            ActivityScenario.launch(MainActivity::class.java).use { app ->
+                onView(withText("Enter QR address manually")).perform(scrollTo(), click())
+                onView(isAssignableFrom(EditText::class.java))
+                    .perform(replaceText(requireNotNull(args.getString("pair"))), closeSoftKeyboard())
+                onView(withText("Use address")).perform(click())
+                awaitStatus("PC reachable")
+                onView(withContentDescription("Pairing code")).perform(scrollTo(),
+                    replaceText(requireNotNull(args.getString("code"))), closeSoftKeyboard())
+                onView(withText("Microphone")).perform(scrollTo(), click())
+                onView(withText("Use phone as speaker")).perform(scrollTo(), click())
+                onView(withText("Microphone")).check(matches(isNotChecked()))
+                onView(withText("Start sharing")).perform(click())
+                awaitStatus("Route PC audio")
+                app.onActivity { check(it.phoneAudio?.playing == false && it.phoneAudio?.signalBlocks == 0) }
+                onView(withText("Enable sound")).perform(scrollTo(), click())
+                Thread.sleep(2500)
+                app.onActivity { check((it.phoneAudio?.signalBlocks ?: 0) >= 20) }
+                onView(withText("Mute")).perform(scrollTo(), click())
+                app.onActivity { check(it.phoneAudio?.playing == false) }
+                onView(withText("Stop sharing")).perform(click())
+                awaitStatus("Stopped")
+                app.onActivity { check(it.phoneAudio == null) }
+            }
+            return
+        }
         if (args.getString("resume") == "yes") {
             ActivityScenario.launch(MainActivity::class.java).use {
                 awaitStatus("Waiting for your trusted PC")

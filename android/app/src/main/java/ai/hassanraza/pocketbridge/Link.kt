@@ -31,10 +31,27 @@ class Link(
     @Volatile private var socket: WebSocket? = null
     private var enrolling = peer.tether && code.startsWith("enroll:")
     private var paired = false
+    @Volatile private var playback: PhoneAudio? = null
+    private var awaitingSpeaker: (() -> PhoneAudio)? = null
     private var requested = false
     private var granted = false
 
     fun beginSharing() = paired && !ended.get() && socket?.send("start") == true
+
+    internal fun requestSpeaker(start: () -> PhoneAudio) {
+        if (!paired || ended.get() || playback != null || awaitingSpeaker != null) return
+        awaitingSpeaker = start
+        if (socket?.send("speaker:request") != true) fail("Speaker request failed")
+    }
+
+    override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) {
+        if (ended.get()) return
+        if (bytes.size != 3841 || bytes[0] != 8.toByte()) {
+            fail("Unexpected playback format")
+            return
+        }
+        playback?.offer(bytes)
+    }
 
     fun requestPointer() {
         if (paired && !requested && !ended.get()) {
@@ -88,6 +105,11 @@ class Link(
                     ready()
                 }
                 text == "pong" && paired -> arm()
+                text == "speaker:on" && paired && awaitingSpeaker != null -> {
+                    playback = awaitingSpeaker?.invoke()
+                    awaitingSpeaker = null
+                }
+                text == "speaker:off" && paired -> fail("Phone speaker unavailable. Check the Linux desktop app.")
                 requested && (text == "touch:on" || text == "touch:off") -> {
                     granted = text == "touch:on"
                     if (!granted) requested = false
@@ -127,6 +149,9 @@ class Link(
 
     fun stop() {
         if (!ended.compareAndSet(false, true)) return
+        awaitingSpeaker = null
+        playback?.stop()
+        playback = null
         handler.removeCallbacksAndMessages(null)
         code = ""
         socket?.cancel()

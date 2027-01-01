@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['desktop/**', 'desktop_link.py', 'pairing_store.py', 'distribution/install-desktop.sh', 'linux_av.py', 'outputs.py', 'tether.py', 'test_tether.py', 'test_reconnect.py', 'test_pairing_store.py', 'usb_link.py', 'qa/usb_emulator.py', '.github/workflows/usb-test.yml', 'android/app/**', 'distribution/receiver.py', 'distribution/linux.sh', 'bridge.py', 'identity.py', 'web/desktop.*']
+    paths: ['phone_speaker.py', 'qa/android_speaker.py', 'desktop/**', 'desktop_link.py', 'pairing_store.py', 'distribution/install-desktop.sh', 'linux_av.py', 'outputs.py', 'tether.py', 'test_tether.py', 'test_reconnect.py', 'test_pairing_store.py', 'usb_link.py', 'qa/usb_emulator.py', '.github/workflows/usb-test.yml', 'android/app/**', 'distribution/receiver.py', 'distribution/linux.sh', 'bridge.py', 'identity.py', 'web/desktop.*']
 permissions:
   contents: read
 jobs:
@@ -35,6 +35,7 @@ jobs:
           mkdir packages
           python distribution/freeze.py
           PB_USB_TEST=1 bash distribution/linux.sh
+          sudo apt-get install -y --no-install-recommends zbar-tools pulseaudio pulseaudio-utils
           sudo chown "$(id -u)" /dev/kvm
       - name: Add a private PC address on the disposable runner for network-mode testing
         run: sudo ip address add 192.168.42.10/32 dev lo
@@ -53,6 +54,7 @@ jobs:
             python qa/usb_emulator.py
             python qa/usb_emulator.py --network
             sudo ip addr del 192.168.42.10/32 dev lo
+            python qa/android_speaker.py
             python qa/usb_emulator.py --tether
       - name: Collect tested binaries only
         run: |
