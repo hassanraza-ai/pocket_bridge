@@ -72,11 +72,12 @@ async function camera(s) {
   await preview.play();
   if (current !== s) return;
   const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 480;
+  const hd = $("quality").value === "hd";
+  const width = canvas.width = hd ? 1280 : 640;
+  const height = canvas.height = hd ? 720 : 480;
   const ctx = canvas.getContext("2d");
   const profile = $("quality").value;
-  let quality = { auto: 0.74, low: 0.48, high: 0.88 }[profile];
+  let quality = { hd: 0.68, auto: 0.74, low: 0.48, high: 0.88 }[profile];
   let clearFrames = 0;
   let busy = false;
   s.frames = setInterval(() => {
@@ -84,25 +85,29 @@ async function camera(s) {
     if (!w || !h) return;
     if (busy || s.socket.bufferedAmount > 32768) {
       // Drop stale frames instead of adding delay to audio and motion.
-      if (profile === "auto") quality = Math.max(0.38, quality - 0.08);
+      if (hd || profile === "auto") quality = Math.max(0.38, quality - 0.08);
       clearFrames = 0;
       return;
     }
-    if (profile === "auto" && ++clearFrames >= 30) {
+    if ((hd || profile === "auto") && ++clearFrames >= 30) {
       quality = Math.min(0.8, quality + 0.03);
       clearFrames = 0;
     }
-    const scale = Math.min(640 / w, 480 / h);
+    const scale = Math.min(width / w, height / h);
     ctx.fillStyle = "black";
-    ctx.fillRect(0, 0, 640, 480);
-    ctx.drawImage(preview, (640 - w * scale) / 2, (480 - h * scale) / 2,
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(preview, (width - w * scale) / 2, (height - h * scale) / 2,
                   w * scale, h * scale);
     busy = true;
     canvas.toBlob(blob => {
       busy = false;
-      if (blob) send(s, 1, blob);
+      if (blob && blob.size <= 512 * 1024) send(s, 1, blob);
+      else {
+        clearFrames = 0;
+        quality = Math.max(0.32, quality - 0.12);
+      }
     }, "image/jpeg", quality);
-  }, 1000 / (profile === "low" ? 8 : 15));
+  }, 1000 / (hd ? 30 : profile === "low" ? 8 : 15));
 }
 
 async function capture(s, video, audio, motion) {
@@ -118,8 +123,10 @@ async function capture(s, video, audio, motion) {
     window.addEventListener("devicemotion", s.sensor);
   }
   if (video || audio) {
+    const hd = $("quality").value === "hd";
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: video && { facingMode: $("lens").value, width: 640, height: 480, frameRate: 15 },
+      video: video && { facingMode: $("lens").value, width: hd ? 1280 : 640,
+                        height: hd ? 720 : 480, frameRate: hd ? 30 : 15 },
       audio: audio && { channelCount: 1 }
     });
     if (s !== current) {

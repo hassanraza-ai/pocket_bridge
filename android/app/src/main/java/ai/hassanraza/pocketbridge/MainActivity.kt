@@ -131,7 +131,11 @@ class MainActivity : ComponentActivity() {
         }
         val video = toggle("Camera")
         val front = toggle("Use front camera").apply { isEnabled = false }
-        video.setOnCheckedChangeListener { _, active -> front.isEnabled = active }
+        val hd = toggle("Experimental HD · 720p, up to 30 fps").apply { isEnabled = false }
+        video.setOnCheckedChangeListener { _, active ->
+            front.isEnabled = active
+            hd.isEnabled = active
+        }
         val audio = toggle("Microphone")
         val motion = toggle("Motion sensors")
         geo = toggle("Live location · approximate")
@@ -146,7 +150,8 @@ class MainActivity : ComponentActivity() {
             text = "Start sharing"
             setOnClickListener {
                 val selection = Selection(video.isChecked, front.isChecked, audio.isChecked, motion.isChecked, touch.isChecked,
-                    geo.isChecked, precise.isChecked && geo.isChecked, battery.isChecked)
+                    geo.isChecked, precise.isChecked && geo.isChecked, battery.isChecked,
+                    video.isChecked && hd.isChecked)
                 if (peer == null) status.text = "Scan the computer QR first"
                 else if (!selection.hasReadings && !selection.touch)
                     status.text = "Select at least one device"
@@ -243,7 +248,7 @@ class MainActivity : ComponentActivity() {
                 val active = connection ?: return@Link
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 status.text = "Sharing with " + target.address + "\n" + listOfNotNull(
-                    "Camera".takeIf { selection.video }, "Microphone".takeIf { selection.mic },
+                    (if (selection.hd) "Camera 720p" else "Camera").takeIf { selection.video }, "Microphone".takeIf { selection.mic },
                     (if (selection.precise && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
                         == PackageManager.PERMISSION_GRANTED) "GPS" else "Approximate location").takeIf { selection.geo },
                     "Battery".takeIf { selection.battery },

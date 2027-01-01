@@ -9,6 +9,8 @@ Use a phone's camera, microphone and motion sensors on a computer over an existi
 | Virtual webcam | Optional [pyvirtualcam](https://github.com/letmaik/pyvirtualcam) adapter. Requires an installed backend. |
 | Virtual microphone | Optional Linux adapter using pactl and pacat via PulseAudio or pipewire-pulse. Optional stereo playback into a preinstalled virtual cable on Windows or macOS. |
 
+Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting and removal](OPERATIONS.md). The phone feature matrix is in [development status](PROGRESS.md).
+
 ## Try the preview
 
 1. Enable USB tethering on the phone or join a trusted local network. Find the **PC's IPv4 address on that connection** using `ip -br addr` on Linux, `ipconfig` on Windows or Network settings on macOS. Do not use the phone's gateway address. Verify that internet access works before starting.
@@ -58,9 +60,13 @@ The phone opens WSS at `/ws` and sends the 16 hex digit code as the first text m
 
 | Byte | Payload |
 |---|---|
-| 1 | 640 × 480 JPEG up to 512 KiB, target 15 fps |
+| 1 | 640 × 480 JPEG at up to 15 fps or optional 1280 × 720 at up to 30 fps, 512 KiB maximum per image |
 | 2 | 960 signed little-endian 16-bit mono samples at 48 kHz |
 | 3 | JSON array of monotonic milliseconds, acceleration including gravity x/y/z in m/s² and rotation alpha/beta/gamma in degrees/s. Missing axes are null. |
+| 4 | Approved pointer action and two signed deltas |
+| 5 | JSON array of latitude, longitude and accuracy in metres |
+| 6 | Battery percentage and charging flag, one byte each |
+| 7 | Approved gamepad button mask and two signed axes |
 
 The loopback dashboard uses a separate socket. It receives JPEGs and JSON events for pairing, peak level and motion. Any local process with access to loopback can potentially view or control this session. Use a trusted single-user PC. No persistence or recording by the receiver. This prototype has no production DoS protection, A/V drift correction, native background capture or automatic driver installation.
 
@@ -74,7 +80,7 @@ On a dedicated Linux test system, run `python linux_devices.py audio` with a wor
 
 ## Monitoring and quality profiles
 
-The dashboard estimates delivered frames per second, JPEG payload megabits per second and motion samples per second over the last display interval. These measurements exclude protocol overhead and other traffic. A slow dashboard can miss packets. Adaptive mode adjusts JPEG quality when encoding or transmission falls behind. Data saver caps video at 8 fps. Detail uses higher JPEG quality. All profiles retain 640 × 480 output and skip frames when congested.
+The dashboard estimates delivered frames per second, JPEG payload megabits per second and motion samples per second over the last display interval. These measurements exclude protocol overhead and other traffic. A slow dashboard can miss packets. Adaptive mode adjusts JPEG quality when encoding or transmission falls behind. Data saver caps video at 8 fps. Detail uses higher JPEG quality. These three profiles use 640 × 480. The Android and browser senders also offer **Experimental HD** for 1280 × 720 output at up to 30 fps. Resolution stays fixed until the next pairing. A lower resolution input can be scaled or letterboxed. Frames over 512 KiB are skipped and JPEG quality decreases. HD may increase heat, network usage and audio delay. Reconnect with the default profile if streaming stutters.
 
 ## Local motion feed
 

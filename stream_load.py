@@ -17,12 +17,17 @@ def percentile(data, fraction):
     return round(sorted(data)[max(0, math.ceil(fraction * len(data)) - 1)], 3) if data else None
 
 
-async def run(seconds=30, quality=75):
+async def run(seconds=30, quality=75, hd=False):
     mobile, local = "https://127.0.0.1:8443", "http://127.0.0.1:8765"
     session = Session(Outputs(), mobile)
     buf = io.BytesIO()
-    Image.effect_noise((640, 480), 42).convert("RGB").save(buf, "JPEG", quality=quality)
+    size = (1280, 720) if hd else (640, 480)
+    Image.effect_noise(size, 42).convert("RGB").save(buf, "JPEG", quality=quality)
     jpeg = buf.getvalue()
+    if len(jpeg) + 6 >= 512 * 1024:
+        raise ValueError("Generated JPEG too large. Reduce --quality")
+    period = 5 if hd else 10
+    frames = (0, 2, 4) if hd else (0, 3, 6)
     # Put an opaque sequence number in a JPEG comment, a PCM peak or the
     # motion timestamp. A dropped packet cannot shift all later measurements.
     sent = {name: {} for name in ("video", "audio", "motion")}
@@ -69,7 +74,7 @@ async def run(seconds=30, quality=75):
                 await asyncio.sleep(max(0, start + tick / 50 - time.perf_counter()))
                 seq = tick + 1
                 packets = {}
-                if tick % 10 in (0, 3, 6):
+                if tick % period in frames:
                     comment = b"\xff\xfe\x00\x04" + seq.to_bytes(2, "big")
                     packets["video"] = b"\x01" + jpeg[:2] + comment + jpeg[2:]
                 packets["audio"] = b"\x02" + seq.to_bytes(2, "little") + bytes(1918)
@@ -94,7 +99,7 @@ async def run(seconds=30, quality=75):
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
-        metrics = dict(seconds=round(elapsed, 3), jpeg_quality=quality,
+        metrics = dict(seconds=round(elapsed, 3), jpeg_quality=quality, size=size,
                        payload_mbps=round(payload_bytes * 8 / 1e6 / elapsed, 3),
                        process_cpu_pct=round(cpu * 100 / elapsed, 2))
         for name, events in received.items():
@@ -116,7 +121,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, default=30)
     parser.add_argument("--quality", type=int, default=75)
+    parser.add_argument("--hd", action="store_true", help="1280 × 720 at 30 frames per second")
     args = parser.parse_args()
     if not 1 <= args.seconds <= 600 or not 1 <= args.quality <= 95:
         parser.error("choose 1–600 seconds and JPEG quality 1–95")
-    asyncio.run(run(args.seconds, args.quality))
+    asyncio.run(run(args.seconds, args.quality, args.hd))

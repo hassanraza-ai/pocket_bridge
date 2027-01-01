@@ -35,7 +35,8 @@ class Outputs:
 
     def _frame(self, image):
         if self.cam is None:
-            self.cam = self.driver.Camera(width=640, height=480, fps=15)
+            self.cam = self.driver.Camera(width=image.width, height=image.height,
+                                          fps=30 if image.width == 1280 else 15)
             print("Camera:", self.cam.device)
         self.cam.send(self.np.asarray(image))
 

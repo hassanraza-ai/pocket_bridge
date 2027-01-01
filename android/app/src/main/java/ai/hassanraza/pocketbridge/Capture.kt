@@ -32,7 +32,7 @@ import java.util.concurrent.Executors
 import kotlin.math.min
 
 data class Selection(val video: Boolean, val front: Boolean, val mic: Boolean, val motion: Boolean, val touch: Boolean,
-                     val geo: Boolean, val precise: Boolean, val battery: Boolean) {
+                     val geo: Boolean, val precise: Boolean, val battery: Boolean, val hd: Boolean) {
     val hasReadings get() = video || mic || motion || geo || battery
 }
 
@@ -60,14 +60,14 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
                     return
                 }
             }
-            if (selection.video) startCamera(selection.front)
+            if (selection.video) startCamera(selection.front, selection.hd)
             if (selection.mic) workers.execute { record() }
         } catch (_: Exception) {
             link.fail("Cannot start the selected hardware")
         }
     }
 
-    private fun startCamera(front: Boolean) {
+    private fun startCamera(front: Boolean, hd: Boolean) {
         val future = ProcessCameraProvider.getInstance(activity)
         future.addListener({
             if (!stopped) try {
@@ -75,7 +75,9 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
                 provider = camera
                 val display = Preview.Builder().build()
                 display.setSurfaceProvider(preview.surfaceProvider)
-                val strategy = ResolutionStrategy(Size(640, 480),
+                val size = if (hd) Size(1280, 720) else Size(640, 480)
+                val target = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+                val strategy = ResolutionStrategy(size,
                     ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
                 val selector = ResolutionSelector.Builder().setResolutionStrategy(strategy).build()
                 val analysis = ImageAnalysis.Builder().setResolutionSelector(selector)
@@ -83,9 +85,9 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
                 analysis.setAnalyzer(workers) { image ->
                     try {
                         val now = SystemClock.elapsedRealtime()
-                        if (!stopped && !link.congested() && now - lastFrame >= 64) {
+                        if (!stopped && !link.congested() && now - lastFrame >= (if (hd) 32L else 64L)) {
                             lastFrame = now
-                            frame(image)
+                            frame(image, target)
                         }
                     } catch (_: Exception) {
                         link.fail("Could not encode the camera frame")
@@ -99,28 +101,30 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
         }, ContextCompat.getMainExecutor(activity))
     }
 
-    private val target by lazy { Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888) }
+    private var quality = 74
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    private fun frame(image: ImageProxy) {
+    private fun frame(image: ImageProxy, target: Bitmap) {
         val input = image.toBitmap()
         try {
             val degrees = image.imageInfo.rotationDegrees
             val swap = degrees % 180 != 0
             val w = if (swap) input.height else input.width
             val h = if (swap) input.width else input.height
-            val scale = min(640f / w, 480f / h)
+            val scale = min(target.width.toFloat() / w, target.height.toFloat() / h)
             Canvas(target).apply {
                 drawColor(Color.BLACK)
-                translate(320f, 240f)
+                translate(target.width / 2f, target.height / 2f)
                 rotate(degrees.toFloat())
                 scale(scale, scale)
                 drawBitmap(input, -input.width / 2f, -input.height / 2f, paint)
             }
             val output = ByteArrayOutputStream()
             output.write(1)
-            if (target.compress(Bitmap.CompressFormat.JPEG, 74, output) && !stopped)
-                link.send(output.toByteArray())
+            if (target.compress(Bitmap.CompressFormat.JPEG, quality, output) && !stopped) {
+                if (output.size() > 512 * 1024) quality = maxOf(32, quality - 10)
+                else link.send(output.toByteArray())
+            }
         } finally { input.recycle() }
     }
 

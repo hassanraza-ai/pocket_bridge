@@ -14,6 +14,10 @@ Linux cloud workspace, one 30-second trial per setting. All three runs delivered
 
 CPU is process CPU time divided by elapsed time, including the test clients, with 100% equal to one logical core. Payload counts the three sender streams before framing. The arrival gap is the absolute difference between matched dashboard video and meter events. The receiver decodes the JPEG, but these measurements exclude TLS, phone encoding, browser rendering, scheduling by virtual devices, call apps and tethering. The test uses the same frame rate for all qualities. The browser's data saver also lowers its frame rate.
 
+## Optional 720p stress test
+
+Run `python stream_load.py --hd --quality 68 --seconds 30`. The Linux workspace received all 900 generated 1280 × 720 frames, 1,500 audio meter updates and 1,500 motion updates. Combined payload was 91.226 Mb/s and process CPU was 50.16%. Video p50/p95 was 12.52/30.25 ms, audio 9.85/27.63 ms and motion 10.06/29.11 ms. The matched arrival gap p95 was 1.71 ms. The sender schedules three frames per five 20 ms ticks. This exercises the receiver at an average 30 fps using an intentionally noisy input. A real phone still has to capture, resize, encode and transmit each frame, and the tether has to carry it.
+
 ## Codec probe
 
 `python codec_probe.py` requires FFmpeg with lavfi, libvpx and libopus. The script generates a 10-second moving test card and a mono 500 Hz tone, encodes in memory and checks that FFmpeg can decode each result. Local Linux run with FFmpeg 7.1.6, one encoder thread.

@@ -100,3 +100,7 @@ The [browser rerun](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/
 ## Review of connection limits
 
 Added a cap on pending pairing attempts, a bounded sender close wait and separate browser permission policies. Forty-five local tests passed including oversized-frame disconnect and credential rotation. The temporary-file TLS handshake test also runs on the hosted OS matrix.
+
+## Optional HD
+
+Browser and Android senders can select 1280 × 720 while retaining 640 × 480 by default. The receiver rejects mid-session format switches. Forty-seven in-memory tests passed on Linux. [The 30 fps synthetic load check](PERFORMANCE.md#optional-720p-stress-test) delivered all generated packets on loopback. No hardware frame rate is implied.

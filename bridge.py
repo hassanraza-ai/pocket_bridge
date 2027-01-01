@@ -40,7 +40,7 @@ def decode(data):
     if kind == 1 and len(body) <= MAX_FRAME:
         # Limit dimensions before decompressing or passing pixels to drivers.
         with Image.open(io.BytesIO(body), formats=["JPEG"]) as image:
-            if image.size != (640, 480):
+            if image.size not in ((640, 480), (1280, 720)):
                 raise ValueError("invalid dimensions")
             return "video", image.convert("RGB")
     if kind == 2 and len(body) == PCM_BYTES:
@@ -161,7 +161,7 @@ class Session:
         if self.connecting >= 8:
             raise web.HTTPServiceUnavailable()
         self.connecting += 1
-        ws = web.WebSocketResponse(max_msg_size=MAX_FRAME + 1, heartbeat=10, compress=False,
+        ws = web.WebSocketResponse(max_msg_size=MAX_FRAME + 2, heartbeat=10, compress=False,
                                    timeout=2)
         try:
             await ws.prepare(request)
@@ -187,6 +187,7 @@ class Session:
             self.sender = ws
             self.publish(None)
             await ws.send_str("ready")
+            video_size = None
             first_payload = True
             while True:
                 msg = await ws.receive(timeout=15)
@@ -271,6 +272,9 @@ class Session:
                 elif kind in ("location", "battery"):
                     self.publish(json.dumps({kind: value}))
                 else:
+                    if video_size and video_size != value.size:
+                        return await close(ws, 1007)
+                    video_size = value.size
                     await self.outputs.video(value)
                     self.publish(msg.data[1:])
         except (TimeoutError, ValueError, OSError, Image.DecompressionBombError, RecursionError):

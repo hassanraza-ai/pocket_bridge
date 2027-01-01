@@ -78,6 +78,7 @@ jobs:
           sudo udevadm settle
           sudo chown "$(id -u)" /dev/video42
           timeout 30s python linux_devices.py camera
+          timeout 30s python linux_devices.py hd
   pipewire:
     runs-on: ubuntu-24.04
     timeout-minutes: 8

@@ -599,3 +599,26 @@ class Stream(unittest.IsolatedAsyncioTestCase):
                 await asyncio.sleep(.01)
         self.assertNotEqual(code, self.session.code)
         self.out.video.assert_not_awaited()
+
+    async def test_hd_requires_consistent_dimensions(self):
+        desktop = await self.connect(LOCAL)
+        phone = await self.connect(PHONE, (await desktop.receive_json(timeout=2))["code"])
+        await phone.receive_str(timeout=2)
+        await desktop.receive_json(timeout=2)
+        packet = frame((1280, 720))
+        await phone.send_bytes(packet)
+        self.assertEqual(await desktop.receive_bytes(timeout=2), packet[1:])
+        self.assertEqual(self.out.video.await_args.args[0].size, (1280, 720))
+        await phone.send_bytes(frame())
+        self.assertEqual((await phone.receive(timeout=2)).data, 1007)
+        self.out.video.assert_awaited_once()
+
+    async def test_hd_virtual_camera_format(self):
+        out = Outputs()
+        out.use_camera = True
+        out.driver = Mock()
+        out.np = Mock()
+        await out.video(Image.new("RGB", (1280, 720)))
+        out.driver.Camera.assert_called_once_with(width=1280, height=720, fps=30)
+        await out.stop()
+        out.driver.Camera.return_value.close.assert_called_once()
