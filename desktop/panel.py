@@ -19,6 +19,7 @@ from control import (HERE, ROOT, HELPER, LAUNCHER, LOADER, RESULT, STARTUP,
                      CallHealth, Rates, Receiver, check_result, setup, startup)
 import setup_devices as driver
 sys.path.insert(0, str(ROOT))
+import trusted_lan
 from linux_av import webcam, microphone
 
 
@@ -81,6 +82,8 @@ class Window(Gtk.ApplicationWindow):
     def __init__(self, app, receiver):
         super().__init__(application=app, title="PocketBridge")
         self.receiver = receiver
+        self.usb_transport = receiver.transport
+        self.local_link = None
         self.rates = Rates()
         self.call = CallHealth()
         self.check = self.last_report = None
@@ -110,7 +113,7 @@ class Window(Gtk.ApplicationWindow):
         row = put(page, box(False, 16), True)
         left = put(row, style(box(gap=14), "card"), True)
         left.set_size_request(460, -1)
-        label(left, "ANDROID   /   USB TETHERING", "eyebrow")
+        self.transport_label = label(left, "ANDROID   /   USB TETHERING", "eyebrow")
         self.title_text = label(left, "Starting receiver", "title")
         self.stack = put(left, Gtk.Stack(), True)
         self.stack.set_homogeneous(False)
@@ -207,7 +210,8 @@ class Window(Gtk.ApplicationWindow):
         self.autostart.set_active(STARTUP.exists())
         self.autostart.set_sensitive(HERE == HELPER.parent and LAUNCHER.exists())
         self.autostart.connect("toggled", self.change_startup)
-        label(footer, "Sharing starts on the phone.", expand=True)
+        self.network = button(footer, "Trusted _Wi-Fi…", self.choose_network)
+        label(footer, "", expand=True)
         self.protect = button(footer, "Protect _pairing", self.confirm_protect)
         self.forget = button(footer, "_Forget phone", self.confirm_forget)
         self.connect("delete-event", self.quit)
@@ -249,6 +253,7 @@ class Window(Gtk.ApplicationWindow):
             return
         # A system lock request on any seat conservatively pauses the receiver.
         self.paused = True
+        self.set_network(None)
         self.reset()
         self.show_pause()
         if not self.busy:
@@ -289,8 +294,10 @@ class Window(Gtk.ApplicationWindow):
         self.stop.set_visible(paired)
         self.stop.set_sensitive(self.ready and not self.busy)
         self.stop.set_label("_Disconnect" if self.phase == "standby" else "_Stop sharing")
-        self.retry.set_sensitive(not self.busy and not paired and not self.pair_ticket)
-        self.install.set_sensitive(bool(self.devices and self.devices[3]) and not paired and not self.busy and not self.paused and not self.pair_ticket)
+        idle = not self.busy and not paired and not self.pair_ticket
+        self.network.set_sensitive(idle and not self.paused)
+        self.retry.set_sensitive(idle and not self.local_link)
+        self.install.set_sensitive(not self.local_link and bool(self.devices and self.devices[3]) and not paired and not self.busy and not self.paused and not self.pair_ticket)
         self.protect.set_visible(self.remembered and not paired and not self.protected)
         self.protect.set_sensitive(self.ready and not self.busy)
         self.forget.set_sensitive(self.remembered and not self.busy)
@@ -349,6 +356,47 @@ class Window(Gtk.ApplicationWindow):
                              if result else "Setup finished. Device status refreshed.")
             self.checked(info)
         self.work(job, done)
+
+    def set_network(self, link):
+        self.local_link = link
+        self.receiver.transport = (("--trusted-interface", link.name, "--trusted-address", link.address)
+                                   if link else self.usb_transport)
+        self.network.set_label("Return to _USB" if link else "Trusted _Wi-Fi…")
+        self.transport_label.set_text(f"LOCAL   /   {link.name}   /   {link.address}" if link
+                                      else "ANDROID   /   USB TETHERING")
+
+    def choose_network(self):
+        link = None
+        if not self.local_link:
+            choices = trusted_lan.available()
+            if not choices:
+                self.message("No available private IPv4 network. Check iproute2, the connection and overlapping subnets.")
+                return
+            dialog = Gtk.MessageDialog(transient_for=self, modal=True, text="Trust this network for one session?")
+            dialog.format_secondary_text(
+                "Choose the adapter on your home Wi-Fi or private LAN. Never use a public network. "
+                "Anyone on this subnet can reach the pairing service. Compare both numbers before allowing access. "
+                "The listener closes on disconnect or after five minutes without pairing.")
+            adapters = Gtk.ComboBoxText()
+            for option in choices:
+                adapters.append_text(f"{option.name}    ·    {option.address}/{option.network.prefixlen}")
+            adapters.set_active(0)
+            dialog.get_content_area().pack_start(adapters, False, False, 8)
+            dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+            dialog.add_button("Use once", Gtk.ResponseType.OK)
+            dialog.set_default_response(Gtk.ResponseType.CANCEL)
+            dialog.show_all()
+            answer = dialog.run()
+            selected = adapters.get_active()
+            dialog.destroy()
+            if answer != Gtk.ResponseType.OK or selected < 0:
+                return
+            link = choices[selected]
+        if self.paused or self.busy or self.closing or self.pair_ticket or self.phase not in ("waiting", "pair"):
+            return
+        self.set_network(link)
+        self.message("Scan on the same private network. Pairing is never saved here." if link else "")
+        self.restart()
 
     def retry_devices(self):
         self.paused = False
@@ -487,11 +535,17 @@ class Window(Gtk.ApplicationWindow):
         if self.busy or child is None:
             return True
         if child.poll() is not None:
+            local = self.local_link
+            self.set_network(None)
             self.receiver.shutdown()
             self.reset()
             self.remembered = (Path.home() / ".config/pocketbridge/tether.key").is_file()
             self.controls()
             self.status.set_text("Offline")
+            if local:
+                self.title_text.set_text("Local session ended")
+                self.message("Choose Trusted Wi-Fi again or Recheck devices for USB. Check your adapter, firewall and port 8443 if pairing failed.")
+                return True
             self.title_text.set_text("Receiver stopped")
             self.message("Check for another receiver, port 8443, pairing file permissions or a locked keyring. Choose Recheck devices to restart.")
             return True
@@ -506,7 +560,7 @@ class Window(Gtk.ApplicationWindow):
             self.check_ready = False
             self.cancel_check()
             self.controls()
-            self.health.set_text("Receiver updates stopped. Check the cable and reconnect.")
+            self.health.set_text("Receiver updates stopped. Check the connection and reconnect.")
         if self.check:
             if self.check.poll() is not None:
                 result = check_result(self.check.stdout.read(8192))
@@ -638,7 +692,7 @@ class Window(Gtk.ApplicationWindow):
         self.stack.set_visible_child_name("radios")
         self.title_text.set_text("Phone radios")
         self.detail.set_text("Android handles the Bluetooth connection. Approve each request on the phone.")
-        self.health.set_text("USB tether session active. Radio controls do not change the internet route.")
+        self.health.set_text("Radio controls do not change the internet route.")
         self.hotspot.set_text("Phone Wi-Fi hotspot · " + data["hotspot"])
         self.radio_ticket = data["ticket"]
         if self.radio_devices != data["devices"]:
@@ -676,7 +730,7 @@ class Window(Gtk.ApplicationWindow):
         self.pair_ticket = event.get("ticket") if phase == "pair" else None
         self.accept_pair.set_visible(bool(self.pair_ticket))
         self.decline_pair.set_visible(bool(self.pair_ticket))
-        self.switch_pair.set_visible(not self.pair_ticket)
+        self.switch_pair.set_visible(not self.local_link and not self.pair_ticket)
         previous_offer = self.offer
         self.offer = event.get("parcel")
         if previous_offer and not self.same_offer(previous_offer):
@@ -717,7 +771,7 @@ class Window(Gtk.ApplicationWindow):
             self.placeholder.show()
             self.meter.set_fraction(0)
             self.stack.set_visible_child_name("live" if phase == "standby" else phase)
-            self.status.set_text({"waiting": "USB disconnected", "pair": "USB connected",
+            self.status.set_text({"waiting": "USB disconnected", "pair": "Local network" if self.local_link else "USB connected",
                                   "standby": "Connected · Idle", "live": "Sharing"}[phase])
             self.title_text.set_text({"waiting": "Connect your phone", "pair": "Scan to pair",
                                       "standby": "Phone connected", "live": "Live preview"}[phase])

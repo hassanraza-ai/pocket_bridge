@@ -84,6 +84,8 @@ class Session:
         self.phone_url = phone_url
         self.qr_url = phone_url
         self.transport = "network"
+        self.lan = None
+        self.lan_done = False
         self.setup = []
         self.trust = None
         self.standby = False
@@ -255,7 +257,7 @@ class Session:
                     valid = True
                 elif invites.pending or (not auto and not invites.manual):
                     return await close(ws, 4001)
-            if self.sender or not (auto or valid):
+            if self.lan_done or self.sender or not (auto or valid):
                 if not self.sender:
                     self.pair_error = True
                     self.publish(None)
@@ -547,6 +549,7 @@ class Session:
                 try:
                     await self.outputs.stop()
                 finally:
+                    self.lan_done = self.lan is not None
                     self.sender = None
                     self.rotate()
                     self.publish(None)
@@ -649,6 +652,8 @@ async def close(ws, code):
 def app(session, origin, phone, assets=WEB):
     @web.middleware
     async def guard(request, handler):
+        if getattr(session, "lan", None) and (session.lan_done or not session.lan.permits(request.remote)):
+            raise web.HTTPForbidden()
         if request.host != origin.split("://")[1]:
             raise web.HTTPForbidden()
         if request.path in ("/ws", "/files") and request.headers.get("Origin") != origin:
@@ -750,6 +755,7 @@ async def main(args, link=None):
     session.location_token = location
     session.setup = setup
     session.qr_url = pairing_url(url, pem)
+    session.lan = getattr(args, "lan", None)
     if link:
         session.transport = "tether"
         session.trust = await asyncio.to_thread(tether.Trust)
@@ -783,7 +789,16 @@ async def main(args, link=None):
                                    access_log=None, shutdown_timeout=2)
             await runner.setup()
             runners.append(runner)
-            await web.TCPSite(runner, host, port, ssl_context=context).start()
+            if session.lan:
+                import trusted_lan
+                sock = trusted_lan.listener(session.lan)
+                try:
+                    await web.SockSite(runner, sock, ssl_context=context).start()
+                except BaseException:
+                    sock.close()
+                    raise
+            else:
+                await web.TCPSite(runner, host, port, ssl_context=context).start()
         if cable:
             cable.open()
             print("USB cable ready. Scan the new QR in the matching Android test app.")
@@ -794,7 +809,9 @@ async def main(args, link=None):
         if args.open_dashboard:
             import webbrowser
             await asyncio.to_thread(webbrowser.open, local)
-        if link:
+        if session.lan:
+            await trusted_lan.monitor(session.lan, session)
+        elif link:
             await tether.monitor(link, session, args.tether_interface)
         elif cable:
             await cable.monitor()
@@ -819,6 +836,8 @@ def cli():
     transport.add_argument("--tether-interface", metavar="NAME", help="watch one specific Linux tether interface")
     transport.add_argument("--protect-tether", action="store_true", help="move the saved phone pairing into the login keyring")
     transport.add_argument("--forget-tether", action="store_true", help="forget the trusted phone while the receiver is stopped")
+    transport.add_argument("--trusted-interface", help=argparse.SUPPRESS)
+    parser.add_argument("--trusted-address", help=argparse.SUPPRESS)
     transport.add_argument("--bind", type=ipaddress.IPv4Address)
     transport.add_argument("--usb", action="store_true", help="Android over authorized USB debugging, loopback only")
     transport.add_argument("--usb-emulator", action="store_true", help=argparse.SUPPRESS)
@@ -840,10 +859,13 @@ def cli():
     audio.add_argument("--mic", action="store_true", help="create a Linux Pulse-compatible source")
     parser.add_argument("--desktop-fd", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if (bool(args.trusted_interface) != bool(args.trusted_address) or
+            (args.trusted_interface and args.desktop_fd is None)):
+        parser.error("Local pairing requires a selected desktop adapter and address")
     if args.desktop_fd is not None:
-        if (not sys.platform.startswith("linux") or not (args.tether or args.tether_interface)
+        if (not sys.platform.startswith("linux") or not (args.tether or args.tether_interface or args.trusted_interface)
                 or args.open_dashboard or args.check or args.touchpad or args.gamepad):
-            parser.error("The private desktop channel requires Linux tether mode")
+            parser.error("The private desktop channel requires Linux tether or trusted local mode")
     if args.system_devices:
         if not sys.platform.startswith("linux"):
             parser.error("--system-devices is for Linux")
@@ -851,7 +873,7 @@ def cli():
             parser.error("Choose --system-devices or individual output flags")
     if args.camera_device and not args.camera:
         parser.error("--camera-device requires --camera")
-    if args.tether or args.tether_interface or args.forget_tether or args.protect_tether:
+    if args.trusted_interface or args.tether or args.tether_interface or args.forget_tether or args.protect_tether:
         if args.files or args.display or args.cert or args.key:
             parser.error("Tether mode uses native Android pairing with a temporary certificate")
         args.ephemeral = True

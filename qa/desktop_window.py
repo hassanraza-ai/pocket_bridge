@@ -370,6 +370,18 @@ def test():
     try:
         spin(lambda: second.ready and second.phase == "waiting")
         capture(second, "waiting")
+        GLib.timeout_add(50, respond, Gtk.ResponseType.CANCEL)
+        second.network.clicked()
+        assert second.local_link is None and idle.transport == ("--tether",)
+        GLib.timeout_add(50, respond, Gtk.ResponseType.OK)
+        second.network.clicked()
+        spin(lambda: second.phase == "pair" and second.last_qr and not second.busy)
+        assert second.local_link.name == "tether0" and not second.switch_pair.get_visible()
+        assert second.status.get_text() == "Local network"
+        second.network.clicked()
+        spin(lambda: second.ready and second.phase == "waiting" and not second.busy)
+        assert idle.transport == ("--tether",) and not second.local_link
+        print("Installed trusted LAN selector, cancellation, one-scan mode and USB return passed", flush=True)
     finally:
         idle.shutdown()
         second.destroy()

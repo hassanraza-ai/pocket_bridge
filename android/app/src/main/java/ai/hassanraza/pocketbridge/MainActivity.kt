@@ -319,7 +319,7 @@ class MainActivity : ComponentActivity() {
             textSize = 15f
             setTextColor(mint)
             background = card(Color.rgb(17, 48, 51))
-            text = "Turn on USB tethering and scan the PC’s QR once."
+            text = "Enable USB tethering or select Trusted Wi-Fi on Linux. Scan the PC’s QR once."
             setPadding(dp(12), dp(10), dp(12), dp(10))
             compoundDrawablePadding = dp(10)
             gravity = Gravity.CENTER_VERTICAL

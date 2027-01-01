@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['parcel.py', 'test_parcel.py', 'second_screen.py', 'phone_radios.py', 'test_phone_radios.py', 'one_scan.py', 'test_one_scan.py', 'phone_speaker.py', 'tablet.py', 'gamepad.py', 'touchpad.py', 'remote_input.py', 'desktop/**', 'desktop_link.py', 'pairing_store.py', 'test_pairing_store.py', 'sensor_state.py', 'bridge.py', 'linux_av.py', 'qa/desktop_window.py', 'qa/desktop_upgrade.sh', 'distribution/*.sh', '.github/workflows/linux-desktop.yml']
+    paths: ['trusted_lan.py', 'parcel.py', 'test_parcel.py', 'second_screen.py', 'phone_radios.py', 'test_phone_radios.py', 'one_scan.py', 'test_one_scan.py', 'phone_speaker.py', 'tablet.py', 'gamepad.py', 'touchpad.py', 'remote_input.py', 'desktop/**', 'desktop_link.py', 'pairing_store.py', 'test_pairing_store.py', 'sensor_state.py', 'bridge.py', 'linux_av.py', 'qa/desktop_window.py', 'qa/desktop_upgrade.sh', 'distribution/*.sh', '.github/workflows/linux-desktop.yml']
 permissions:
   contents: read
 jobs:

@@ -40,6 +40,8 @@ class Panel:
         s = self.session
         if not s:
             return self.waiting
+        if getattr(s, "lan_done", False):
+            return {"phase": "waiting", "remembered": False}
         status = json.loads(s.state())
         state = dict(phase="pair", remembered=status["remembered"], setup=s.setup,
                      protected=bool(s.trust and s.trust.store.item),
@@ -109,7 +111,7 @@ class Panel:
             message = await reader.readline()
             if message in (b"pair-manual\n", b"pair-scan\n"):
                 s = self.session
-                if s and not s.sender and not s.invitations.pending:
+                if s and not getattr(s, "lan", None) and not s.sender and not s.invitations.pending:
                     s.rotate()
                     s.invitations.reset(manual=message == b"pair-manual\n")
                 continue
@@ -185,8 +187,10 @@ async def run(args, main):
         raise ValueError("Expected the desktop socket")
     reader, writer = await asyncio.open_connection(sock=channel, limit=65536)
     args.panel = panel = Panel()
+    import trusted_lan
+    service = trusted_lan if getattr(args, "trusted_interface", None) else tether
     tasks = [asyncio.create_task(fn) for fn in
-             (tether.serve(args, main), panel.commands(reader), panel.write(writer))]
+             (service.serve(args, main), panel.commands(reader), panel.write(writer))]
     try:
         done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         for task in done:
