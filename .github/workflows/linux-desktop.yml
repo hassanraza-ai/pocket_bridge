@@ -1,0 +1,58 @@
+name: Linux desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['desktop/**', 'desktop_link.py', 'bridge.py', 'linux_av.py', 'qa/desktop_window.py', 'distribution/*.sh', '.github/workflows/linux-desktop.yml']
+permissions:
+  contents: read
+jobs:
+  window:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install the desktop preview on a clean VM
+        run: |
+          python -m pip install -r requirements-camera.txt "pyinstaller>=6.15,<7" "psutil>=7,<9" "pynput>=1.7.7,<2" "evdev>=1.7,<2"
+          python distribution/freeze.py
+          mkdir packages
+          PB_USB_TEST=1 bash distribution/linux.sh
+          sudo apt-get install -y --no-install-recommends pulseaudio xvfb xauth dbus-daemon python3-aiohttp python3-pil zbar-tools desktop-file-utils
+          desktop-file-validate /usr/share/applications/pocketbridge.desktop
+          sudo /usr/lib/pocketbridge/ui/setup_devices.py install-boot
+          sudo udevadm settle
+          sudo chown "$(id -u)" "/dev/$(basename "$(dirname "$(grep -lx PocketBridge /sys/devices/virtual/video4linux/video*/name)")")"
+      - name: Open the installed GTK window, pair, stream and disconnect
+        run: |
+          sudo ip netns add pbdesk
+          sudo ip -n pbdesk link add tether0 type dummy
+          sudo ip -n pbdesk addr add 192.168.42.10/24 dev tether0
+          sudo ip -n pbdesk link set lo up
+          sudo ip -n pbdesk link set tether0 up
+          sudo ip -n pbdesk route add default via 192.168.42.1 dev tether0
+          runtime=$(mktemp -d)
+          sudo ip netns exec pbdesk sudo -u "$(id -un)" env XDG_RUNTIME_DIR="$runtime" XDG_CONFIG_HOME="$runtime/config" NO_AT_BRIDGE=1 xvfb-run -a dbus-run-session -- bash -eu -c '
+            pulseaudio --daemonize=yes --exit-idle-time=-1 -n -L module-native-protocol-unix
+            trap "pulseaudio --kill" EXIT
+            /usr/bin/python3 -I qa/desktop_window.py
+          '
+      - name: Verify removal preserves the driver and cleans up boot settings
+        run: |
+          sudo dpkg -r pocketbridge-usb-test
+          test ! -e /usr/bin/pocketbridge-desktop
+          test ! -L /etc/systemd/system/multi-user.target.wants/pocketbridge-camera.service
+          test ! -e /usr/lib/pocketbridge/ui/setup_devices.py
+          grep -x PocketBridge /sys/devices/virtual/video4linux/video*/name
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Linux-desktop-screens
+          path: |
+            live.png
+            waiting.png
+          retention-days: 14

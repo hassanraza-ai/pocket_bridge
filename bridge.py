@@ -81,6 +81,7 @@ class Session:
         self.sender = None
         self.connecting = 0
         self.viewers = set()
+        self.preview_size = None
         self.motion_clients = set()
         self.motion_token = motion_token
         self.pad = Touchpad(pointer)
@@ -310,7 +311,7 @@ class Session:
                 else:
                     if video_size and video_size != value.size:
                         return await close(ws, 1007)
-                    video_size = value.size
+                    video_size = self.preview_size = value.size
                     await self.outputs.video(value)
                     self.publish(msg.data[1:])
         except (TimeoutError, ValueError, OSError, Image.DecompressionBombError, RecursionError):
@@ -535,9 +536,12 @@ async def main(args, link=None):
         session.transport = "usb"
         session.qr_url = session.qr_url.replace("/#pb1=", "/#usb1=")
     runners = []
+    panel = getattr(args, "panel", None)
+    endpoints = [(args.bind, 8443, tls, url)]
+    if not panel:
+        endpoints.append(("127.0.0.1", 8765, None, local))
     try:
-        for host, port, context, origin in [(args.bind, 8443, tls, url),
-                                             ("127.0.0.1", 8765, None, local)]:
+        for host, port, context, origin in endpoints:
             runner = web.AppRunner(app(session, origin, context is not None),
                                    access_log=None, shutdown_timeout=2)
             await runner.setup()
@@ -546,7 +550,10 @@ async def main(args, link=None):
         if cable:
             cable.open()
             print("USB cable ready. Scan the new QR in the matching Android test app.")
-        print(f"Open {local} on this computer. Press Ctrl+C to stop.", flush=True)
+        if panel:
+            panel.attach(session)
+        else:
+            print(f"Open {local} on this computer. Press Ctrl+C to stop.", flush=True)
         if args.open_dashboard:
             import webbrowser
             await asyncio.to_thread(webbrowser.open, local)
@@ -559,6 +566,10 @@ async def main(args, link=None):
     finally:
         if cable:
             cable.close()
+        if panel:
+            panel.attach(None)
+            if session.sender:
+                await session.sender.close()
         for runner in runners:
             await runner.cleanup()
         await session.outputs.stop()
@@ -589,7 +600,12 @@ def cli():
     audio = parser.add_mutually_exclusive_group()
     audio.add_argument("--cable", type=int, help="virtual cable playback device ID (sounddevice)")
     audio.add_argument("--mic", action="store_true", help="create a Linux Pulse-compatible source")
+    parser.add_argument("--desktop-fd", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.desktop_fd is not None:
+        if (not sys.platform.startswith("linux") or not (args.tether or args.tether_interface)
+                or args.open_dashboard or args.check or args.touchpad or args.gamepad):
+            parser.error("The private desktop channel requires Linux tether mode")
     if args.system_devices:
         if not sys.platform.startswith("linux"):
             parser.error("--system-devices is for Linux")
@@ -602,7 +618,11 @@ def cli():
             parser.error("Tether mode uses native Android pairing with a temporary certificate")
         args.ephemeral = True
         try:
-            asyncio.run(tether.serve(args, main))
+            if args.desktop_fd is not None:
+                from desktop_link import run
+                asyncio.run(run(args, main))
+            else:
+                asyncio.run(tether.serve(args, main))
         except KeyboardInterrupt:
             pass
         return

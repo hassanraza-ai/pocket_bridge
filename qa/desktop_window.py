@@ -1,0 +1,163 @@
+"""Installed GTK test in a disposable X server and isolated USB network."""
+import asyncio
+import io
+import math
+import os
+from pathlib import Path
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+from unittest.mock import patch
+
+import aiohttp
+from PIL import Image
+
+sys.path.insert(0, "/usr/lib/pocketbridge/ui")
+from panel import Window, Gtk, GLib, Gdk, Receiver, ROOT, STARTUP
+
+
+def spin(until, seconds=12):
+    start = time.monotonic()
+    while time.monotonic() - start < seconds:
+        while Gtk.events_pending():
+            Gtk.main_iteration_do(False)
+        if until():
+            return
+        time.sleep(.015)
+    raise AssertionError("Unexpected desktop state or timeout")
+
+
+def wait(seconds):
+    start = time.monotonic()
+    spin(lambda: time.monotonic() > start + seconds, seconds + 2)
+
+
+def capture(window, name):
+    wait(.25)
+    surface = window.get_window()
+    w, h = window.get_size()
+    picture = Gdk.pixbuf_get_from_window(surface, 0, 0, w, h)
+    picture.savev(name + ".png", "png", [], [])
+    print(name, w, h, "minimum size", window.get_child().get_child().get_child().get_preferred_size()[0].width,
+          flush=True)
+
+
+def respond(response):
+    for dialog in Gtk.Window.list_toplevels():
+        if isinstance(dialog, Gtk.Dialog) and dialog.get_visible():
+            dialog.response(response)
+            return False
+    return True
+
+
+async def phone(event):
+    url = event["address"]
+    # The test peer verifies the certificate pin from the actual on-screen QR.
+    import base64
+    pairing = subprocess.check_output(["zbarimg", "--quiet", "--raw", "-"],
+                                      input=base64.b64decode(event["qr"])).decode().strip()
+    assert pairing.startswith(url + "/#pbt1=")
+    cert = bytes.fromhex(pairing.split("#pbt1=")[1])
+    frame = io.BytesIO()
+    Image.new("RGB", (1280, 720), (42, 137, 132)).save(frame, "JPEG")
+    tone = b"".join(struct.pack("<h", int(9000 * math.sin(i * math.tau / 96))) for i in range(960))
+    async with aiohttp.ClientSession() as client:
+        async with client.ws_connect(url + "/ws", origin=url, ssl=aiohttp.Fingerprint(cert)) as ws:
+            await ws.send_str(event["code"])
+            assert await ws.receive_str() == "ready"
+            async def media():
+                for i in range(600):
+                    if i % 2 == 0:
+                        await ws.send_bytes(b"\x01" + frame.getvalue())
+                    await ws.send_bytes(b"\x02" + tone)
+                    await asyncio.sleep(.02)
+            task = asyncio.create_task(media())
+            try:
+                async for _ in ws:
+                    pass
+            finally:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
+
+def test():
+    receiver = Receiver([str(ROOT / "PocketBridge")], ("--tether-interface", "tether0"))
+    app = Gtk.Application(application_id="ai.hassanraza.PocketBridgeTest")
+    app.register(None)
+    win = Window(app, receiver)
+    latest = {}
+    original = win.render
+    def record(event):
+        latest.clear()
+        latest.update(event)
+        original(event)
+    win.render = record
+    try:
+        spin(lambda: win.phase == "pair" and win.qr.get_pixbuf() is not None)
+        assert len(win.code.get_text().split()) == 4
+        assert win.install.get_sensitive()
+        assert not win.stop.get_visible()
+        assert win.devices[0] and not win.devices[2], win.devices[:3]
+        with socket.socket() as probe:
+            assert probe.connect_ex(("127.0.0.1", 8765)) != 0
+        win.autostart.set_active(True)
+        assert STARTUP.exists()
+        win.autostart.set_active(False)
+        assert not STARTUP.exists()
+        with patch("panel.setup") as setup:
+            GLib.timeout_add(100, respond, Gtk.ResponseType.CANCEL)
+            win.install.clicked()
+            setup.assert_not_called()
+            assert "cancelled" in win.notice.get_text()
+            setup.return_value = 126
+            GLib.timeout_add(100, respond, Gtk.ResponseType.OK)
+            win.install.clicked()
+            spin(lambda: not win.busy and win.phase == "pair")
+            setup.assert_called_once_with("install")
+            assert "cancelled" in win.notice.get_text()
+        win.retry.clicked()
+        spin(lambda: win.phase == "pair" and not win.busy)
+        event = latest.copy()
+        print("Setup cancellation, authorization denial, login toggle and retry passed", flush=True)
+        errors = []
+        def simulate():
+            try:
+                asyncio.run(phone(event))
+            except Exception as exc:
+                errors.append(type(exc).__name__)
+        peer = threading.Thread(target=simulate, daemon=True)
+        peer.start()
+        spin(lambda: bool(errors) or (win.phase == "live" and win.rates.camera and win.rates.mic
+                                     and win.preview.get_pixbuf() and win.meter.get_fraction() > 0))
+        assert not errors, errors
+        assert not win.code.get_text() and win.qr.get_pixbuf() is None
+        assert win.stop.get_sensitive() and not win.install.get_sensitive()
+        capture(win, "live")
+        print("Verified QR, private channel, camera and audio", win.camera.get_text(), win.audio.get_text(), flush=True)
+        win.stop.clicked()
+        spin(lambda: win.phase == "pair" and not peer.is_alive())
+        assert win.meter.get_fraction() == 0 and win.preview.get_pixbuf() is None
+        assert event["code"] != latest["code"]
+        assert b"pocketbridge_" not in subprocess.check_output(["pactl", "list", "short", "sources"])
+        win.quit()
+        spin(lambda: receiver.child is None)
+        print("Stop, pairing rotation, source cleanup and exit passed", flush=True)
+    finally:
+        receiver.shutdown()
+        win.destroy()
+    # Automatic detection ignores this dummy interface until explicitly selected.
+    idle = Receiver([str(ROOT / "PocketBridge")])
+    second = Window(app, idle)
+    try:
+        spin(lambda: second.ready and second.phase == "waiting")
+        capture(second, "waiting")
+    finally:
+        idle.shutdown()
+        second.destroy()
+
+
+if __name__ == "__main__":
+    test()

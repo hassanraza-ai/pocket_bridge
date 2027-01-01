@@ -1,0 +1,102 @@
+"""Native window transport. One inherited, unnamed Unix socket per receiver."""
+import asyncio
+import base64
+import io
+import json
+import socket
+import time
+
+import qrcode
+import tether
+
+
+def encode(data):
+    return base64.b64encode(data).decode("ascii")
+
+
+class Panel:
+    def __init__(self):
+        self.session = self.qr = None
+        self.events = asyncio.Queue(16)
+
+    def attach(self, session):
+        if self.session:
+            self.session.viewers.discard(self.events)
+        while not self.events.empty():
+            self.events.get_nowait()
+        self.session = session
+        self.qr = None
+        if session:
+            session.viewers.add(self.events)
+
+    def report(self):
+        s = self.session
+        if not s:
+            return {"phase": "waiting", "remembered": tether.key_path().is_file()}
+        status = json.loads(s.state())
+        state = dict(phase="pair", remembered=status["remembered"], setup=s.setup,
+                     rejected=s.pair_error, address=s.phone_url)
+        if status["code"]:
+            if not self.qr:
+                png = io.BytesIO()
+                qrcode.make(s.qr_url, box_size=5, border=4).save(png, format="PNG")
+                self.qr = encode(png.getvalue())
+            return dict(state, code=status["code"], qr=self.qr)
+        frame = None
+        peak = 0
+        while not self.events.empty():
+            event = self.events.get_nowait()
+            if isinstance(event, bytes):
+                frame = event
+            elif event:
+                peak = max(peak, json.loads(event).get("peak", 0))
+        outputs = s.outputs
+        state.update(phase="standby" if s.standby else "live", peak=peak,
+                     delivered=outputs.delivered, drops=outputs.drops,
+                     failed=sorted(outputs.failed), at=time.monotonic())
+        if frame:
+            state["jpeg"] = encode(frame)
+            state["size"] = s.preview_size
+        return state
+
+    async def write(self, writer):
+        last = None
+        while True:
+            message = json.dumps(self.report()).encode()
+            if message != last:
+                writer.write(message + b"\n")
+                await writer.drain()
+                last = message
+            await asyncio.sleep(.125)
+
+    async def commands(self, reader):
+        while True:
+            message = await reader.readline()
+            if message != b"stop\n":
+                return  # Window quit, EOF or invalid command
+            s = self.session
+            if s and s.sender:
+                await s.sender.close()
+
+
+async def run(args, main):
+    channel = socket.socket(fileno=args.desktop_fd)
+    if channel.family != socket.AF_UNIX or channel.type != socket.SOCK_STREAM:
+        channel.close()
+        raise ValueError("Expected the desktop socket")
+    reader, writer = await asyncio.open_connection(sock=channel, limit=128)
+    args.panel = panel = Panel()
+    tasks = [asyncio.create_task(fn) for fn in
+             (tether.serve(args, main), panel.commands(reader), panel.write(writer))]
+    try:
+        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            task.result()
+    except (BrokenPipeError, ConnectionResetError):
+        pass
+    finally:
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        writer.close()

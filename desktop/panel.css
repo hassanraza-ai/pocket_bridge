@@ -1,0 +1,23 @@
+window.pb { background: #f0f4f7; color: #12253a; }
+.pb label { font-size: 14px; color: #142b41; }
+.pb .muted { color: #526778; }
+.pb .brand { font-size: 21px; font-weight: 800; }
+.pb .title { font-size: 25px; font-weight: 800; }
+.pb .heading { font-size: 16px; font-weight: 700; }
+.pb .eyebrow { font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #536879; }
+.pb .card { background: white; border: 1px solid #d8e2e9; border-radius: 15px; padding: 20px; }
+.pb .scene { background: #11263c; color: #78eaca; border-radius: 13px; padding: 12px; }
+.pb .scene label { color: #f3f8fb; }
+.pb .scene .muted { color: #c3d4e4; }
+.pb .pill { background: #dce8f3; color: #23476a; padding: 7px 13px; font-weight: 700; border-radius: 20px; }
+.pb .active { background: #c1f5df; color: #075340; }
+.pb .code { font-family: monospace; font-size: 20px; font-weight: 700; color: #066754; background: #ddf8ef; padding: 10px; border-radius: 8px; }
+.pb button { background: #f5f8fa; color: #183b52; font-weight: 600; border: 1px solid #c9d7e2; border-radius: 9px; padding: 8px 14px; box-shadow: none; text-shadow: none; }
+.pb button:hover { background: #deebf1; }
+.pb button.primary { background: #076650; color: white; border-color: #076650; }
+.pb button.primary:hover { background: #005140; }
+.pb button.stop { background: #ac293b; color: white; border-color: #ac293b; }
+.pb button:disabled { opacity: 0.55; }
+.pb button:focus { outline: 2px solid #0677c1; outline-offset: 2px; }
+.pb progressbar trough { background: #e1e9ee; border: 0; min-height: 9px; border-radius: 8px; }
+.pb progressbar progress { background: #0d8866; min-height: 9px; border: 0; border-radius: 8px; }

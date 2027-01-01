@@ -1,0 +1,431 @@
+"""GTK 3 control center for the PocketBridge user session."""
+import base64
+import os
+import queue
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from control import (HERE, ROOT, HELPER, LAUNCHER, LOADER, RESULT, STARTUP,
+                     Rates, Receiver, setup, startup)
+import setup_devices as driver
+sys.path.insert(0, str(ROOT))
+from linux_av import webcam, microphone
+
+
+def style(widget, name):
+    widget.get_style_context().add_class(name)
+    return widget
+
+
+def box(vertical=True, gap=12):
+    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,
+                   spacing=gap)
+
+
+def put(parent, widget, expand=False):
+    parent.pack_start(widget, expand, expand, 0)
+    return widget
+
+
+def label(parent, text="", css="muted", wrap=False, center=False, expand=False):
+    value = Gtk.Label(label=text, xalign=.5 if center else 0, wrap=wrap)
+    if wrap:
+        value.set_max_width_chars(38)
+    if center:
+        value.set_justify(Gtk.Justification.CENTER)
+    return put(parent, style(value, css), expand)
+
+
+def button(parent, text, callback, css="secondary"):
+    value = put(parent, style(Gtk.Button(label=text, use_underline=True), css))
+    value.connect("clicked", lambda _: callback())
+    return value
+
+
+def icon(parent, name, size):
+    image = Gtk.Image.new_from_icon_name(name, Gtk.IconSize.DIALOG)
+    image.set_pixel_size(size)
+    return put(parent, image)
+
+
+def display(image, data, width, height, fmt):
+    loader = GdkPixbuf.PixbufLoader.new_with_type(fmt)
+    def scale(obj, w, h):
+        ratio = min(width / w, height / h, 1)
+        obj.set_size(int(w * ratio), int(h * ratio))
+    loader.connect("size-prepared", scale)
+    loader.write(base64.b64decode(data))
+    loader.close()
+    image.set_from_pixbuf(loader.get_pixbuf())
+
+
+def inspect():
+    node, camera_error = webcam()
+    audio_error = microphone()
+    supported = driver.supported() and HELPER.parent == HERE and HELPER.is_file()
+    packages = driver.packages() if supported else []
+    return node, camera_error, audio_error, supported, packages, driver.MODULE.exists()
+
+
+class Window(Gtk.ApplicationWindow):
+    def __init__(self, app, receiver):
+        super().__init__(application=app, title="PocketBridge")
+        self.receiver = receiver
+        self.rates = Rates()
+        self.phase = self.last_qr = self.profile = None
+        self.ready = self.busy = self.closing = False
+        self.devices = None
+        self.set_default_size(980, 660)
+        self.set_icon_name("pocketbridge")
+        settings = Gtk.Settings.get_default()
+        if "highcontrast" not in settings.get_property("gtk-theme-name").lower():
+            css = Gtk.CssProvider()
+            css.load_from_path(str(HERE / "panel.css"))
+            Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css,
+                                                      Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            style(self, "pb")
+        scroll = Gtk.ScrolledWindow()
+        self.add(scroll)
+        page = box(gap=18)
+        page.set_border_width(24)
+        scroll.add(page)
+        header = put(page, box(False, 12))
+        icon(header, "pocketbridge", 40)
+        label(header, "PocketBridge", "brand", expand=True)
+        self.status = label(header, "Starting", "pill", center=True)
+        self.status.set_valign(Gtk.Align.CENTER)
+        row = put(page, box(False, 16), True)
+        left = put(row, style(box(gap=14), "card"), True)
+        left.set_size_request(460, -1)
+        label(left, "ANDROID   /   USB TETHERING", "eyebrow")
+        self.title_text = label(left, "Starting receiver", "title")
+        self.stack = put(left, Gtk.Stack(), True)
+        self.stack.set_homogeneous(False)
+        start = style(box(gap=14), "scene")
+        self.stack.add_named(start, "waiting")
+        steps = put(start, box(gap=14), True)
+        steps.set_valign(Gtk.Align.CENTER)
+        icon(steps, "phone-symbolic", 56)
+        label(steps, "01    Connect a USB data cable", "heading", center=True)
+        label(steps, "02    Enable USB tethering on Android", "heading", center=True)
+        label(steps, "03    Open PocketBridge on your phone", "heading", center=True)
+        label(steps, "Your phone can keep supplying internet.", center=True)
+        pair = box(gap=8)
+        pair.set_valign(Gtk.Align.CENTER)
+        self.stack.add_named(pair, "pair")
+        self.qr = put(pair, Gtk.Image())
+        self.qr.get_accessible().set_name("Scan this code with PocketBridge on Android")
+        self.code = label(pair, "", "code", center=True)
+        self.code.set_selectable(True)
+        label(pair, "Enter all four groups on your phone.", "heading", center=True)
+        live = style(box(), "scene")
+        self.stack.add_named(live, "live")
+        self.preview = put(live, Gtk.Image(), True)
+        self.preview.get_accessible().set_name("Phone camera preview")
+        self.placeholder = label(live, "Camera off", "heading", center=True, expand=True)
+        self.detail = label(left, "Looking for a USB connection…", wrap=True)
+        side = put(row, style(box(gap=11), "card"))
+        side.set_size_request(294, -1)
+        label(side, "LINUX DEVICES", "eyebrow")
+        self.camera = self.device(side, "camera-video-symbolic", "Camera")
+        self.audio = self.device(side, "audio-input-microphone-symbolic", "Microphone")
+        self.meter = put(side, Gtk.ProgressBar())
+        self.meter.get_accessible().set_name("Microphone input level")
+        self.drops = label(side, "Waiting for media", wrap=True)
+        put(side, Gtk.Separator())
+        self.health = label(side, "Checking your devices…", wrap=True, expand=True)
+        self.install = button(side, "Set up _devices", self.install_dialog, "primary")
+        self.retry = button(side, "_Recheck devices", self.retry_devices)
+        self.stop = button(side, "_Stop sharing", self.receiver.disconnect, "stop")
+        self.notice = label(page, "", wrap=True)
+        self.notice.set_max_width_chars(95)
+        footer = put(page, box(False, 12))
+        self.autostart = put(footer, Gtk.CheckButton(label="Open at login"))
+        self.autostart.set_active(STARTUP.exists())
+        self.autostart.set_sensitive(HERE == HELPER.parent and LAUNCHER.exists())
+        self.autostart.connect("toggled", self.change_startup)
+        label(footer, "Sharing starts on the phone.", expand=True)
+        self.forget = button(footer, "_Forget phone", self.confirm_forget)
+        self.connect("delete-event", self.quit)
+        self.show_all()
+        self.message("")
+        self.reset()
+        GLib.timeout_add(80, self.tick)
+        self.work(inspect, self.checked)
+
+    def device(self, parent, symbol, title):
+        title_row = put(parent, box(False, 8))
+        icon(title_row, symbol, 22)
+        label(title_row, title, "heading")
+        return label(parent, "Checking…", wrap=True)
+
+    def message(self, text):
+        self.notice.set_text(text)
+        self.notice.set_visible(bool(text))
+
+    def reset(self):
+        self.ready = False
+        self.render({"phase": "waiting", "remembered": False})
+        self.controls()
+
+    def controls(self):
+        paired = self.phase in ("standby", "live")
+        self.stop.set_visible(paired)
+        self.stop.set_sensitive(self.ready and not self.busy)
+        self.stop.set_label("_Disconnect" if self.phase == "standby" else "_Stop sharing")
+        self.retry.set_sensitive(not self.busy and not paired)
+        self.install.set_sensitive(bool(self.devices and self.devices[3]) and not paired and not self.busy)
+        self.forget.set_sensitive(self.ready and self.remembered and not self.busy)
+
+    def work(self, job, done):
+        self.busy = True
+        self.controls()
+        def finish(result, error):
+            self.busy = False
+            if error:
+                self.message(error)
+                self.controls()
+            else:
+                done(result)
+            return False
+        def thread():
+            try:
+                result = job()
+            except (OSError, ValueError, subprocess.SubprocessError, RuntimeError):
+                GLib.idle_add(finish, None, "Could not complete this action. Close other receivers and retry.")
+            else:
+                GLib.idle_add(finish, result, None)
+        threading.Thread(target=thread, daemon=True).start()
+
+    def checked(self, info):
+        self.devices = info
+        node, video, audio, supported, packages, loaded = info
+        self.camera.set_text(node or "Setup needed")
+        self.audio.set_text("Setup needed" if audio else "Ready · 48 kHz")
+        problems = [p for p in (video, audio) if p]
+        if not supported and problems:
+            problems.append("Automatic setup needs the installed Debian or Ubuntu desktop build.")
+        self.health.set_text(" ".join(problems) or "Choose PocketBridge in your call app after you start sharing.")
+        self.install.set_label("Set up _devices" if problems else "_Device settings")
+        self.controls()
+        try:
+            self.receiver.start()
+        except OSError:
+            self.message("Receiver unavailable. Check your installation and retry.")
+
+    def restart(self, action=None):
+        self.reset()
+        def job():
+            self.receiver.shutdown()
+            result = action() if action else None
+            return result, inspect()
+        def done(pair):
+            result, info = pair
+            if result is not None:
+                self.message(RESULT.get(result, "Setup interrupted. Check the package manager and retry.")
+                             if result else "Setup finished. Device status refreshed.")
+            self.checked(info)
+        self.work(job, done)
+
+    def retry_devices(self):
+        self.message("")
+        self.restart()
+
+    def change_startup(self, toggle):
+        try:
+            startup(toggle.get_active())
+        except OSError:
+            toggle.set_sensitive(False)
+            toggle.set_inconsistent(True)
+            self.message("Startup file could not be changed. Check your desktop's startup settings.")
+
+    def confirm_forget(self):
+        dialog = Gtk.MessageDialog(transient_for=self, modal=True, text="Forget this phone?")
+        dialog.format_secondary_text("This ends sharing and removes the saved pairing here. Also choose Forget trusted PC on Android.")
+        dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Forget phone", Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        answer = dialog.run()
+        dialog.destroy()
+        if answer == Gtk.ResponseType.OK and not self.busy:
+            self.message("Removing the saved pairing…")
+            def forget():
+                self.receiver.forget()
+                return 0
+            self.restart(forget)
+
+    def install_dialog(self):
+        node, video, audio, supported, packages, loaded = self.devices
+        if not supported or self.busy:
+            return
+        dialog = Gtk.Dialog(title="Linux device setup", transient_for=self, modal=True)
+        content = dialog.get_content_area()
+        content.set_border_width(22)
+        content.set_spacing(14)
+        label(content, "Prepare your call devices", "title")
+        plan = []
+        if packages:
+            plan.append("Install missing packages and their dependencies from your configured repositories.")
+            plan.extend("•  " + package for package in packages)
+        if not loaded:
+            plan.append("Load v4l2loopback to create a dedicated PocketBridge camera.")
+        elif not node:
+            plan.append("A loopback driver is already loaded. Existing cameras will be left alone.")
+        else:
+            plan.append("Keep the existing PocketBridge camera.")
+        plan.append("Use the current audio service. Your desktop will ask for administrator approval. Secure Boot may require driver signing.")
+        explanation = label(content, "\n\n".join(plan), wrap=True)
+        explanation.set_max_width_chars(52)
+        boot = put(content, Gtk.CheckButton(label="Prepare the camera on future boots"))
+        boot.set_active(LOADER.is_symlink())
+        boot.set_sensitive(not loaded or bool(node))
+        if LOADER.is_symlink():
+            dialog.add_button("Disable at boot", 7)
+            boot.set_sensitive(False)
+        dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Apply setup", Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        dialog.show_all()
+        answer = dialog.run()
+        persist = boot.get_active()
+        dialog.destroy()
+        if answer not in (7, Gtk.ResponseType.OK):
+            self.message("Setup cancelled. Your configuration is unchanged.")
+            return
+        if self.phase in ("standby", "live") or self.busy:
+            self.message("Disconnect the phone before applying setup.")
+            return
+        action = "disable-boot" if answer == 7 else "install-boot" if persist else "install"
+        self.message("Waiting for approval and preparing devices. The driver build may take several minutes.")
+        self.restart(lambda: setup(action))
+
+    def tick(self):
+        if self.closing:
+            return False
+        child = self.receiver.child
+        if self.busy or child is None:
+            return True
+        if child.poll() is not None:
+            self.receiver.shutdown()
+            self.reset()
+            self.status.set_text("Offline")
+            self.title_text.set_text("Receiver stopped")
+            self.message("Check for another receiver, port 8443 or pairing file permissions. Choose Recheck devices to restart.")
+            return True
+        try:
+            while True:
+                event = self.receiver.messages.get_nowait()
+                self.ready = True
+                self.render(event)
+        except queue.Empty:
+            pass
+        return True
+
+    def render(self, event):
+        phase = event["phase"]
+        changed = phase != self.phase
+        previous = self.phase
+        self.phase = phase
+        self.remembered = event["remembered"]
+        self.rates.update(event)
+        if changed:
+            self.last_qr = self.profile = None
+            self.qr.clear()
+            self.code.set_text("")
+            self.preview.clear()
+            self.preview.hide()
+            self.placeholder.show()
+            self.meter.set_fraction(0)
+            self.stack.set_visible_child_name("live" if phase == "standby" else phase)
+            self.status.set_text({"waiting": "USB disconnected", "pair": "USB connected",
+                                  "standby": "Connected · Idle", "live": "Sharing"}[phase])
+            self.title_text.set_text({"waiting": "Connect your phone", "pair": "Scan to pair",
+                                      "standby": "Phone connected", "live": "Live preview"}[phase])
+            self.placeholder.set_text("Nothing shared yet" if phase == "standby" else "Camera off")
+            self.drops.set_text("Waiting for media")
+            if self.devices:
+                node, video, audio = self.devices[:3]
+                self.camera.set_text(node or "Setup needed")
+                self.audio.set_text("Setup needed" if audio else "Ready · 48 kHz")
+            if phase == "live":
+                style(self.status, "active")
+            else:
+                self.status.get_style_context().remove_class("active")
+            if previous == "live" or phase == "live":
+                app = self.get_application()
+                if app and app.get_dbus_connection():
+                    app.send_notification("sharing", Gio.Notification.new(
+                        "Phone sharing started" if phase == "live" else "Phone sharing stopped"))
+        self.controls()
+        if phase == "waiting":
+            self.detail.set_text("Waiting for the USB network. No USB debugging needed.")
+        elif phase == "pair":
+            if self.last_qr != event["qr"]:
+                display(self.qr, event["qr"], 280, 280, "png")
+                self.last_qr = event["qr"]
+            code = event["code"]
+            self.code.set_text(" ".join(code[i:i+4] for i in range(0, 16, 4)))
+            self.detail.set_text("Incorrect code. Enter the current four groups." if event["rejected"] else
+                                 "Open PocketBridge to reconnect, or scan here to pair again." if self.remembered
+                                 else "Scan the QR, enter the code and select Camera and Microphone.")
+        elif phase == "standby":
+            self.detail.set_text("Choose devices on your phone, then tap Start sharing.")
+        else:
+            if "jpeg" in event:
+                display(self.preview, event["jpeg"], 448, 260, "jpeg")
+                if event.get("size"):
+                    w, h = event["size"]
+                    self.title_text.set_text(f"Live preview · {w} × {h}")
+                self.preview.show()
+                self.placeholder.hide()
+            self.meter.set_fraction(min(1.0, event["peak"] ** .5))
+            for name, widget, rate, units in (("video", self.camera, self.rates.camera, "fps"),
+                                              ("audio", self.audio, self.rates.mic, "blocks/s")):
+                if name in event["failed"]:
+                    widget.set_text("Output failed · Reconnect to retry")
+                elif event["delivered"][name]:
+                    widget.set_text("Starting…" if rate is None else f"{rate:.1f} {units}")
+            drops = event["drops"]
+            self.drops.set_text(f"Skipped   {drops['video']} frames · {drops['audio']} audio blocks")
+            self.detail.set_text("Preview only for unavailable devices. Disconnect to run setup."
+                                 if event["setup"] else "Select PocketBridge for the camera and microphone in your call.")
+
+    def quit(self, *_):
+        if self.busy:
+            self.message("Wait for device setup to finish or cancel the authorization prompt.")
+            return True
+        if not self.closing:
+            self.closing = True
+            self.hide()
+            def finish():
+                self.receiver.shutdown()
+                GLib.idle_add(self.destroy)
+            threading.Thread(target=finish, daemon=True).start()
+        return True
+
+
+def main():
+    if os.geteuid() == 0:
+        raise SystemExit("Run the desktop as a regular user.")
+    GLib.set_prgname("PocketBridge")
+    GLib.set_application_name("PocketBridge")
+    app = Gtk.Application(application_id="ai.hassanraza.PocketBridge")
+    def activate(application):
+        if application.get_windows():
+            application.get_windows()[0].present()
+        else:
+            Window(application, Receiver([str(ROOT / "PocketBridge")])).present()
+    app.connect("activate", activate)
+    return app.run([sys.argv[0]])
+
+
+if __name__ == "__main__":
+    sys.exit(main())
