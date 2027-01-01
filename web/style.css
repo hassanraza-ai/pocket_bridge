@@ -43,3 +43,10 @@ footer { text-align: center; padding: 18px }
 #manual summary { color: #a7b8cb; cursor: pointer }
 #payload { font: 14px/1.4 monospace; color: #ecf3ff; background: #0d1926; width: 100%; border: 1px solid #415971; border-radius: 8px; padding: 10px; resize: vertical; overflow-wrap: anywhere }
 #copy { margin-top: 4px }
+
+#transfer { margin-top: 16px; overflow-wrap: anywhere }
+#transfer small { display: block; margin-top: 12px }
+#transfer a { color: #72e6c3; font-weight: bold }
+#transfer progress { width: 100%; accent-color: #72e6c3; margin: 16px auto }
+#cancelFile, #decline { color: #ecf3ff; background: #2b435a }
+[hidden] { display: none !important }

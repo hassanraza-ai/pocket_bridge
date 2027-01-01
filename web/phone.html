@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PocketBridge · Phone</title>
   <link rel="stylesheet" href="/style.css">
+  <script defer src="/files.js"></script>
   <script defer src="/phone.js"></script>
 </head>
 <body>
@@ -35,6 +36,10 @@
       <label><input type="checkbox" id="battery" autocomplete="off"> Battery and charging</label>
       <small id="batteryNote" hidden>Battery readings unavailable in this browser.</small>
       <label><input type="checkbox" id="touch"> Touchpad</label>
+      <label><input type="checkbox" id="files" autocomplete="off"> File transfer</label>
+      <label id="chooseEarly" hidden>Optional file to offer after pairing
+        <input type="file" id="earlyPicker">
+      </label>
     </fieldset>
     <button id="start">Start sharing</button>
     <p id="controlStatus" role="status" hidden></p>
@@ -46,6 +51,18 @@
       </div>
     </section>
     <video id="preview" autoplay muted playsinline hidden></video>
+    <section id="transfer" hidden>
+      <strong>File transfer</strong>
+      <p id="fileStatus" role="status"></p>
+      <input type="file" id="picker" aria-label="Choose a file" hidden>
+      <button id="offer" hidden>Offer selected file</button>
+      <button id="accept" hidden>Receive file</button>
+      <button id="decline" hidden>Decline</button>
+      <progress id="fileProgress" hidden></progress>
+      <a id="save" hidden>Save file</a>
+      <button id="cancelFile" hidden>Close file transfer</button>
+      <small>Only accept files from a trusted device. Max 32 MiB per file.</small>
+    </section>
     <footer>Keep this tab visible. Leaving it stops sharing.</footer>
   </main>
 </body>

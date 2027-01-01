@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PocketBridge · Desktop</title>
   <link rel="stylesheet" href="/style.css">
+  <script defer src="/files.js"></script>
   <script defer src="/desktop.js"></script>
 </head>
 <body>
@@ -54,6 +55,18 @@
         <canvas id="plot" width="960" height="240" aria-label="Recent motion readings"></canvas>
         <div class="legend"><span id="axis0">X</span><span id="axis1">Y</span><span id="axis2">Z</span><small id="range"></small></div>
       </div>
+    </section>
+    <section id="transfer" hidden>
+      <strong>File transfer</strong>
+      <p id="fileStatus" role="status"></p>
+      <input type="file" id="picker" aria-label="Choose a file" hidden>
+      <button id="offer" hidden>Offer selected file</button>
+      <button id="accept" hidden>Receive file</button>
+      <button id="decline" hidden>Decline</button>
+      <progress id="fileProgress" hidden></progress>
+      <a id="save" hidden>Save file</a>
+      <button id="cancelFile" hidden>Close file transfer</button>
+      <small>Only accept files from a trusted device. Max 32 MiB per file.</small>
     </section>
     <footer>Local session · No cloud relay</footer>
   </main>

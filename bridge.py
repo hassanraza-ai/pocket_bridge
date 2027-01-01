@@ -17,6 +17,7 @@ from PIL import Image
 
 from outputs import Outputs
 from touchpad import Touchpad
+from transfer import Relay
 
 WEB = Path(__file__).parent / "web"
 MAX_FRAME = 512 * 1024
@@ -63,7 +64,7 @@ def decode(data):
 
 
 class Session:
-    def __init__(self, outputs, phone_url, motion_token=None, pointer=None):
+    def __init__(self, outputs, phone_url, motion_token=None, pointer=None, files=False):
         self.outputs = outputs
         self.phone_url = phone_url
         self.qr_url = phone_url
@@ -72,6 +73,8 @@ class Session:
         self.motion_clients = set()
         self.motion_token = motion_token
         self.pad = Touchpad(pointer)
+        self.files = files
+        self.relay = None
         self.rotate()
 
     def rotate(self):
@@ -82,6 +85,7 @@ class Session:
         if not self.sender and time.monotonic() >= self.expires:
             self.rotate()
         return json.dumps(dict(url=self.phone_url, code=None if self.sender else self.code,
+                               fileToken=self.relay.tokens.get(False) if self.relay else None,
                                touch=self.pad.status(), pairing=self.qr_url if not self.sender else None))
 
     def publish(self, packet):
@@ -163,7 +167,18 @@ class Session:
                 if msg.type == WSMsgType.TEXT and msg.data == "ping":
                     await ws.send_str("pong")
                     continue
+                if msg.type == WSMsgType.TEXT and msg.data == "files:request":
+                    if self.files and not self.pad.requested and self.relay is None:
+                        self.relay = Relay()
+                        self.publish(None)
+                        await ws.send_str("files:" + self.relay.tokens[True])
+                    else:
+                        await ws.send_str("files:off")
+                    continue
                 if msg.type == WSMsgType.TEXT and msg.data == "touch:request":
+                    if self.relay is not None:
+                        await ws.send_str("touch:off")
+                        continue
                     if self.pad.request():
                         self.publish(None)
                     elif not self.pad.requested:
@@ -203,6 +218,9 @@ class Session:
         finally:
             if self.sender is ws:
                 self.pad.revoke()
+                relay, self.relay = self.relay, None
+                if relay:
+                    await relay.stop()
                 self.forward_motion(None)
                 self.motion_clients.clear()
                 try:
@@ -278,7 +296,7 @@ def app(session, origin, phone, assets=WEB):
     async def guard(request, handler):
         if request.host != origin.split("://")[1]:
             raise web.HTTPForbidden()
-        if request.path == "/ws" and request.headers.get("Origin") != origin:
+        if request.path in ("/ws", "/files") and request.headers.get("Origin") != origin:
             raise web.HTTPForbidden()
         return await handler(request)
 
@@ -299,9 +317,16 @@ def app(session, origin, phone, assets=WEB):
                             content_type={"html": "text/html", "css": "text/css",
                                           "js": "text/javascript"}[name.split(".")[-1]])
 
-    for path in ["/", "/style.css", "/" + side + ".js"] + (["/pcm.js"] if phone else []):
+    for path in ["/", "/style.css", "/files.js", "/" + side + ".js"] + (["/pcm.js"] if phone else []):
         site.router.add_get(path, asset)
     site.router.add_get("/ws", session.receive if phone else session.watch)
+
+    async def files(request):
+        if not session.relay or session.relay.closed:
+            raise web.HTTPNotFound()
+        return await session.relay.connect(request, phone)
+
+    site.router.add_get("/files", files)
     if not phone:
         async def address_qr(request):
             # Encode only the address and public certificate fingerprint. Never embed the pairing credential.
@@ -344,7 +369,7 @@ async def main(args):
         raise SystemExit("Use a random alphanumeric motion token of at least 32 characters.")
     from touchpad import Pointer, LinuxPointer
     pointer = {"desktop": Pointer, "uinput": LinuxPointer}.get(args.touchpad)
-    session = Session(Outputs(args.camera, args.mic, args.cable), url, token, pointer)
+    session = Session(Outputs(args.camera, args.mic, args.cable), url, token, pointer, args.files)
     session.qr_url = pairing_url(url, pem)
     runners = []
     try:
@@ -374,6 +399,7 @@ if __name__ == "__main__":
     parser.add_argument("--ephemeral", action="store_true", help="temporary certificate for native QR pairing")
     parser.add_argument("--check", action="store_true", help="check setup and exit before serving")
     parser.add_argument("--open-dashboard", action="store_true", help="open the local dashboard on startup")
+    parser.add_argument("--files", action="store_true", help="allow browser file offers")
     parser.add_argument("--touchpad", choices=["desktop", "uinput"], help="allow local touchpad requests")
     parser.add_argument("--camera", action="store_true", help="feed an installed virtual camera")
     audio = parser.add_mutually_exclusive_group()

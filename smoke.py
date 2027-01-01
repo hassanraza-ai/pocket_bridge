@@ -23,7 +23,7 @@ async def run():
     phone = "https://127.0.0.1:8443"
     local = "http://127.0.0.1:8765"
     pointer = Mock()
-    session = Session(Outputs(), phone, pointer=lambda: pointer)
+    session = Session(Outputs(), phone, pointer=lambda: pointer, files=True)
     session.qr_url = pairing_url(phone, Path(sys.argv[1]).read_text())
     runners = []
     audio = tempfile.TemporaryDirectory()
@@ -117,6 +117,25 @@ async def run():
             assert await sender.evaluate("window.watching === false")
             await expect(sender.locator("#geo")).not_to_be_checked()
             await expect(sender.locator("#battery")).not_to_be_checked()
+            await sender.fill("#code", await desktop.inner_text("#code"))
+            await sender.check("#files")
+            content = bytes(range(256)) * 257
+            await sender.set_input_files("#earlyPicker", {
+                "name": "example.bin", "mimeType": "application/octet-stream", "buffer": content})
+            await sender.tap("#start")
+            await sender.tap("#offer")
+            await expect(desktop.locator("#fileStatus")).to_contain_text("example.bin")
+            await expect(desktop.locator("#save")).to_be_hidden()
+            await desktop.click("#accept")
+            await expect(desktop.locator("#save")).to_be_visible()
+            async with desktop.expect_download() as saved:
+                await desktop.click("#save")
+            download = await saved.value
+            assert download.suggested_filename == "example.bin"
+            assert (await download.path()).read_bytes() == content
+            await sender.tap("#stop")
+            await expect(desktop.locator("#pair")).to_be_visible()
+            await expect(desktop.locator("#transfer")).to_be_hidden()
             await sender.fill("#code", await desktop.inner_text("#code"))
             await sender.check("#touch")
             await sender.tap("#start")

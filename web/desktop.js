@@ -59,6 +59,7 @@ socket.onmessage = ({ data }) => {
   const event = JSON.parse(data);
   if ("code" in event) {
     const idle = !!event.code;
+    filePanel.connect(event.fileToken);
     const allowed = event.touch === "active";
     request = allowed ? null : event.touch;
     $("consent").hidden = !event.touch;
@@ -99,6 +100,7 @@ socket.onmessage = ({ data }) => {
 
 $("stop").onclick = () => socket.send("stop");
 socket.onclose = () => {
+  filePanel.close();
   clearPreview();
   $("consent").hidden = true;
   $("pair").hidden = $("live").hidden = $("stop").hidden = true;

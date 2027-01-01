@@ -102,3 +102,13 @@ The dashboard displays the latest readings for up to 60 seconds and clears them 
 Type 5 carries a JSON array of latitude, longitude and horizontal accuracy in meters. Type 6 carries a percentage byte followed by a charging flag (0 or 1). Battery updates run every 15 seconds on supported phones.
 
 The motion graph shows the last five seconds of readings received by the dashboard. Switch between acceleration (X, Y, Z) and rotation (alpha, beta, gamma). The vertical scale adjusts to the signal, breaks represent unavailable axes or gaps over 250 ms, and stopping clears the in-memory trace.
+
+## Browser file transfer
+
+Use a trusted single-user PC and add `--files` to the receiver command. In the phone browser select **File transfer** and deselect camera if you only need files. Keep both pages visible. If your phone's file picker hides the browser, choose a file before pairing. Selecting a file alone does not send it.
+
+1. Use one desktop dashboard tab. Pair and choose a nonempty file of up to 32 MiB on either side. Select **Offer selected file**.
+2. The recipient sees the name and byte count. Choose **Receive file** to accept it into the browser, or **Decline**. Only accept files you trust. PocketBridge does not scan their contents.
+3. Select **Save** to keep the received file before disconnecting. Closing the file channel or stopping clears unsaved data. Pair again after closing the channel.
+
+The service forwards one acknowledged 64 KiB block at a time over a separate, session-bound connection. The relay does not save files. The recipient browser manages the temporary blob and saved copy. Hidden names, control characters and path separators are rejected. Pointer control and file sharing require separate sessions so a phone cannot use its pointer grant to accept a file. Remove `--files` to disable the feature. Browser clients only.

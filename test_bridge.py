@@ -298,3 +298,85 @@ class Stream(unittest.IsolatedAsyncioTestCase):
         phone = await self.connect(PHONE, idle["code"])
         self.assertEqual(await phone.receive_str(timeout=2), "ready")
         self.assertIsNone((await viewer.receive_json(timeout=2))["pairing"])
+
+    async def file_pair(self):
+        self.session.files = True
+        viewer = await self.connect(LOCAL)
+        code = (await viewer.receive_json(timeout=2))["code"]
+        phone = await self.connect(PHONE, code)
+        await phone.receive_str(timeout=2)
+        await viewer.receive_json(timeout=2)
+        await phone.send_str("files:request")
+        mobile_key = (await phone.receive_str(timeout=2)).removeprefix("files:")
+        local_key = (await viewer.receive_json(timeout=2))["fileToken"]
+        self.assertNotEqual(local_key, mobile_key)
+        wrong = await self.clients[PHONE].ws_connect("/files", headers=headers(PHONE))
+        await wrong.send_str(local_key)
+        self.assertEqual((await wrong.receive(timeout=2)).data, 1008)
+        send = await self.clients[PHONE].ws_connect("/files", headers=headers(PHONE))
+        receive = await self.clients[LOCAL].ws_connect("/files", headers=headers(LOCAL))
+        await send.send_str(mobile_key)
+        await receive.send_str(local_key)
+        for peer in [send, receive]:
+            self.assertEqual(await peer.receive_str(timeout=2), "ready")
+        return phone, send, receive
+
+    async def test_file_both_directions(self):
+        phone, a, b = await self.file_pair()
+        await phone.send_str("touch:request")
+        self.assertEqual(await phone.receive_str(timeout=2), "touch:off")
+        for sender, recipient in [(a, b), (b, a)]:
+            offer = {"name": "sample.dat", "size": 65539}
+            await sender.send_json(offer)
+            self.assertEqual(await recipient.receive_json(timeout=2), offer)
+            await recipient.send_str("accept")
+            for data in (b"x" * 65536, b"end"):
+                self.assertEqual(await sender.receive_str(timeout=2), "next")
+                await sender.send_bytes(data)
+                self.assertEqual(await recipient.receive_bytes(timeout=2), data)
+                await recipient.send_str("received")
+            self.assertEqual(await sender.receive_str(timeout=2), "done")
+        await phone.close()
+        for ws in [a, b]:
+            self.assertEqual((await ws.receive(timeout=2)).type, WSMsgType.CLOSE)
+        self.assertIsNone(self.session.relay)
+
+    async def test_file_denied(self):
+        phone, a, b = await self.file_pair()
+        await a.send_json({"name": "file.txt", "size": 1})
+        await b.receive_json(timeout=2)
+        await b.send_str("decline")
+        self.assertEqual(await a.receive_str(timeout=2), "declined")
+        await a.send_bytes(b"x")
+        self.assertEqual((await a.receive(timeout=2)).data, 1008)
+        self.assertEqual((await b.receive(timeout=2)).type, WSMsgType.CLOSE)
+        await phone.send_str("ping")
+        self.assertEqual(await phone.receive_str(timeout=2), "pong")
+
+    async def test_file_off_by_default(self):
+        phone = await self.connect(PHONE, self.session.code)
+        await phone.receive_str(timeout=2)
+        await phone.send_str("files:request")
+        self.assertEqual(await phone.receive_str(timeout=2), "files:off")
+        with self.assertRaises(WSServerHandshakeError) as err:
+            await self.clients[PHONE].ws_connect("/files", headers=headers(PHONE))
+        self.assertEqual(err.exception.status, 404)
+
+    async def test_file_short_chunk(self):
+        phone, a, b = await self.file_pair()
+        await a.send_json({"name": "file.txt", "size": 5})
+        await b.receive_json(timeout=2)
+        await b.send_str("accept")
+        self.assertEqual(await a.receive_str(timeout=2), "next")
+        await a.send_bytes(b"four")
+        self.assertEqual((await a.receive(timeout=2)).data, 1008)
+        self.assertEqual((await b.receive(timeout=2)).type, WSMsgType.CLOSE)
+
+    def test_file_limits(self):
+        from transfer import offer
+        for name in ["../file", "dir/file", "C:\\file", ".hidden", "x\u202e.exe", "x\n", "a" * 241]:
+            with self.assertRaises(ValueError):
+                offer(json.dumps({"name": name, "size": 5}))
+        for size in [True, 1.5, 0, -3, 32 * 1024 * 1024 + 1]:
+            with self.assertRaises(ValueError):
+                offer(json.dumps({"name": "example", "size": size}))

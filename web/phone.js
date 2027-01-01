@@ -2,6 +2,11 @@ const $ = id => document.getElementById(id);
 const statusText = text => { $("status").textContent = text; };
 const preview = $("preview");
 let current;
+$("files").checked = false;
+$("files").onchange = () => {
+  $("chooseEarly").hidden = !$("files").checked;
+  if (!$("files").checked) $("earlyPicker").value = "";
+};
 $("geo").checked = $("precise").checked = $("battery").checked = false;
 $("geo").disabled = !navigator.geolocation;
 $("geo").onchange = () => {
@@ -15,6 +20,10 @@ function stop(reason) {
   const s = current;
   if (!s) return;
   current = null;
+  filePanel.close();
+  $("files").checked = false;
+  $("chooseEarly").hidden = true;
+  $("earlyPicker").value = "";
   $("pad").hidden = $("controlStatus").hidden = true;
   $("precise").disabled = true;
   $("touch").checked = false;
@@ -130,13 +139,15 @@ $("start").onclick = async () => {
   const code = $("code").value.replace(/\s/g, "").toLowerCase();
   const video = $("camera").checked, audio = $("mic").checked, motion = $("motion").checked;
   if (!/^[a-f0-9]{16}$/.test(code)) return statusText("Enter all 16 characters of the code.");
+  const files = $("files").checked;
   const touch = $("touch").checked, geo = $("geo").checked, battery = $("battery").checked;
-  if (!video && !audio && !motion && !touch && !geo && !battery) return statusText("Choose at least one item.");
+  if (files && touch) return statusText("Use separate sessions for file transfer and pointer control.");
+  if (!video && !audio && !motion && !touch && !geo && !battery && !files) return statusText("Choose at least one item.");
   const precise = geo && $("precise").checked;
   const s = current = { touch };
   $("settings").hidden = $("start").hidden = true;
   $("active").textContent = [video && "Camera", audio && "Microphone", motion && "Motion", touch && "Touchpad",
-    geo && (precise ? "Precise location requested" : "Approximate location"), battery && "Battery"]
+    geo && (precise ? "Precise location requested" : "Approximate location"), battery && "Battery", files && "Files"]
     .filter(Boolean).join(" · ");
   $("active").hidden = false;
   $("stop").hidden = false;
@@ -159,6 +170,13 @@ $("start").onclick = async () => {
     ws.onopen = () => { if (current === s) ws.send(code); };
     ws.onmessage = async e => {
       if (s !== current) return;
+      if (files && typeof e.data === "string" && e.data.startsWith("files:")) {
+        if (e.data === "files:off") {
+          filePanel.unavailable("File transfers are disabled on this PC.");
+          if (!video && !audio && !motion && !geo && !battery) stop("Start the receiver with --files first.");
+        } else filePanel.connect(e.data.slice(6));
+        return;
+      }
       if (touch && (e.data === "touch:on" || e.data === "touch:off")) {
         s.granted = e.data === "touch:on";
         $("pad").hidden = !s.granted;
@@ -178,6 +196,7 @@ $("start").onclick = async () => {
       }, 5000);
       try {
         await capture(s, video, audio, motion);
+        if (files && s === current) ws.send("files:request");
         if (geo && s === current) {
           s.watchId = navigator.geolocation.watchPosition(({ coords }) => {
             const { latitude, longitude, accuracy } = coords;

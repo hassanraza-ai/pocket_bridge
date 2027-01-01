@@ -74,3 +74,9 @@ The dashboard now has a five-second motion trace with selectable axes, automatic
 The SwiftUI source and project specification cover foreground video, microphone and motion with scanned certificate verification. SDK type checking and protocol tests are tracked separately from device tests. No iOS distribution artifacts were created.
 
 [The iPhone SDK type check](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53074715918/job/164350217751) passed for the initial native Swift sources. [Android JVM checks](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53074818470/job/164350546684) passed with manual pairing support. The manual address includes the public certificate fingerprint and excludes the one-use pairing code. The receiver clears the field after pairing. Neither app has been exercised on physical hardware.
+
+## Browser file transfer
+
+Opt-in, two-way file relay for one desktop tab and one phone browser. Twenty-eight in-memory tests passed on Linux. Tests cover both directions, cross-role token rejection, user refusal, size and filename rules, exact chunk boundaries, and disconnect cleanup. A browser smoke test checks a synthetic 65,792-byte file against the saved bytes.
+
+The [motion graph browser test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53074232464/job/164348646909) passed.
