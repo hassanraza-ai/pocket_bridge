@@ -23,17 +23,16 @@ jobs:
       - run: node --check web/desktop.js
       - run: node --check web/pcm.js
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.66.1-noble
+      options: --shm-size=1g
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - run: python -m pip install -r requirements.txt playwright
-      - run: python -m playwright install --with-deps chromium webkit
+      - run: python -m pip install -r requirements.txt playwright==1.66.1
       - run: openssl req -x509 -newkey rsa:2048 -nodes -keyout test.key -out test.crt -days 1 -subj /CN=127.0.0.1
       - run: python smoke.py test.crt test.key
   linux-devices:
