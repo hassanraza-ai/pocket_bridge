@@ -30,6 +30,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var code: EditText
     private lateinit var pad: LinearLayout
     private lateinit var touch: CheckBox
+    private lateinit var geo: CheckBox
+    private lateinit var precise: CheckBox
+    private lateinit var battery: CheckBox
     private lateinit var padStatus: TextView
     private lateinit var preview: PreviewView
     private var pending: Selection? = null
@@ -42,7 +45,10 @@ class MainActivity : ComponentActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         val choice = pending
         pending = null
-        if (choice != null && grants.isNotEmpty() && grants.values.all { it }) connect(choice)
+        if (choice != null && grants.isNotEmpty() && grants.all { (name, allowed) ->
+                allowed || name == Manifest.permission.ACCESS_FINE_LOCATION
+            } && (!choice.geo || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    == PackageManager.PERMISSION_GRANTED)) connect(choice)
         else status.text = "Sharing requires permission for your selection"
     }
 
@@ -108,13 +114,21 @@ class MainActivity : ComponentActivity() {
         video.setOnCheckedChangeListener { _, active -> front.isEnabled = active }
         val audio = toggle("Microphone")
         val motion = toggle("Motion sensors")
+        geo = toggle("Live location · approximate")
+        precise = toggle("Request precise GPS").apply { isEnabled = false }
+        geo.setOnCheckedChangeListener { _, selected ->
+            precise.isEnabled = selected
+            if (!selected) precise.isChecked = false
+        }
+        battery = toggle("Battery and charging")
         touch = toggle("Touchpad")
         settings.addView(Button(this).apply {
             text = "Start sharing"
             setOnClickListener {
-                val selection = Selection(video.isChecked, front.isChecked, audio.isChecked, motion.isChecked, touch.isChecked)
+                val selection = Selection(video.isChecked, front.isChecked, audio.isChecked, motion.isChecked, touch.isChecked,
+                    geo.isChecked, precise.isChecked && geo.isChecked, battery.isChecked)
                 if (peer == null) status.text = "Scan the computer QR first"
-                else if (!selection.video && !selection.mic && !selection.motion && !selection.touch)
+                else if (!selection.hasReadings && !selection.touch)
                     status.text = "Select at least one device"
                 else if (!normalizedCode().matches(Regex("[a-f0-9]{16}")))
                     status.text = "Enter the 16-character code"
@@ -123,6 +137,14 @@ class MainActivity : ComponentActivity() {
                     if (selection.video) needed.add(Manifest.permission.CAMERA)
                     if (selection.mic) needed.add(Manifest.permission.RECORD_AUDIO)
                     needed.removeAll { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+                    if (selection.geo) {
+                        val coarse = Manifest.permission.ACCESS_COARSE_LOCATION
+                        val fine = Manifest.permission.ACCESS_FINE_LOCATION
+                        if (selection.precise && checkSelfPermission(fine) != PackageManager.PERMISSION_GRANTED)
+                            needed.addAll(listOf(coarse, fine))
+                        else if (checkSelfPermission(coarse) != PackageManager.PERMISSION_GRANTED)
+                            needed.add(coarse)
+                    }
                     if (needed.isEmpty()) connect(selection)
                     else {
                         pending = selection
@@ -202,9 +224,12 @@ class MainActivity : ComponentActivity() {
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 status.text = "Sharing with " + target.address + "\n" + listOfNotNull(
                     "Camera".takeIf { selection.video }, "Microphone".takeIf { selection.mic },
+                    (if (selection.precise && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                        == PackageManager.PERMISSION_GRANTED) "GPS" else "Approximate location").takeIf { selection.geo },
+                    "Battery".takeIf { selection.battery },
                     "Motion".takeIf { selection.motion }, "Touchpad".takeIf { selection.touch }).joinToString(" · ")
                 if (selection.video) preview.visibility = View.VISIBLE
-                if (selection.video || selection.mic || selection.motion)
+                if (selection.hasReadings)
                     capture = Capture(this, preview, active).also { it.start(selection) }
                 if (selection.touch) {
                     padStatus.visibility = View.VISIBLE
@@ -214,7 +239,7 @@ class MainActivity : ComponentActivity() {
             }, ::finishSession) { granted ->
                 pad.visibility = if (granted) View.VISIBLE else View.GONE
                 padStatus.text = if (granted) "Pointer control enabled" else "Pointer control unavailable"
-                if (!granted && !selection.video && !selection.mic && !selection.motion)
+                if (!granted && !selection.hasReadings)
                     finishSession("Touchpad disabled, denied or revoked")
             }
             connection = link
@@ -233,6 +258,8 @@ class MainActivity : ComponentActivity() {
         pad.visibility = View.GONE
         padStatus.visibility = View.GONE
         touch.isChecked = false
+        geo.isChecked = false
+        battery.isChecked = false
         stopButton.visibility = View.GONE
         settings.visibility = View.VISIBLE
         status.text = reason + (peer?.let { "\nComputer at " + it.address } ?: "")

@@ -51,6 +51,19 @@ async def run():
             await desktop.goto(local)
             await expect(desktop.locator("#code")).to_be_visible()
             await expect(desktop.locator("#address")).not_to_have_js_property("naturalWidth", 0)
+            await sender.add_init_script("""
+              Object.defineProperty(navigator, 'getBattery', {
+                value: async () => ({level: 0.75, charging: true})
+              });
+              Object.defineProperty(navigator, 'geolocation', {value: {
+                watchPosition(callback) {
+                  window.watching = true;
+                  callback({ coords: { latitude: 12.3425, longitude: -50.126, accuracy: 5 } });
+                  return 0;
+                },
+                clearWatch(id) { if (id === 0) window.watching = false; }
+              }});
+            """)
             await sender.goto(phone)
             await sender.fill("#code", await desktop.inner_text("#code"))
             await sender.check("#mic")
@@ -83,6 +96,19 @@ async def run():
             await sender.uncheck("#motion")
             await sender.uncheck("#mic")
             await sender.uncheck("#camera")
+            await sender.check("#geo")
+            await sender.check("#battery")
+            await sender.tap("#start")
+            await expect(desktop.locator("#location")).to_have_text("12.34000, -50.13000 · ±1000 m")
+            await expect(desktop.locator("#battery")).to_have_text("75% · Charging")
+            await sender.tap("#stop")
+            await expect(desktop.locator("#pair")).to_be_visible()
+            await expect(desktop.locator("#location")).to_have_text("")
+            await expect(desktop.locator("#battery")).to_have_text("")
+            assert await sender.evaluate("window.watching === false")
+            await expect(sender.locator("#geo")).not_to_be_checked()
+            await expect(sender.locator("#battery")).not_to_be_checked()
+            await sender.fill("#code", await desktop.inner_text("#code"))
             await sender.check("#touch")
             await sender.tap("#start")
             await expect(desktop.locator("#allow")).to_be_visible()

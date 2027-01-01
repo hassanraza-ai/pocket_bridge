@@ -31,11 +31,15 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import kotlin.math.min
 
-data class Selection(val video: Boolean, val front: Boolean, val mic: Boolean, val motion: Boolean, val touch: Boolean)
+data class Selection(val video: Boolean, val front: Boolean, val mic: Boolean, val motion: Boolean, val touch: Boolean,
+                     val geo: Boolean, val precise: Boolean, val battery: Boolean) {
+    val hasReadings get() = video || mic || motion || geo || battery
+}
 
 class Capture(private val activity: ComponentActivity, private val preview: PreviewView,
               private val link: Link) : SensorEventListener {
     private val sensors = activity.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private val readings = Readings(activity, link)
     private val workers = Executors.newFixedThreadPool(2)
     private var provider: ProcessCameraProvider? = null
     @Volatile private var stopped = false
@@ -46,6 +50,7 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
 
     fun start(selection: Selection) {
         try {
+            if (selection.geo || selection.battery) readings.start(selection)
             if (selection.motion) {
                 val available = listOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_GYROSCOPE)
                     .mapNotNull { sensors.getDefaultSensor(it) }
@@ -170,6 +175,7 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
 
     fun stop() {
         stopped = true
+        readings.stop()
         sensors.unregisterListener(this)
         provider?.unbindAll()
         workers.shutdownNow()

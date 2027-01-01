@@ -29,6 +29,11 @@
       </label>
       <label><input type="checkbox" id="mic"> Microphone</label>
       <label><input type="checkbox" id="motion"> Motion sensors</label>
+      <label><input type="checkbox" id="geo" autocomplete="off"> Live location · approximate</label>
+      <label><input type="checkbox" id="precise" autocomplete="off" disabled> Request precise location</label>
+      <small>Shares coordinates and accuracy with this PC while connected.</small>
+      <label><input type="checkbox" id="battery" autocomplete="off"> Battery and charging</label>
+      <small id="batteryNote" hidden>Battery readings unavailable in this browser.</small>
       <label><input type="checkbox" id="touch"> Touchpad</label>
     </fieldset>
     <button id="start">Start sharing</button>

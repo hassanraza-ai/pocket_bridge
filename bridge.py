@@ -50,6 +50,15 @@ def decode(data):
                 and all(v is None or (type(v) in (float, int) and abs(v) < 1e15
                                       and math.isfinite(v)) for v in values)):
             return "motion", values
+    if kind == 5 and len(body) <= 128:
+        fix = json.loads(body.decode("utf8"))
+        if (isinstance(fix, list) and len(fix) == 3
+                and all(type(v) in (int, float) for v in fix)
+                and -90 <= fix[0] <= 90 and -180 <= fix[1] <= 180
+                and 0 <= fix[2] <= 40075000):
+            return "location", fix
+    if kind == 6 and len(body) == 2 and body[0] <= 100 and body[1] <= 1:
+        return "battery", [body[0], bool(body[1])]
     raise ValueError("invalid packet")
 
 
@@ -184,6 +193,8 @@ class Session:
                     packet = json.dumps(dict(motion=value))
                     self.publish(packet)
                     self.forward_motion(packet)
+                elif kind in ("location", "battery"):
+                    self.publish(json.dumps({kind: value}))
                 else:
                     await self.outputs.video(value)
                     self.publish(msg.data[1:])

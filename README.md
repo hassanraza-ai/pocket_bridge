@@ -92,3 +92,11 @@ Off by default. Use only with a trusted phone on a single-user desktop. Pointer 
 - Choose **Revoke control**, close the approving dashboard or stop the session to disable input. Reconnect for a fresh request. No keyboard or held-button events are accepted. A failed driver setup disables pointer control without disabling other selected features. Restart without the flag to remove this capability.
 
 The phone sends `touch:request` after pairing. Approval requires the current request ID on the loopback dashboard. On `touch:on`, phone packets contain four bytes (type 4, action, signed x, signed y). Actions are move (0, ±80 per axis), scroll (1, x=0, y=±1), left click (2) or right click (3). Click deltas must be zero. The receiver rate-limits events and sends `touch:off` when control ends.
+
+## Optional location and battery
+
+The Android app and compatible phone browsers can share either reading independently. Both options start off and reset on stop. Location needs explicit permission. Approximate mode rounds coordinates on the phone to two decimal places and reports at least 1000 m of uncertainty. This still reveals the surrounding area. Choose precise mode only when the PC needs it. Android uses the network provider for approximate readings and GPS when precise access is granted. A browser or operating system may use its own location services.
+
+The dashboard displays the latest readings for up to 60 seconds and clears them on disconnect. PocketBridge does not save a location history or send coordinates to a map service. Anyone with dashboard access on this PC can see the readings while active. Neither reading enters the motion API.
+
+Type 5 carries a JSON array of latitude, longitude and horizontal accuracy in meters. Type 6 carries a percentage byte followed by a charging flag (0 or 1). Battery updates run every 15 seconds on supported phones.

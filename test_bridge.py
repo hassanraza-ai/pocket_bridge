@@ -167,6 +167,8 @@ class Stream(unittest.IsolatedAsyncioTestCase):
             "Host": headers(LOCAL)["Host"], "Authorization": "Bearer " + self.session.motion_token})
         await phone.send_bytes(frame())
         await phone.send_bytes(b"\x02" + bytes(1920))
+        await phone.send_bytes(b"\x05[20,45,5]")
+        await phone.send_bytes(bytes([6, 82, 0]))
         await phone.send_bytes(b"\x03[77,1,2,3,null,5,6]")
         self.assertEqual(await feed.receive_json(timeout=2), {"motion": [77, 1, 2, 3, None, 5, 6]})
         await phone.close()
@@ -261,3 +263,27 @@ class Stream(unittest.IsolatedAsyncioTestCase):
         await phone.send_bytes(bytes([4, 0, 90, 0]))
         self.assertEqual((await phone.receive(timeout=2)).data, 1007)
         backend.apply.assert_not_called()
+
+    async def test_optional_readings(self):
+        viewer = await self.connect(LOCAL)
+        code = (await viewer.receive_json(timeout=2))["code"]
+        phone = await self.connect(PHONE, code)
+        await phone.receive_str(timeout=2)
+        await viewer.receive_json(timeout=2)
+        await phone.send_bytes(b"\x05[12.5,-170.1,30]")
+        await phone.send_bytes(bytes([6, 75, 1]))
+        self.assertEqual(await viewer.receive_json(timeout=2), {"location": [12.5, -170.1, 30]})
+        self.assertEqual(await viewer.receive_json(timeout=2), {"battery": [75, True]})
+        await phone.close()
+        self.assertIsNotNone((await viewer.receive_json(timeout=2))["code"])
+        self.assertNotIn("location", self.session.state())
+        self.assertNotIn("battery", self.session.state())
+
+    def test_invalid_readings(self):
+        for body in ["[91,0,1]", "[0,-181,10]", "[1,2,-1]", "[null,0,1]", "[0,0,NaN]",
+                     "[0,Infinity,1]", "[0,1,true]", "[1,2]", "{}", "[1,2,3,4]"]:
+            with self.assertRaises(ValueError):
+                decode(b"\x05" + body.encode())
+        for body in [[101, 0], [42, 2], [55], [80, 1, 0]]:
+            with self.assertRaises(ValueError):
+                decode(bytes([6] + body))

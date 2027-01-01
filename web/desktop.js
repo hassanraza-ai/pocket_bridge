@@ -18,7 +18,24 @@ setInterval(() => {
   resetCounters();
 }, 1000);
 
+const expiry = new Map();
+
+function clearReading(id) {
+  clearTimeout(expiry.get(id));
+  $(id).textContent = "";
+  $(id + "Row").hidden = true;
+}
+
+function showReading(id, text) {
+  clearReading(id);
+  $(id).textContent = text;
+  $(id + "Row").hidden = false;
+  expiry.set(id, setTimeout(() => clearReading(id), 60000));
+}
+
 function clearPreview() {
+  clearReading("location");
+  clearReading("battery");
   URL.revokeObjectURL(frame);
   $("preview").hidden = true;
   $("preview").removeAttribute("src");
@@ -57,6 +74,14 @@ socket.onmessage = ({ data }) => {
     if (idle) clearPreview();
   }
   if ("peak" in event) $("level").value = event.peak;
+  if (event.location) {
+    const [lat, lon, accuracy] = event.location;
+    showReading("location", lat.toFixed(5) + ", " + lon.toFixed(5) + " · ±" + Math.ceil(accuracy) + " m");
+  }
+  if (event.battery) {
+    const [level, charging] = event.battery;
+    showReading("battery", level + "% · " + (charging ? "Charging" : "On battery"));
+  }
   if (event.motion) {
     motionCount++;
     $("acc").textContent = axes(event.motion.slice(1, 4));

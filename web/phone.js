@@ -2,16 +2,28 @@ const $ = id => document.getElementById(id);
 const statusText = text => { $("status").textContent = text; };
 const preview = $("preview");
 let current;
+$("geo").checked = $("precise").checked = $("battery").checked = false;
+$("geo").disabled = !navigator.geolocation;
+$("geo").onchange = () => {
+  $("precise").disabled = !$("geo").checked;
+  if (!$("geo").checked) $("precise").checked = false;
+};
+$("battery").disabled = !navigator.getBattery;
+$("batteryNote").hidden = !!navigator.getBattery;
 
 function stop(reason) {
   const s = current;
   if (!s) return;
   current = null;
   $("pad").hidden = $("controlStatus").hidden = true;
+  $("precise").disabled = true;
   $("touch").checked = false;
   gesture = null;
   clearTimeout(s.deadline);
   clearInterval(s.frames);
+  clearInterval(s.powerTimer);
+  if (s.watchId !== undefined) navigator.geolocation.clearWatch(s.watchId);
+  $("geo").checked = $("precise").checked = $("battery").checked = false;
   clearInterval(s.keepalive);
   if (s.sensor) window.removeEventListener("devicemotion", s.sensor);
   s.stream?.getTracks().forEach(track => track.stop());
@@ -118,11 +130,13 @@ $("start").onclick = async () => {
   const code = $("code").value.replace(/\s/g, "").toLowerCase();
   const video = $("camera").checked, audio = $("mic").checked, motion = $("motion").checked;
   if (!/^[a-f0-9]{16}$/.test(code)) return statusText("Enter all 16 characters of the code.");
-  const touch = $("touch").checked;
-  if (!video && !audio && !motion && !touch) return statusText("Choose at least one item.");
+  const touch = $("touch").checked, geo = $("geo").checked, battery = $("battery").checked;
+  if (!video && !audio && !motion && !touch && !geo && !battery) return statusText("Choose at least one item.");
+  const precise = geo && $("precise").checked;
   const s = current = { touch };
   $("settings").hidden = $("start").hidden = true;
-  $("active").textContent = [video && "Camera", audio && "Microphone", motion && "Motion", touch && "Touchpad"]
+  $("active").textContent = [video && "Camera", audio && "Microphone", motion && "Motion", touch && "Touchpad",
+    geo && (precise ? "Precise location requested" : "Approximate location"), battery && "Battery"]
     .filter(Boolean).join(" · ");
   $("active").hidden = false;
   $("stop").hidden = false;
@@ -149,7 +163,7 @@ $("start").onclick = async () => {
         s.granted = e.data === "touch:on";
         $("pad").hidden = !s.granted;
         $("controlStatus").textContent = s.granted ? "Pointer control enabled" : "Pointer control unavailable or revoked.";
-        if (!s.granted && !video && !audio && !motion) stop("Touchpad disabled, denied or revoked.");
+        if (!s.granted && !video && !audio && !motion && !geo && !battery) stop("Touchpad disabled, denied or revoked.");
         return;
       }
       if (e.data === "pong" && s.keepalive) {
@@ -164,6 +178,23 @@ $("start").onclick = async () => {
       }, 5000);
       try {
         await capture(s, video, audio, motion);
+        if (geo && s === current) {
+          s.watchId = navigator.geolocation.watchPosition(({ coords }) => {
+            const { latitude, longitude, accuracy } = coords;
+            const fix = precise ? [latitude, longitude, accuracy] :
+              [Math.round(latitude * 100) / 100, Math.round(longitude * 100) / 100, Math.max(1000, accuracy)];
+            send(s, 5, JSON.stringify(fix));
+          }, () => {
+            if (current === s) stop("Location unavailable or denied. Uncheck it to try again.");
+          }, { maximumAge: 0, enableHighAccuracy: precise });
+        }
+        if (battery && s === current) {
+          const power = await navigator.getBattery();
+          if (s !== current) return;
+          const report = () => send(s, 6, new Uint8Array([Math.round(power.level * 100), +power.charging]));
+          report();
+          s.powerTimer = setInterval(report, 15000);
+        }
         if (touch && s === current) {
           $("controlStatus").hidden = false;
           $("controlStatus").textContent = "Allow pointer control on the PC to continue.";
