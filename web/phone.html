@@ -11,6 +11,8 @@
   <main>
     <header><b>PocketBridge</b><span>PHONE</span></header>
     <p id="status" role="status">Choose what to share</p>
+    <button id="stop" hidden>Stop sharing</button>
+    <p id="active" hidden></p>
     <fieldset id="settings">
       <label>Pairing code<input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="From your computer"></label>
       <label><input type="checkbox" id="camera" checked> Camera</label>
@@ -23,7 +25,6 @@
     </fieldset>
     <button id="start">Start sharing</button>
     <video id="preview" autoplay muted playsinline hidden></video>
-    <button id="stop" hidden>Stop sharing</button>
     <footer>Keep this tab visible. Leaving it stops sharing.</footer>
   </main>
 </body>

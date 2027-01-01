@@ -17,3 +17,4 @@ button { background: #72e6c3; color: #092923; font-weight: 700; cursor: pointer;
 video, img { width: 100%; border-radius: 10px; max-height: 42vh; object-fit: contain; background: #090f15 }
 output, meter { margin-left: auto; font-family: monospace }
 footer { text-align: center; padding: 18px }
+#active { color: #a7b8cb; text-align: center }

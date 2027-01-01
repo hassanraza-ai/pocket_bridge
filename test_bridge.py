@@ -83,6 +83,8 @@ class Stream(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone((await viewer.receive_json(timeout=2))["code"])
         second = await self.connect(PHONE, code)
         self.assertEqual((await second.receive(timeout=2)).data, 1008)
+        await phone.send_str("ping")
+        self.assertEqual(await phone.receive_str(timeout=2), "pong")
         packet = frame()
         await phone.send_bytes(packet)
         self.assertEqual(await viewer.receive_bytes(timeout=2), packet[1:])

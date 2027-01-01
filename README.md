@@ -50,7 +50,7 @@ python bridge.py --bind 192.168.42.10 --cert pc.pem --key pc-key.pem
 
 ## Protocol and limits
 
-The phone opens WSS at `/ws` and sends the 16 hex digit code as the first text message within 10 seconds. The receiver answers `ready`. One sender per process. The code rotates after 5 minutes idle or on disconnect. The client sends `ping` every five seconds. Each binary message starts with a type byte.
+The phone opens WSS at `/ws` and sends the 16 hex digit code as the first text message within 10 seconds. The receiver answers `ready`. One sender per process. The code rotates after 5 minutes idle or on disconnect. The client sends `ping` every five seconds. The server replies `pong`. The phone stops capture after 15 seconds without an acknowledgement while the page is running. Each binary message starts with a type byte.
 
 | Byte | Payload |
 |---|---|
@@ -62,7 +62,7 @@ The loopback dashboard uses a separate socket. It receives JPEGs and JSON events
 
 ## Development
 
-Run `python -m unittest -v`. The optional Chromium smoke test uses fake media. Install Playwright and Chromium, then run `python smoke.py test.crt test.key` with a disposable loopback test certificate. See [the roadmap](ROADMAP.md) for physical acceptance criteria.
+Run `python -m unittest -v`. The optional browser smoke test uses generated media. Install Playwright, Chromium and WebKit with `python -m pip install playwright` and `python -m playwright install --with-deps chromium webkit`, then run `python smoke.py test.crt test.key` with a disposable loopback test certificate. See [the roadmap](ROADMAP.md) for physical acceptance criteria.
 
 ### Linux device checks
 

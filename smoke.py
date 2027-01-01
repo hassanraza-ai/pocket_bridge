@@ -40,7 +40,8 @@ async def run():
                                                      f"--use-file-for-fake-audio-capture={tone}"])
             # Test-only certificate for this loopback server.
             desktop = await browser.new_page()
-            sender = await browser.new_page(ignore_https_errors=True)
+            sender = await browser.new_page(ignore_https_errors=True, is_mobile=True,
+                                            has_touch=True, viewport={"width": 360, "height": 640})
             for page in [desktop, sender]:
                 page.on("pageerror", lambda err: print(err))
                 page.on("console", lambda msg: print(msg.text) if msg.type == "error" else None)
@@ -66,14 +67,81 @@ async def run():
             await sender.evaluate("""window.dispatchEvent(new DeviceMotionEvent('devicemotion',
                 {accelerationIncludingGravity: {x: 1, y: 2, z: 3}}))""")
             await expect(desktop.locator("#acc")).to_contain_text("3.00")
+            await expect(sender.locator("#stop")).to_be_in_viewport()
+            await expect(sender.locator("#settings")).to_be_hidden()
+            await sender.evaluate("window.captured = document.querySelector('video').srcObject.getTracks()")
             await desktop.click("#stop")
             await expect(sender.locator("#start")).to_be_visible()
             await expect(desktop.locator("#pair")).to_be_visible()
+            assert await sender.evaluate("captured.every(t => t.readyState === 'ended')")
+            await sender.fill("#code", await desktop.inner_text("#code"))
+            await sender.uncheck("#motion")
+            await sender.uncheck("#mic")
+            await sender.tap("#start")
+            await expect(sender.locator("#status")).to_have_text("Sharing with your computer")
+            # Simulate a stalled connection without waiting for a TCP timeout.
+            await sender.evaluate("""() => {
+              window.captured = document.querySelector('video').srcObject.getTracks();
+              const send = WebSocket.prototype.send;
+              WebSocket.prototype.send = function(data) {
+                if (data !== "ping") send.call(this, data);
+              };
+            }""")
+            await expect(sender.locator("#status")).to_contain_text("Connection lost", timeout=22000)
+            assert await sender.evaluate("captured.every(t => t.readyState === 'ended')")
+            await expect(desktop.locator("#pair")).to_be_visible()
+            await check_webkit(pw, desktop, phone)
             await browser.close()
     finally:
         audio.cleanup()
         for runner in runners:
             await runner.cleanup()
+
+
+async def check_webkit(pw, desktop, phone):
+    """Mobile layout in Linux WebKit. Generated media replaces native sensors."""
+    browser = await pw.webkit.launch()
+    try:
+        page = await browser.new_page(ignore_https_errors=True, is_mobile=True,
+                                      has_touch=True, viewport={"width": 375, "height": 667})
+        page.on("pageerror", lambda err: print(err))
+        page.on("console", lambda msg: print(msg.text) if msg.type == "error" else None)
+        await page.goto(phone)
+        await page.fill("#code", await desktop.inner_text("#code"))
+        await page.evaluate("""() => {
+          navigator.mediaDevices.getUserMedia = async () => {
+            throw new DOMException('Permission denied', 'NotAllowedError');
+          };
+        }""")
+        await page.tap("#start")
+        await expect(page.locator("#status")).to_contain_text("Capture failed")
+        await expect(desktop.locator("#pair")).to_be_visible()
+        await page.fill("#code", await desktop.inner_text("#code"))
+        await page.evaluate("""() => {
+          navigator.mediaDevices.getUserMedia = async constraints => {
+            if (constraints.audio || !constraints.video) throw Error("Unexpected permissions");
+            const canvas = document.createElement("canvas");
+            canvas.width = 320;
+            canvas.height = 240;
+            const ctx = canvas.getContext("2d");
+            window.paint = setInterval(() => {
+              ctx.fillStyle = "green";
+              ctx.fillRect(0, 0, 320, 240);
+            }, 50);
+            window.generated = canvas.captureStream(15);
+            return generated;
+          };
+        }""")
+        await page.tap("#start")
+        await expect(page.locator("#status")).to_have_text("Sharing with your computer")
+        await expect(desktop.locator("#preview")).to_have_js_property("naturalWidth", 640)
+        await expect(page.locator("#stop")).to_be_in_viewport()
+        await page.tap("#stop")
+        await expect(desktop.locator("#pair")).to_be_visible()
+        assert await page.evaluate("generated.getVideoTracks()[0].readyState === 'ended'")
+        await page.evaluate("clearInterval(paint)")
+    finally:
+        await browser.close()
 
 
 if __name__ == "__main__":

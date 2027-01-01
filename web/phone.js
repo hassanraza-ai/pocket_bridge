@@ -7,6 +7,7 @@ function stop(reason) {
   const s = current;
   if (!s) return;
   current = null;
+  clearTimeout(s.deadline);
   clearInterval(s.frames);
   clearInterval(s.keepalive);
   if (s.sensor) window.removeEventListener("devicemotion", s.sensor);
@@ -15,7 +16,8 @@ function stop(reason) {
   s.socket?.close();
   preview.srcObject = null;
   preview.hidden = true;
-  $("settings").disabled = $("start").hidden = false;
+  $("settings").hidden = $("start").hidden = false;
+  $("active").hidden = true;
   $("stop").hidden = true;
   statusText(reason);
 }
@@ -102,7 +104,10 @@ $("start").onclick = async () => {
   if (!/^[a-f0-9]{16}$/.test(code)) return statusText("Enter all 16 characters of the code.");
   if (!video && !audio && !motion) return statusText("Choose at least one item.");
   const s = current = {};
-  $("settings").disabled = $("start").hidden = true;
+  $("settings").hidden = $("start").hidden = true;
+  $("active").textContent = [video && "Camera", audio && "Microphone", motion && "Motion"]
+    .filter(Boolean).join(" · ");
+  $("active").hidden = false;
   $("stop").hidden = false;
   statusText("Connecting…");
   try {
@@ -113,9 +118,22 @@ $("start").onclick = async () => {
     if (permission && decision !== "granted") throw Error("Motion access denied.");
     if (s !== current) return;
     const ws = s.socket = new WebSocket("wss://" + location.host + "/ws");
+    const armDeadline = () => {
+      clearTimeout(s.deadline);
+      s.deadline = setTimeout(() => {
+        if (s === current) stop("Connection lost. Sharing stopped.");
+      }, 15000);
+    };
+    armDeadline();
     ws.onopen = () => { if (current === s) ws.send(code); };
     ws.onmessage = async e => {
-      if (s !== current || e.data !== "ready" || s.keepalive) return;
+      if (s !== current) return;
+      if (e.data === "pong" && s.keepalive) {
+        armDeadline();
+        return;
+      }
+      if (e.data !== "ready" || s.keepalive) return;
+      armDeadline();
       $("code").value = "";
       s.keepalive = setInterval(() => {
         if (ws.readyState === WebSocket.OPEN) ws.send("ping");

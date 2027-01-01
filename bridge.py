@@ -84,6 +84,7 @@ class Session:
                 if msg.type in (WSMsgType.CLOSE, WSMsgType.CLOSED, WSMsgType.ERROR):
                     break
                 if msg.type == WSMsgType.TEXT and msg.data == "ping":
+                    await ws.send_str("pong")
                     continue
                 if msg.type != WSMsgType.BINARY:
                     return await close(ws, 1003)
