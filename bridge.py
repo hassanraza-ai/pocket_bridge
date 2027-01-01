@@ -16,6 +16,7 @@ from aiohttp import web, WSMsgType
 from PIL import Image
 
 from outputs import Outputs
+from touchpad import Touchpad
 
 WEB = Path(__file__).parent / "web"
 MAX_FRAME = 512 * 1024
@@ -53,7 +54,7 @@ def decode(data):
 
 
 class Session:
-    def __init__(self, outputs, phone_url, motion_token=None):
+    def __init__(self, outputs, phone_url, motion_token=None, pointer=None):
         self.outputs = outputs
         self.phone_url = phone_url
         self.qr_url = phone_url
@@ -61,6 +62,7 @@ class Session:
         self.viewers = set()
         self.motion_clients = set()
         self.motion_token = motion_token
+        self.pad = Touchpad(pointer)
         self.rotate()
 
     def rotate(self):
@@ -70,7 +72,8 @@ class Session:
     def state(self):
         if not self.sender and time.monotonic() >= self.expires:
             self.rotate()
-        return json.dumps(dict(url=self.phone_url, code=None if self.sender else self.code))
+        return json.dumps(dict(url=self.phone_url, code=None if self.sender else self.code,
+                               touch=self.pad.status()))
 
     def publish(self, packet):
         for q in self.viewers:
@@ -123,6 +126,15 @@ class Session:
                 queue.get_nowait()
             queue.put_nowait(packet)
 
+    async def revoke_pad(self):
+        self.pad.revoke()
+        self.publish(None)
+        if self.sender and not self.sender.closed:
+            try:
+                await self.sender.send_str("touch:off")
+            except ConnectionError:
+                pass
+
     async def receive(self, request):
         ws = web.WebSocketResponse(max_msg_size=MAX_FRAME + 1, heartbeat=10, compress=False)
         await ws.prepare(request)
@@ -131,6 +143,7 @@ class Session:
             if (msg.type != WSMsgType.TEXT or self.sender or time.monotonic() >= self.expires
                     or not secrets.compare_digest(msg.data.encode(), self.code.encode())):
                 return await close(ws, 1008)
+            self.pad.reset()
             self.sender = ws
             self.publish(None)
             await ws.send_str("ready")
@@ -141,8 +154,26 @@ class Session:
                 if msg.type == WSMsgType.TEXT and msg.data == "ping":
                     await ws.send_str("pong")
                     continue
+                if msg.type == WSMsgType.TEXT and msg.data == "touch:request":
+                    if self.pad.request():
+                        self.publish(None)
+                    elif not self.pad.requested:
+                        await ws.send_str("touch:off")
+                    continue
                 if msg.type != WSMsgType.BINARY:
                     return await close(ws, 1003)
+                if msg.data[:1] == b"\x04":
+                    if self.pad.owner is None:
+                        if self.pad.requested:
+                            continue  # Late packets after a denial or revocation.
+                        return await close(ws, 1008)
+                    try:
+                        self.pad.dispatch(msg.data)
+                    except ValueError:
+                        return await close(ws, 1007)
+                    except Exception:
+                        await self.revoke_pad()
+                    continue
                 kind, value = await asyncio.to_thread(decode, msg.data)
                 if kind == "audio":
                     await self.outputs.audio(value)
@@ -160,6 +191,7 @@ class Session:
             return await close(ws, 1007)
         finally:
             if self.sender is ws:
+                self.pad.revoke()
                 self.forward_motion(None)
                 self.motion_clients.clear()
                 try:
@@ -200,10 +232,26 @@ class Session:
         task = asyncio.create_task(send())
         try:
             async for msg in ws:
-                if msg.type == WSMsgType.TEXT and msg.data == "stop" and self.sender:
+                if msg.type != WSMsgType.TEXT or not self.sender or self.sender.closed:
+                    continue
+                if msg.data == "stop":
                     await self.sender.close()
+                elif msg.data == "touch:deny" and self.pad.status():
+                    await self.revoke_pad()
+                elif msg.data.startswith("touch:allow:"):
+                    try:
+                        accepted = self.pad.approve(queue, msg.data.removeprefix("touch:allow:"))
+                    except Exception as exc:
+                        print("Touchpad unavailable:", exc)
+                        await self.revoke_pad()
+                        continue
+                    if accepted:
+                        self.publish(None)
+                        await self.sender.send_str("touch:on")
         finally:
             self.viewers.discard(queue)
+            if self.pad.owner is queue:
+                await self.revoke_pad()
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
         return ws
@@ -283,7 +331,9 @@ async def main(args):
     token = os.environ.pop("POCKETBRIDGE_MOTION_TOKEN", None)
     if token and (len(token) < 32 or not token.isascii() or not token.isalnum()):
         raise SystemExit("Use a random alphanumeric motion token of at least 32 characters.")
-    session = Session(Outputs(args.camera, args.mic, args.cable), url, token)
+    from touchpad import Pointer, LinuxPointer
+    pointer = {"desktop": Pointer, "uinput": LinuxPointer}.get(args.touchpad)
+    session = Session(Outputs(args.camera, args.mic, args.cable), url, token, pointer)
     session.qr_url = pairing_url(url, pem)
     runners = []
     try:
@@ -313,6 +363,7 @@ if __name__ == "__main__":
     parser.add_argument("--ephemeral", action="store_true", help="temporary certificate for native QR pairing")
     parser.add_argument("--check", action="store_true", help="check setup and exit before serving")
     parser.add_argument("--open-dashboard", action="store_true", help="open the local dashboard on startup")
+    parser.add_argument("--touchpad", choices=["desktop", "uinput"], help="allow local touchpad requests")
     parser.add_argument("--camera", action="store_true", help="feed an installed virtual camera")
     audio = parser.add_mutually_exclusive_group()
     audio.add_argument("--cable", type=int, help="virtual cable playback device ID (sounddevice)")

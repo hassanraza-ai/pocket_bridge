@@ -81,3 +81,14 @@ The dashboard estimates delivered frames per second, JPEG payload megabits per s
 Optional and off by default. Generate a fresh token with `python -c "import secrets; print(secrets.token_hex(32))"`. Set the same private value in the environment variable `POCKETBRIDGE_MOTION_TOKEN` for the receiver and the client. Never put it in a URL, shared log or config tracked in Git. Start the receiver, pair the phone with motion selected, then run `python examples/motion.py` in the second terminal.
 
 Local applications can open `ws://127.0.0.1:8765/api/v1/motion` with an `Authorization: Bearer <token>` header and no Origin header. Each text event is a JSON object with a `motion` array using the type 3 format above. Slow readers may skip samples. The socket closes when the phone disconnects. Restart the receiver without the variable to disable the endpoint. This feed omits media and pairing data. The existing dashboard still assumes a trusted single-user computer.
+
+## Optional touchpad
+
+Off by default. Use only with a trusted phone on a single-user desktop. Pointer access lets the phone click anywhere in the current desktop session.
+
+- On Windows, macOS or Linux X11 install `python -m pip install "pynput>=1.7.7,<2"` and append `--touchpad desktop` to the receiver command. macOS may ask for Accessibility access.
+- On Linux including Wayland, use `python -m pip install "evdev>=1.7,<2"` and `--touchpad uinput` if the normal desktop user already has access to /dev/uinput. Keep the receiver unprivileged.
+- In the phone browser select **Touchpad**. You may deselect camera. Pair and press **Start sharing**. In the PC dashboard choose **Allow for this session**. Slide a finger across the pad and use the dedicated click and scroll buttons.
+- Choose **Revoke control**, close the approving dashboard or stop the session to disable input. Reconnect for a fresh request. No keyboard or held-button events are accepted. A failed driver setup disables pointer control without disabling other selected features. Restart without the flag to remove this capability.
+
+The phone sends `touch:request` after pairing. Approval requires the current request ID on the loopback dashboard. On `touch:on`, phone packets contain four bytes (type 4, action, signed x, signed y). Actions are move (0, ±80 per axis), scroll (1, x=0, y=±1), left click (2) or right click (3). Click deltas must be zero. The receiver rate-limits events and sends `touch:off` when control ends.

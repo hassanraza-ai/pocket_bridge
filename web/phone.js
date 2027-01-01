@@ -7,6 +7,9 @@ function stop(reason) {
   const s = current;
   if (!s) return;
   current = null;
+  $("pad").hidden = $("controlStatus").hidden = true;
+  $("touch").checked = false;
+  gesture = null;
   clearTimeout(s.deadline);
   clearInterval(s.frames);
   clearInterval(s.keepalive);
@@ -115,10 +118,11 @@ $("start").onclick = async () => {
   const code = $("code").value.replace(/\s/g, "").toLowerCase();
   const video = $("camera").checked, audio = $("mic").checked, motion = $("motion").checked;
   if (!/^[a-f0-9]{16}$/.test(code)) return statusText("Enter all 16 characters of the code.");
-  if (!video && !audio && !motion) return statusText("Choose at least one item.");
-  const s = current = {};
+  const touch = $("touch").checked;
+  if (!video && !audio && !motion && !touch) return statusText("Choose at least one item.");
+  const s = current = { touch };
   $("settings").hidden = $("start").hidden = true;
-  $("active").textContent = [video && "Camera", audio && "Microphone", motion && "Motion"]
+  $("active").textContent = [video && "Camera", audio && "Microphone", motion && "Motion", touch && "Touchpad"]
     .filter(Boolean).join(" · ");
   $("active").hidden = false;
   $("stop").hidden = false;
@@ -141,6 +145,13 @@ $("start").onclick = async () => {
     ws.onopen = () => { if (current === s) ws.send(code); };
     ws.onmessage = async e => {
       if (s !== current) return;
+      if (touch && (e.data === "touch:on" || e.data === "touch:off")) {
+        s.granted = e.data === "touch:on";
+        $("pad").hidden = !s.granted;
+        $("controlStatus").textContent = s.granted ? "Pointer control enabled" : "Pointer control unavailable or revoked.";
+        if (!s.granted && !video && !audio && !motion) stop("Touchpad disabled, denied or revoked.");
+        return;
+      }
       if (e.data === "pong" && s.keepalive) {
         armDeadline();
         return;
@@ -153,6 +164,11 @@ $("start").onclick = async () => {
       }, 5000);
       try {
         await capture(s, video, audio, motion);
+        if (touch && s === current) {
+          $("controlStatus").hidden = false;
+          $("controlStatus").textContent = "Allow pointer control on the PC to continue.";
+          ws.send("touch:request");
+        }
       } catch (err) {
         if (s === current) stop("Capture failed. " + err.message);
       }
@@ -170,3 +186,26 @@ window.addEventListener("pagehide", () => stop("Sharing stopped."));
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stop("Sharing stopped while hidden.");
 });
+
+let gesture = null;
+function pointer(action, x = 0, y = 0) {
+  if (current?.granted) send(current, 4, new Int8Array([action, x, y]));
+}
+$("surface").onpointerdown = e => {
+  if (!e.isPrimary || !current?.granted) return;
+  e.currentTarget.setPointerCapture(e.pointerId);
+  gesture = { id: e.pointerId, x: e.clientX, y: e.clientY };
+};
+$("surface").onpointermove = e => {
+  if (gesture?.id !== e.pointerId) return;
+  const delta = value => Math.max(-80, Math.min(80, Math.round(value * 1.5)));
+  const dx = delta(e.clientX - gesture.x), dy = delta(e.clientY - gesture.y);
+  if (dx || dy) pointer(0, dx, dy);
+  gesture.x = e.clientX;
+  gesture.y = e.clientY;
+};
+$("surface").onlostpointercapture = () => { gesture = null; };
+$("left").onclick = () => pointer(2);
+$("right").onclick = () => pointer(3);
+$("up").onclick = () => pointer(1, 0, 1);
+$("down").onclick = () => pointer(1, 0, -1);

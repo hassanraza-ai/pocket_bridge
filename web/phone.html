@@ -29,8 +29,17 @@
       </label>
       <label><input type="checkbox" id="mic"> Microphone</label>
       <label><input type="checkbox" id="motion"> Motion sensors</label>
+      <label><input type="checkbox" id="touch"> Touchpad</label>
     </fieldset>
     <button id="start">Start sharing</button>
+    <p id="controlStatus" role="status" hidden></p>
+    <section id="pad" hidden>
+      <div id="surface">Slide to move</div>
+      <div class="padButtons">
+        <button id="left">Left click</button><button id="right">Right click</button>
+        <button id="up">Scroll up</button><button id="down">Scroll down</button>
+      </div>
+    </section>
     <video id="preview" autoplay muted playsinline hidden></video>
     <footer>Keep this tab visible. Leaving it stops sharing.</footer>
   </main>

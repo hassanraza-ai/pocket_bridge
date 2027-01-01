@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const socket = new WebSocket("ws://" + location.host + "/ws");
-let frame;
+let frame, request;
 let videoCount = 0, jpegBytes = 0, motionCount = 0, last = performance.now();
 
 function resetCounters() {
@@ -41,6 +41,12 @@ socket.onmessage = ({ data }) => {
   const event = JSON.parse(data);
   if ("code" in event) {
     const idle = !!event.code;
+    const allowed = event.touch === "active";
+    request = allowed ? null : event.touch;
+    $("consent").hidden = !event.touch;
+    $("prompt").textContent = allowed ? "Phone controls the pointer" : "Allow touchpad control?";
+    $("allow").hidden = allowed;
+    $("deny").textContent = allowed ? "Revoke control" : "Deny";
     $("pair").hidden = !idle;
     $("live").hidden = $("stop").hidden = idle;
     $("status").textContent = idle ? "Waiting for phone" : "Phone connected";
@@ -61,6 +67,12 @@ socket.onmessage = ({ data }) => {
 $("stop").onclick = () => socket.send("stop");
 socket.onclose = () => {
   clearPreview();
+  $("consent").hidden = true;
   $("pair").hidden = $("live").hidden = $("stop").hidden = true;
   $("status").textContent = "Receiver unavailable. Restart it and refresh.";
 };
+
+$("allow").onclick = () => {
+  if (request) socket.send("touch:allow:" + request);
+};
+$("deny").onclick = () => socket.send("touch:deny");

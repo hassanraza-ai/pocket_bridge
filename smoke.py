@@ -8,6 +8,7 @@ import struct
 import tempfile
 import wave
 from pathlib import Path
+from unittest.mock import Mock
 
 from aiohttp import web
 from playwright.async_api import async_playwright, expect
@@ -21,7 +22,8 @@ async def run():
     tls.load_cert_chain(*sys.argv[1:])
     phone = "https://127.0.0.1:8443"
     local = "http://127.0.0.1:8765"
-    session = Session(Outputs(), phone)
+    pointer = Mock()
+    session = Session(Outputs(), phone, pointer=lambda: pointer)
     runners = []
     audio = tempfile.TemporaryDirectory()
     tone = Path(audio.name) / "input.wav"
@@ -80,6 +82,22 @@ async def run():
             await sender.fill("#code", await desktop.inner_text("#code"))
             await sender.uncheck("#motion")
             await sender.uncheck("#mic")
+            await sender.uncheck("#camera")
+            await sender.check("#touch")
+            await sender.tap("#start")
+            await expect(desktop.locator("#allow")).to_be_visible()
+            await expect(sender.locator("#pad")).to_be_hidden()
+            await desktop.click("#allow")
+            await sender.tap("#left")
+            async with asyncio.timeout(3):
+                while not pointer.apply.called:
+                    await asyncio.sleep(.025)
+            pointer.apply.assert_called_once_with(2, 0, 0)
+            await desktop.click("#deny")
+            await expect(sender.locator("#start")).to_be_visible()
+            await expect(desktop.locator("#pair")).to_be_visible()
+            await sender.fill("#code", await desktop.inner_text("#code"))
+            await sender.check("#camera")
             await sender.select_option("#quality", "low")
             await sender.tap("#start")
             await expect(sender.locator("#status")).to_have_text("Sharing with your computer")

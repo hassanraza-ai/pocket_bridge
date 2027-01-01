@@ -186,3 +186,78 @@ class Stream(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(response.content_type, "image/png")
                     self.assertEqual(await response.read(), b"PNG")
                     self.assertEqual(qr.make.call_args.args, (PHONE,))
+
+    async def test_touchpad_off_by_default(self):
+        phone = await self.connect(PHONE, self.session.code)
+        await phone.receive_str(timeout=2)
+        await phone.send_str("touch:request")
+        self.assertEqual(await phone.receive_str(timeout=2), "touch:off")
+        await phone.send_bytes(bytes([4, 2, 0, 0]))
+        self.assertEqual((await phone.receive(timeout=2)).data, 1008)
+
+    async def request_pad(self):
+        backend = Mock()
+        self.session.pad.factory = Mock(return_value=backend)
+        viewer = await self.connect(LOCAL)
+        code = (await viewer.receive_json(timeout=2))["code"]
+        phone = await self.connect(PHONE, code)
+        await phone.receive_str(timeout=2)
+        await viewer.receive_json(timeout=2)
+        await phone.send_str("touch:request")
+        request = (await viewer.receive_json(timeout=2))["touch"]
+        self.assertTrue(request)
+        return backend, viewer, phone, request
+
+    async def test_grant_revoke_and_late_packets(self):
+        backend, viewer, phone, request = await self.request_pad()
+        await viewer.send_str("touch:allow:incorrect")
+        await phone.send_bytes(bytes([4, 2, 0, 0]))
+        await phone.send_str("ping")
+        self.assertEqual(await phone.receive_str(timeout=2), "pong")
+        self.session.pad.factory.assert_not_called()
+        await viewer.send_str("touch:allow:" + request)
+        self.assertEqual(await phone.receive_str(timeout=2), "touch:on")
+        await phone.send_bytes(bytes([4, 0, 250, 9]))
+        await phone.send_str("ping")
+        self.assertEqual(await phone.receive_str(timeout=2), "pong")
+        backend.apply.assert_called_once_with(0, -6, 9)
+        await viewer.send_str("touch:deny")
+        self.assertEqual(await phone.receive_str(timeout=2), "touch:off")
+        backend.close.assert_called_once()
+        await viewer.send_str("touch:allow:" + request)
+        await phone.send_bytes(bytes([4, 0, 1, 1]))
+        await phone.send_str("ping")
+        self.assertEqual(await phone.receive_str(timeout=2), "pong")
+        backend.apply.assert_called_once()
+
+    async def test_dashboard_owns_grant(self):
+        backend, viewer, phone, request = await self.request_pad()
+        await viewer.send_str("touch:allow:" + request)
+        self.assertEqual(await phone.receive_str(timeout=2), "touch:on")
+        await viewer.close()
+        self.assertEqual(await phone.receive_str(timeout=2), "touch:off")
+        backend.close.assert_called_once()
+        self.assertIsNone(self.session.pad.owner)
+
+    async def test_cross_session_approval_rejected(self):
+        backend, viewer, phone, request = await self.request_pad()
+        await phone.close()
+        code = (await viewer.receive_json(timeout=2))["code"]
+        next_phone = await self.connect(PHONE, code)
+        await next_phone.receive_str(timeout=2)
+        await viewer.receive_json(timeout=2)
+        await next_phone.send_str("touch:request")
+        new_request = (await viewer.receive_json(timeout=2))["touch"]
+        self.assertNotEqual(request, new_request)
+        await viewer.send_str("touch:allow:" + request)
+        await viewer.send_str("touch:deny")
+        self.assertEqual(await next_phone.receive_str(timeout=2), "touch:off")
+        self.session.pad.factory.assert_not_called()
+
+    async def test_malformed_pointer_input(self):
+        backend, viewer, phone, request = await self.request_pad()
+        await viewer.send_str("touch:allow:" + request)
+        await phone.receive_str(timeout=2)
+        await phone.send_bytes(bytes([4, 0, 90, 0]))
+        self.assertEqual((await phone.receive(timeout=2)).data, 1007)
+        backend.apply.assert_not_called()

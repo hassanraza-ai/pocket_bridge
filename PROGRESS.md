@@ -54,3 +54,7 @@ The desktop option `--ephemeral` generates a per-process leaf certificate for th
 [Android JVM run](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53072138466) compiled the Kotlin source and passed the original private-address and certificate fingerprint tests. Later changes add a loopback TLS server suite. JVM results do not validate Android hardware or an installed application.
 
 [Expanded Android JVM run](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53072510979) passed with six tests covering QR parsing, certificate fingerprint matching and a loopback TLS server. The client accepted the scanned certificate and rejected replacements, hostname mismatches and expired leaves before sending HTTP requests. [Windows receiver checks](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53072323901/job/164342438554) passed all 16 tests including ephemeral TLS handshakes. These are software checks only.
+
+## Touchpad
+
+Implemented opt-in browser pointer sharing and separate dashboard approval, with desktop and Linux uinput adapters. Twenty in-memory tests passed on Linux, including default-off, stale requests, malformed input, revocation and dashboard closure. The tests used a mock pointer. Actual system input, device permissions and desktop behavior remain unverified.

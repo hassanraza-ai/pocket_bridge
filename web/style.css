@@ -25,3 +25,8 @@ footer { text-align: center; padding: 18px }
 @media (max-width: 420px) { .stats div { padding: 6px } }
 #address { display: block; width: min(100%, 198px); height: auto; margin: 18px 0; background: white; image-rendering: pixelated }
 #url { overflow-wrap: anywhere }
+#surface { height: clamp(140px, 30vh, 310px); display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; color: #a7b8cb; border-radius: 12px; border: 1px solid #415971; background: radial-gradient(#35465c 1px, transparent 1px) 0 0 / 16px 16px, #0d1926 }
+.padButtons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px }
+.padButtons button { margin: 0; color: white; background: #2b435a }
+#deny { background: #ffa99d; color: #47170f }
+#consent, #pad { margin-bottom: 16px }
