@@ -1,0 +1,12 @@
+[Unit]
+Description=Create the PocketBridge virtual camera if no loopback module is active
+After=systemd-modules-load.service
+ConditionPathExists=!/sys/module/v4l2loopback
+
+[Service]
+Type=oneshot
+ExecStart=/sbin/modprobe --first-time v4l2loopback devices=1 card_label=PocketBridge exclusive_caps=1
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

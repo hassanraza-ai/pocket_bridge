@@ -1,0 +1,48 @@
+name: Linux driver setup
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['desktop/setup_devices.py', 'desktop/pocketbridge-camera.service', 'test_setup_devices.py', '.github/workflows/driver-setup.yml']
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check fallback, denial, existing devices and rollback
+        run: python3 -m unittest -v test_setup_devices
+      - name: Provision on a disposable VM with the same isolated helper
+        run: |
+          sudo apt-get update -qq
+          sudo install -m 0644 desktop/pocketbridge-camera.service /lib/systemd/system/
+          sudo systemctl daemon-reload
+          sudo systemd-analyze verify /lib/systemd/system/pocketbridge-camera.service
+          sudo install -D -m 0755 desktop/setup_devices.py /usr/lib/pocketbridge/ui/setup_devices.py
+          helper=/usr/lib/pocketbridge/ui/setup_devices.py
+          if "$helper" install; then exit 1; else test "$?" = 10; fi
+          sudo "$helper" install-boot
+          sudo udevadm settle
+          systemctl is-enabled pocketbridge-camera.service
+          grep -x PocketBridge /sys/devices/virtual/video4linux/video*/name
+          command -v pacat
+          command -v pactl
+          sudo "$helper" install
+          sudo "$helper" disable-boot
+          if systemctl is-enabled pocketbridge-camera.service; then exit 1; fi
+          grep -x PocketBridge /sys/devices/virtual/video4linux/video*/name
+      - name: Simulate next boot and preserve a pre-existing camera
+        run: |
+          # This disposable runner started with no loopback module or users.
+          sudo modprobe -r v4l2loopback
+          sudo systemctl start pocketbridge-camera.service
+          sudo udevadm settle
+          grep -x PocketBridge /sys/devices/virtual/video4linux/video*/name
+          sudo modprobe -r v4l2loopback
+          sudo modprobe v4l2loopback devices=1 card_label=Existing
+          if sudo /usr/lib/pocketbridge/ui/setup_devices.py install; then exit 1; else test "$?" = 13; fi
+          grep -x Existing /sys/devices/virtual/video4linux/video*/name
