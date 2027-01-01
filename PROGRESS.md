@@ -16,14 +16,16 @@ The temporary **PocketBridge-Linux-AV-preview** archive contains the matched dev
 
 [Android 14 emulator](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53140285446/job/164556269519) rejected an incorrect code, then reported 21 camera frames and 375 microphone blocks in its first simulated tether session. It received 210 motion readings before individual revocation and 169 further microphone blocks. After the address change it reconnected to standby and shared again only on user action. Both sessions completed an HTTPS request with the host route unchanged. Frame counts on the emulator establish integration only. The browser benchmark uses a separate synthetic sender.
 
-### Previous package benchmark at 678d27a
+### Matched package benchmark at 58d8f15
 
-The previous package run used the same capture and output code, before the GTK lock handler. The Android emulator and browser load generator run separately. Each Chrome test opened the Linux camera and microphone for about 20 seconds with routed traffic through a simulated gateway. The table reports distinct 720p frames counted by Chrome.
+Both jobs verified the SHA-256 digests above and extracted the exact receiver tested with Android. The Android emulator and browser load generator run separately. Each Chrome test opened the Linux camera and microphone for about 20 seconds with routed traffic through a simulated gateway. The table reports distinct 720p frames counted by Chrome.
 
 | Linux audio server | Distinct fps | p95 gap | Audio detected | Routed requests | Steady drops, video / audio |
 |---|---:|---:|---:|---:|---:|
-| [PulseAudio](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53126729883/job/164516062418) | 29.99 | 37.7 ms | 200/200 | 206 | 0 / 0 |
-| [PipeWire-Pulse](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53126729883/job/164516062448) | 30.05 | 35.8 ms | 200/200 | 216 | 0 / 0 |
+| [PulseAudio](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53140285446/job/164558546238) | 30.01 | 35.9 ms | 200/200 | 203 | 0 / 0 |
+| [PipeWire-Pulse](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53140285446/job/164558546195) | 30.04 | 37.6 ms | 200/200 | 198 | 0 / 0 |
+
+The largest frame gaps were 45.6 ms on PulseAudio and 47.1 ms on PipeWire-Pulse. Both detected 20 tone transitions. A second five-second Chrome session on each VM also received changing video and 50 of 50 audio samples above the minimum level. The physical camera, phone encoding, carrier traffic, microphone quality, delay, sync and thermal behavior remain unmeasured.
 
 ## Linux desktop acceptance in virtual machines
 
