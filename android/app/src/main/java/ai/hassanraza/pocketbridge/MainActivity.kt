@@ -37,6 +37,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var code: EditText
     private lateinit var pad: LinearLayout
     private lateinit var game: Switch
+    private lateinit var slides: Switch
+    private lateinit var mediaKeys: Switch
     private lateinit var tablet: Switch
     private lateinit var controller: ControllerPanel
     private lateinit var speaker: Switch
@@ -138,6 +140,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var light: Switch
     private lateinit var proximity: Switch
     private lateinit var sensorsPanel: LinearLayout
+    private val deskHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private lateinit var battery: Switch
     private lateinit var padStatus: TextView
     private lateinit var preview: PreviewView
@@ -494,6 +497,8 @@ class MainActivity : ComponentActivity() {
         game = toggle("Gamepad", R.drawable.ic_gamepad)
         tablet = toggle("Drawing tablet", R.drawable.ic_pen)
         radioMode = toggle("Phone radios · Bluetooth and hotspot", R.drawable.ic_radio)
+        slides = toggle("Slide remote", R.drawable.ic_monitor)
+        mediaKeys = toggle("Media remote", R.drawable.ic_speaker)
         screenMode = toggle("Extended display · Sway", R.drawable.ic_monitor)
         fileMode = toggle("Files and text", R.drawable.ic_transfer)
         chooseFile = Button(this).apply {
@@ -512,7 +517,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         settings.addView(chooseFile)
-        val exclusive = listOf(speaker, game, tablet, radioMode, screenMode, fileMode)
+        val exclusive = listOf(speaker, game, tablet, radioMode, screenMode, fileMode, slides, mediaKeys)
         for (choice in exclusive) {
             choice.setOnCheckedChangeListener { _, selected ->
                 if (choice == fileMode) {
@@ -558,7 +563,13 @@ class MainActivity : ComponentActivity() {
                 val selection = Selection(video.isChecked, front.isChecked, audio.isChecked, motion.isChecked, touch.isChecked,
                     geo.isChecked, precise.isChecked && geo.isChecked, battery.isChecked,
                     video.isChecked && hd.isChecked, speaker.isChecked,
-                    when { game.isChecked -> "game"; tablet.isChecked -> "tablet"; else -> null },
+                    when {
+                        game.isChecked -> "game"
+                        tablet.isChecked -> "tablet"
+                        slides.isChecked -> "slides"
+                        mediaKeys.isChecked -> "media"
+                        else -> null
+                    },
                     light.isChecked, proximity.isChecked, keyboard.isChecked, radioMode.isChecked, video.isChecked && document.isChecked,
                     screenMode.isChecked, fileMode.isChecked)
                 if (choosing) status.text = "Wait for file selection to finish"
@@ -879,6 +890,16 @@ class MainActivity : ComponentActivity() {
             })
             return
         }
+        if (selection.controller == "slides" || selection.controller == "media") {
+            val mode = requireNotNull(selection.controller)
+            if (!active.buttonProtocol) {
+                finishSession("Remotes need a matching Linux app.")
+                return
+            }
+            status.text = "Approve ${if (mode == "slides") "slides" else "media keys"} on Linux"
+            active.requestController(mode) { remoteButtons(mode, active) }
+            return
+        }
         if (selection.controller != null) {
             val name = if (selection.controller == "game") "Gamepad" else "Drawing tablet"
             status.text = "$name · Approve control on the Linux desktop"
@@ -954,6 +975,7 @@ class MainActivity : ComponentActivity() {
                     android.graphics.Rect(0, 0, padStatus.width, padStatus.height)) }
             }
         }
+        if (active.deskProtocol && (selection.video || selection.mic)) desk(active, target)
         if (selection.video) preview.visibility = View.VISIBLE
         if (selection.hasReadings) {
             capture = Capture(this, preview, active) { kind, byUser ->
@@ -972,6 +994,102 @@ class MainActivity : ComponentActivity() {
             padStatus.text = "Allow touchpad access on the computer"
             active.requestPointer()
         }
+    }
+
+    private fun desk(link: Link, target: Peer) {
+        val power = getSystemService(android.os.BatteryManager::class.java)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        val clock = TextClock(this).apply {
+            textSize = 42f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+        }
+        val batteryText = TextView(this).apply {
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+        }
+        val health = TextView(this).apply {
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(123, 234, 207))
+            contentDescription = "Linux call health"
+        }
+        val path = when {
+            target.tether -> "USB tether"
+            target.usb -> "USB tunnel"
+            else -> "Local network"
+        }
+        val toggle = Button(this).apply { text = "Show desk view" }
+        panel.addView(clock)
+        panel.addView(batteryText)
+        panel.addView(health)
+        sensorsPanel.addView(toggle, 0)
+        sensorsPanel.addView(panel, 1)
+        var last = 0L
+        var video = -3
+        var audio = -3
+        var sent = -2000L
+        val refresh = object : Runnable {
+            override fun run() {
+                if (panel.visibility != View.VISIBLE || link !== connection) return
+                val now = android.os.SystemClock.elapsedRealtime()
+                val level = power?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+                batteryText.text = "$path · " + DeskStats.power(level, power?.isCharging == true)
+                health.text = DeskStats.readings(video, audio, now - last)
+                if (now - sent >= 1900) {
+                    sent = now
+                    link.checkDesk()
+                }
+                deskHandler.postDelayed(this, 1000)
+            }
+        }
+        toggle.setOnClickListener {
+            val open = panel.visibility != View.VISIBLE
+            deskHandler.removeCallbacks(refresh)
+            panel.visibility = if (open) View.VISIBLE else View.GONE
+            toggle.text = if (open) "Hide desk view" else "Show desk view"
+            if (open) {
+                last = android.os.SystemClock.elapsedRealtime()
+                video = -3
+                audio = -3
+                link.health = { cameraRate, micRate ->
+                    video = cameraRate
+                    audio = micRate
+                    last = android.os.SystemClock.elapsedRealtime()
+                    health.text = DeskStats.readings(video, audio, 0)
+                }
+                refresh.run()
+            } else link.health = null
+        }
+    }
+
+    private fun remoteButtons(mode: String, link: Link) {
+        val deck = mode == "slides"
+        status.text = if (deck) "Slide remote ready · Focus your slide show on Linux" else "Media remote ready"
+        val commands = if (deck) listOf("Next slide", "Previous slide", "Blank screen", "Exit show")
+                       else listOf("Play or pause", "Previous track", "Next track", "Stop playback")
+        commands.forEachIndexed { index, name ->
+            val button = Button(this).apply {
+                text = name
+                textSize = if (index == 0) 24f else 18f
+                minHeight = ((if (index == 0) 116 else 68) * resources.displayMetrics.density).toInt()
+                setOnClickListener {
+                    val accepted = link.button(index + if (deck) 0 else 16) {
+                        status.text = "$name · Key sent"
+                    }
+                    if (!accepted) status.text = "Wait before pressing another button"
+                }
+            }
+            sensorsPanel.addView(button)
+        }
+        if (deck) sensorsPanel.addView(TextView(this).apply {
+            text = "Blank sends B. Exit sends Escape. The focused app receives each key."
+            setTextColor(Color.WHITE)
+        })
     }
 
     private fun showDocument(camera: Capture) {
@@ -1144,12 +1262,15 @@ class MainActivity : ComponentActivity() {
         bluetoothOutput.isChecked = false
         playbackPanel.visibility = View.GONE
         controller.end()
+        slides.isChecked = false
+        mediaKeys.isChecked = false
         game.isChecked = false
         tablet.isChecked = false
         speaker.isChecked = false
         touch.isChecked = false
         keyboard.isChecked = false
         geo.isChecked = false
+        deskHandler.removeCallbacksAndMessages(null)
         sensorsPanel.removeAllViews()
         motion.isChecked = false
         light.isChecked = false

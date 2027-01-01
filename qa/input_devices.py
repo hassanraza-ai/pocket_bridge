@@ -7,7 +7,7 @@ from evdev import InputDevice, ecodes as e
 from gamepad import LinuxGamepad
 from tablet import LinuxTablet
 from touchpad import LinuxPointer
-from remote_input import LinuxKeyboard, parse_keys
+from remote_input import LinuxKeyboard, LinuxButtons, BUTTONS, parse_keys
 
 
 def readback(factory, name, report, required):
@@ -54,3 +54,9 @@ if __name__ == "__main__":
              lambda d: d.type_keys(parse_keys(b"\x0b\x00A!") + parse_keys(bytes([11, 5]))),
              {(e.EV_KEY, code, value) for code in (e.KEY_A, e.KEY_1, e.KEY_LEFT, e.KEY_LEFTSHIFT)
               for value in (0, 1)})
+
+    for mode, codes in (("slides", (e.KEY_PAGEUP, e.KEY_PAGEDOWN, e.KEY_B, e.KEY_ESC)),
+                        ("media", (e.KEY_NEXTSONG, e.KEY_PREVIOUSSONG, e.KEY_PLAYPAUSE, e.KEY_STOPCD))):
+        readback(lambda: LinuxButtons(mode), "PocketBridge " + mode.capitalize(),
+                 lambda d: d.type_keys([(key, False) for key in BUTTONS[mode].values()]),
+                 {(e.EV_KEY, code, value) for code in codes for value in (0, 1)})

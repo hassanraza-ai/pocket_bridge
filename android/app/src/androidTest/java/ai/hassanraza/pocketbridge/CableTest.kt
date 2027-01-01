@@ -187,6 +187,10 @@ class CableTest {
                 onView(withText("Use front camera")).check(matches(isNotChecked()))
                 onView(withText("Start sharing")).perform(click())
                 awaitStatus("Camera 720p")
+                onView(withText("Show desk view")).perform(scrollTo(), click())
+                onView(withContentDescription("Linux call health")).perform(scrollTo())
+                awaitStatus("Output unavailable")
+                onView(withText("Hide desk view")).perform(scrollTo(), click())
                 Thread.sleep(5500)
                 onView(withText("Rotate")).perform(scrollTo(), click())
                 onView(withText("Crop · 1×")).perform(scrollTo(), click())
@@ -216,6 +220,26 @@ class CableTest {
                 }
                 awaitStatus("Wi-Fi hotspot unknown")
                 Thread.sleep(650)
+                onView(withText("Stop sharing")).perform(click())
+                awaitStatus("Stopped")
+            }
+            return
+        }
+        if (args.getString("slides") == "yes") {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                scanDashboard(requireNotNull(args.getString("qr")), null)
+                awaitStatus("PC reachable")
+                onView(withText("Mouse & keyboard")).perform(scrollTo(), click())
+                onView(withText("Slide remote")).perform(scrollTo(), click())
+                onView(withText("Keyboard")).check(matches(isNotChecked()))
+                onView(withText("Touchpad")).check(matches(isNotChecked()))
+                onView(withText("Start sharing")).perform(click())
+                awaitStatus("Slide remote ready")
+                for (label in listOf("Next slide", "Previous slide", "Blank screen", "Exit show")) {
+                    onView(withText(label)).perform(scrollTo(), click())
+                    awaitStatus("$label · Key sent")
+                    Thread.sleep(280)
+                }
                 onView(withText("Stop sharing")).perform(click())
                 awaitStatus("Stopped")
             }

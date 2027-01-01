@@ -850,20 +850,28 @@ class Window(Gtk.ApplicationWindow):
             self.title_text.set_text("Live preview")
         if self.input_kind:
             name = {"touch": "touchpad", "game": "gamepad", "tablet": "drawing tablet",
-                    "keys": "keyboard", "remote": "mouse and keyboard"}[self.input_kind]
+                    "keys": "keyboard", "remote": "mouse and keyboard", "slides": "slide controls",
+                    "media": "media controls"}[self.input_kind]
             needs_kernel = (self.input_kind in ("tablet", "game") or not os.getenv("DISPLAY")
                             or os.getenv("XDG_SESSION_TYPE") == "wayland")
             available = not needs_kernel or os.access("/dev/uinput", os.W_OK)
             self.allow_input.set_label("Allow " + name)
             if self.permission == "active":
                 self.status.set_text("Input enabled")
-                self.detail.set_text(f"Phone {name} enabled. Stop sharing to revoke control immediately.")
+                self.detail.set_text("Controls follow focus. Keep your slide show focused. Stop to revoke."
+                                     if self.input_kind == "slides" else
+                                     f"Phone {name} enabled. Stop sharing to revoke control immediately.")
             elif not available:
                 self.allow_input.set_sensitive(False)
                 self.detail.set_text("Input requires access to /dev/uinput. Check desktop permissions, then reconnect.")
             else:
                 self.status.set_text("Permission needed")
-                if self.input_kind in ("remote", "keys"):
+                if self.input_kind == "slides":
+                    self.detail.set_text("Allow Page Down, Page Up, B and Escape in the focused app? "
+                                         "Focus the slide show before using the remote.")
+                elif self.input_kind == "media":
+                    self.detail.set_text("Allow only play/pause, previous, next and stop media keys?")
+                elif self.input_kind in ("remote", "keys"):
                     self.detail.set_text("This phone can type, use shortcuts and submit commands in any focused app. "
                                          "Approve only your own phone. Stop sharing to decline.")
                 else:

@@ -39,7 +39,7 @@ async def stream():
         await proc.wait()
 
 
-async def exercise(window=None, radios=False, document=False, parcel=None):
+async def exercise(window=None, radios=False, document=False, parcel=None, slides=False):
     local, child = socket.socketpair()
     try:
         proc = await asyncio.create_subprocess_exec("/usr/bin/pocketbridge", "--tether-interface",
@@ -68,7 +68,7 @@ async def exercise(window=None, radios=False, document=False, parcel=None):
         assert Image.open(io.BytesIO(png)).width > 100
         pair = subprocess.check_output(["zbarimg", "--quiet", "--raw", "-"], input=png).decode().strip()
         pair = pair.splitlines()[-1]
-        kind = "document" if document else "radios" if radios else "remote"
+        kind = "slides" if slides else "document" if document else "radios" if radios else "remote"
         inputs = (["-e", kind, "yes", "-e", "qr", data["qr"]] if document or radios or window is not None else
                   ["-e", "speaker", "yes", "-e", "pair", pair, "-e", "code", data["code"]])
         if parcel:
@@ -206,9 +206,9 @@ async def exercise(window=None, radios=False, document=False, parcel=None):
                         assert len(event["compare"]) == 6 and not event.get("code")
                         writer.write(b"pair-accept " + event["ticket"].encode() + b"\n")
                         await writer.drain()
-                    if event.get("input") == "remote":
+                    if event.get("input") == kind:
                         assert len(event["permission"]) == 24
-                        writer.write(b"allow-input remote " + event["permission"].encode() + b"\n")
+                        writer.write(b"allow-input " + kind.encode() + b" " + event["permission"].encode() + b"\n")
                         await writer.drain()
                         break
             permit = asyncio.create_task(authorize())
@@ -303,6 +303,13 @@ def main():
                 entry.event_generate("<Motion>", warp=True, x=120, y=50)
                 window.update()
                 try:
+                    keys = []
+                    entry.bind("<KeyPress>", lambda ev: keys.append(ev.keysym))
+                    asyncio.run(exercise(window, slides=True))
+                    assert keys == ["Next", "Prior", "b", "Escape"], "Unexpected slide keys"
+                    print("Verified four approved slide keys with no typing grant", flush=True)
+                    entry.unbind("<KeyPress>")
+                    entry.delete(0, "end")
                     asyncio.run(exercise(window))
                     assert clicks == [True], "Tap did not click the test entry exactly once"
                     assert submitted == [True], "Text or explicit Enter did not reach the test entry"

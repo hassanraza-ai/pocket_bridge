@@ -76,3 +76,31 @@ class Control(unittest.IsolatedAsyncioTestCase):
         remote.revoke()
         device.apply.assert_called_with(5,0,0)
         device.close.assert_called_once()
+
+
+class LimitedButtons(unittest.TestCase):
+    def test_button_grants_are_separate(self):
+        from unittest.mock import patch
+        for mode, valid, other, key in (("slides", 0, 16, "Page_Down"), ("media", 16, 0, "PlayPause")):
+            backend = Mock()
+            remote = Remote(lambda: backend)
+            self.assertTrue(remote.ask(mode))
+            stale = remote.nonce
+            with self.assertRaises(ValueError):
+                remote.dispatch(bytes([14, valid]))
+            self.assertFalse(remote.approve(self, "wrong"))
+            self.assertTrue(remote.approve(self, stale))
+            for packet in (bytes([14, other]), bytes([14, 99]), bytes([14, valid, 0]), b"\x0b\x00a",
+                           bytes([4, 0, 0, 1])):
+                with self.assertRaises(ValueError):
+                    remote.dispatch(packet)
+            with patch("remote_input.time.monotonic", return_value=5):
+                remote.dispatch(bytes([14, valid]))
+                with self.assertRaises(ValueError):
+                    remote.dispatch(bytes([14, valid]))
+            backend.keyboard.type_keys.assert_called_once_with([(key, False)])
+            remote.revoke()
+            self.assertFalse(remote.approve(self, stale))
+            with self.assertRaises(ValueError):
+                remote.dispatch(bytes([14, valid]))
+            backend.close.assert_called_once()

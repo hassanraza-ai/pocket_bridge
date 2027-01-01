@@ -154,7 +154,7 @@ class Panel:
                         continue
                     _, name, token = parts
                     grant = {"touch": s.pad, "game": s.game, "tablet": s.tablet}.get(name)
-                    if name in ("keys", "remote") and s.remote.mode == name:
+                    if name in ("keys", "remote", "slides", "media") and s.remote.mode == name:
                         grant = s.remote
                     try:
                         if grant and grant.approve(self, token):

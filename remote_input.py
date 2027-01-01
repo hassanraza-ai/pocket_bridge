@@ -8,6 +8,14 @@ SPECIAL = ("Enter", "BackSpace", "Tab", "Escape", "Left", "Right", "Up", "Down",
            "Delete", "Home", "End", "Page_Up", "Page_Down")
 SHORTCUTS = "acvxzf"
 MAX_TEXT = 96
+BUTTONS = {
+    "slides": {0: "Page_Down", 1: "Page_Up", 2: "b", 3: "Escape"},
+    "media": {16: "PlayPause", 17: "Previous", 18: "Next", 19: "Stop"},
+}
+MEDIA_SYMBOLS = {"PlayPause": 0x1008ff14, "Stop": 0x1008ff15,
+                 "Previous": 0x1008ff16, "Next": 0x1008ff17}
+BUTTON_CODES = {"Page_Down": "PAGEDOWN", "Page_Up": "PAGEUP", "b": "B", "Escape": "ESC",
+                "PlayPause": "PLAYPAUSE", "Previous": "PREVIOUSSONG", "Next": "NEXTSONG", "Stop": "STOPCD"}
 
 
 def parse_keys(packet):
@@ -59,8 +67,8 @@ class XKeyboard(Strokes):
             raise RuntimeError("XTEST unavailable")
 
     def resolve(self, name, ctrl):
-        symbol = ord(name) if len(name) == 1 else self.XK.string_to_keysym(
-            "Return" if name == "Enter" else name)
+        symbol = MEDIA_SYMBOLS.get(name) or (ord(name) if len(name) == 1 else self.XK.string_to_keysym(
+            "Return" if name == "Enter" else name))
         if not symbol:
             raise ValueError("No matching keysym")
         for code, level in self.d.keysym_to_keycodes(symbol):
@@ -129,6 +137,17 @@ class LinuxKeyboard(Strokes):
         self.device.close()
 
 
+class LinuxButtons(LinuxKeyboard):
+    """Advertise only the four keys approved for this session."""
+    def __init__(self, mode):
+        from evdev import UInput, ecodes as e
+        self.e = e
+        self.mapping = {key: (getattr(e, "KEY_" + BUTTON_CODES[key]), None)
+                        for key in BUTTONS[mode].values()}
+        self.device = UInput({e.EV_KEY: [code for code, _ in self.mapping.values()]},
+                             name="PocketBridge " + mode.capitalize())
+
+
 class DesktopInput:
     def __init__(self, keyboard, pointer):
         self.keyboard = keyboard()
@@ -158,7 +177,7 @@ class Remote(Touchpad):
         self.start = self.spent = 0
 
     def ask(self, mode):
-        if mode not in ("remote", "keys") or not self.request():
+        if mode not in ("remote", "keys", "slides", "media") or not self.request():
             return False
         self.allow_drag = True
         self.mode = mode
@@ -167,6 +186,16 @@ class Remote(Touchpad):
     def dispatch(self, packet):
         if not self.backend:
             raise ValueError("Typing requires approval")
+        if self.mode in BUTTONS:
+            allowed = BUTTONS[self.mode]
+            if len(packet) != 2 or packet[0] != 14 or packet[1] not in allowed:
+                raise ValueError("Not a button in this mode")
+            now = time.monotonic()
+            if now - self.last_button < .12:
+                raise ValueError("Control rate exceeded")
+            self.last_button = now
+            self.backend.keyboard.type_keys([(allowed[packet[1]], False)])
+            return
         if packet[:1] == b"\x04" and self.mode == "remote":
             return super().dispatch(packet)
         keys = parse_keys(packet)

@@ -112,7 +112,7 @@ class Link(
     private var controllerReady: (() -> Unit)? = null
 
     internal fun requestController(kind: String, ready: () -> Unit) {
-        if (!paired || ended.get() || mode != null || kind !in listOf("game", "tablet", "keys", "remote")) return
+        if (!paired || ended.get() || mode != null || kind !in listOf("game", "tablet", "keys", "remote", "slides", "media")) return
         mode = kind
         controllerReady = ready
         if (socket?.send("$kind:request") != true) fail("Control request failed")
@@ -132,10 +132,32 @@ class Link(
         }
     }
 
+    var deskProtocol = false
+        private set
+    var health: ((Int, Int) -> Unit)? = null
+    fun checkDesk() {
+        if (deskProtocol && paired && !ended.get()) socket?.send("desk:check")
+    }
+
+    var buttonProtocol = false
+        private set
+    private var lastButton = -200L
+
+    fun button(id: Int, done: () -> Unit): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!approved || ended.get() || delivered != null || now - lastButton < 200) return false
+        if (!(mode == "slides" && id in 0..3 || mode == "media" && id in 16..19)) return false
+        if (socket?.send(byteArrayOf(14, id.toByte()).toByteString()) != true) return false
+        lastButton = now
+        delivered = done
+        handler.postDelayed(inputTimeout, 3000)
+        return true
+    }
+
     var inputProtocol = false
         private set
     private var delivered: (() -> Unit)? = null
-    private val inputTimeout = Runnable { fail("Keyboard response lost. Check the PC before retrying.") }
+    private val inputTimeout = Runnable { fail("Input response lost. Check the PC before retrying.") }
 
     fun pointer(packet: ByteArray) {
         if (!granted && !(approved && mode == "remote")) return
@@ -213,6 +235,8 @@ class Link(
 
     override fun onOpen(webSocket: WebSocket, response: Response) {
         handler.post {
+            deskProtocol = response.header("X-PocketBridge-Desk") == "1"
+            buttonProtocol = response.header("X-PocketBridge-Buttons") == "1"
             inputProtocol = response.header("X-PocketBridge-Input") == "1"
             parcelProtocol = response.header("X-PocketBridge-Parcel") == "1"
             displayProtocol = response.header("X-PocketBridge-Screen") == "1"
@@ -247,6 +271,10 @@ class Link(
                     ready()
                 }
                 text == "pong" && paired -> arm()
+                paired && deskProtocol && text.matches(Regex("desk:-?[0-9]{1,3},-?[0-9]{1,3}")) -> {
+                    val values = text.substringAfter(':').split(',')
+                    health?.invoke(values[0].toInt(), values[1].toInt())
+                }
                 paired && exchange != null && text.startsWith("parcel:") && text.length <= 2055 ->
                     exchange?.command(text.substring(7))
                 paired && display != null && text == "screen:unsupported" ->
@@ -257,7 +285,8 @@ class Link(
                     fail("Display stopped. Check the Sway layout or try Compact.")
                 paired && radioCommand != null && text.matches(Regex("radios:(scan|read:[a-f0-9]{16})")) ->
                     radioCommand?.invoke(text.removePrefix("radios:"))
-                text == "keys:sent" && delivered != null -> {
+                delivered != null && (text == "keys:sent" && mode in listOf("remote", "keys") ||
+                    text == "buttons:sent" && mode in listOf("slides", "media")) -> {
                     handler.removeCallbacks(inputTimeout)
                     val action = delivered
                     delivered = null
@@ -286,6 +315,7 @@ class Link(
 
     override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
         fail(when {
+            mode in listOf("slides", "media") && delivered != null -> "Remote stopped. Check the focused app."
             delivered != null -> "Typing interrupted. Check the PC layout and Caps Lock before retrying."
             exchange != null && code !in listOf(1000, 1001) -> "Transfer stopped. Check the file or destination."
             code == 4001 -> "Pairing cancelled or expired. Scan the new QR on your PC."
@@ -320,6 +350,7 @@ class Link(
     fun stop() {
         if (!ended.compareAndSet(false, true)) return
         awaitingSpeaker = null
+        health = null
         exchange?.stop()
         exchange = null
         display = null

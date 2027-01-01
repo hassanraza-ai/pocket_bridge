@@ -126,7 +126,7 @@ class Receiver:
             pass
 
     def approve_input(self, kind, token):
-        if self.sock and kind in ("touch", "game", "tablet", "keys", "remote") and token and len(token) == 24:
+        if self.sock and kind in ("touch", "game", "tablet", "keys", "remote", "slides", "media") and token and len(token) == 24:
             try:
                 self.sock.sendall(f"allow-input {kind} {token}\n".encode("ascii"))
             except OSError:

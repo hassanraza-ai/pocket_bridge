@@ -25,7 +25,7 @@ from PIL import Image
 from outputs import DeviceQueues, Outputs
 from usb_link import Cable, CableError
 from touchpad import Touchpad
-from remote_input import Remote, DesktopInput, LinuxKeyboard, XKeyboard
+from remote_input import Remote, DesktopInput, LinuxKeyboard, XKeyboard, LinuxButtons, BUTTONS
 from tablet import Tablet, LinuxTablet
 from gamepad import Gamepad, LinuxGamepad, WindowsGamepad
 from transfer import Relay
@@ -212,6 +212,8 @@ class Session:
         ws = web.WebSocketResponse(max_msg_size=MAX_FRAME + 2, heartbeat=10, compress=False,
                                    timeout=2)
         if self.invitations:
+            ws.headers["X-PocketBridge-Desk"] = "1"
+            ws.headers["X-PocketBridge-Buttons"] = "1"
             ws.headers["X-PocketBridge-Parcel"] = "1"
             ws.headers["X-PocketBridge-Screen"] = "1"
             ws.headers["X-PocketBridge-Radios"] = "1"
@@ -277,6 +279,7 @@ class Session:
             await ws.send_str("ready")
             video_size = None
             first_payload = True
+            desk = None
             while True:
                 msg = await ws.receive(timeout=15)
                 if msg.type in (WSMsgType.CLOSE, WSMsgType.CLOSED, WSMsgType.ERROR):
@@ -339,8 +342,44 @@ class Session:
                         and "video" in self.expected and (first_payload or self.document is not None)):
                     self.document = msg.data[9:]
                     continue
-                if msg.type == WSMsgType.TEXT and msg.data in ("keys:request", "remote:request"):
+                if (self.invitations and self.expected and msg.type == WSMsgType.TEXT
+                        and msg.data == "desk:check"):
+                    now = time.monotonic()
+                    if desk and now - desk[0] < .5:
+                        return await close(ws, 1008)
+                    delivered = self.outputs.delivered.copy()
+                    rates = []
+                    for i, key in enumerate(("video", "audio")):
+                        if key not in self.expected:
+                            rate = -4
+                        elif key in self.outputs.failed:
+                            rate = -2
+                        elif not self.outputs.backend.enabled[i]:
+                            rate = -1
+                        elif desk is None or now - desk[0] > 6:
+                            rate = -3
+                        else:
+                            rate = min(999, max(0, round((delivered[key] - desk[1][key]) / (now - desk[0]))))
+                        rates.append(str(rate))
+                    desk = now, delivered
+                    await ws.send_str("desk:" + ",".join(rates))
+                    continue
+                if self.remote.mode in BUTTONS:
+                    if msg.type != WSMsgType.BINARY or self.remote.owner is None:
+                        return await close(ws, 1008)
+                    try:
+                        self.remote.dispatch(msg.data)
+                    except ValueError:
+                        return await close(ws, 1007)
+                    except Exception:
+                        return await close(ws, 1011)
+                    await ws.send_str("buttons:sent")
+                    continue
+                if msg.type == WSMsgType.TEXT and msg.data in (
+                        "keys:request", "remote:request", "slides:request", "media:request"):
                     mode = msg.data.split(":")[0]
+                    if mode in BUTTONS and (not self.invitations or self.expected):
+                        return await close(ws, 1008)
                     if (not first_payload or self.game.requested or self.tablet.requested
                             or self.display_id or not self.remote.ask(mode)):
                         await ws.send_str(mode + ":off")
@@ -730,6 +769,8 @@ async def main(args, link=None):
                                               or not os.getenv("DISPLAY")) else Pointer
         def open_remote():
             keys = LinuxKeyboard if session.pad.factory is LinuxPointer else XKeyboard
+            if keys is LinuxKeyboard and session.remote.mode in BUTTONS:
+                return DesktopInput(lambda: LinuxButtons(session.remote.mode), None)
             return DesktopInput(keys, session.pad.factory if session.remote.mode == "remote" else None)
         session.remote.factory = open_remote
         session.game.factory = LinuxGamepad
