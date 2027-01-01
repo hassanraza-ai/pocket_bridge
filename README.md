@@ -1,6 +1,6 @@
 # PocketBridge
 
-Use a phone's camera, microphone and motion sensors on a computer over an existing USB tether or local network. No cloud relay. **Experimental developer preview.** This is a Python desktop receiver with two browser interfaces. See [test evidence](PROGRESS.md) and [cross-platform plan](ROADMAP.md).
+Use a phone's camera, microphone and motion sensors on a computer over an existing USB tether or local network. No cloud relay. **Experimental developer preview.** This is a Python desktop receiver with two browser interfaces. See [test evidence](PROGRESS.md), [phone testing checklist](HARDWARE.md) and [cross-platform plan](ROADMAP.md).
 
 | Component | Current scope |
 |---|---|
