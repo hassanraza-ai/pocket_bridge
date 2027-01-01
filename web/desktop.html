@@ -19,6 +19,7 @@
       <code id="code"></code>
       <small>Single use · Changes every five minutes</small>
     </section>
+    <button id="stop" hidden>Stop sharing</button>
     <section id="consent" hidden>
       <strong id="prompt"></strong>
       <p>This lets the paired phone move, scroll and click anywhere on this computer.</p>
@@ -37,8 +38,17 @@
       <label>Microphone <meter id="level" min="0" max="1" value="0"></meter></label>
       <label>Acceleration incl. gravity · m/s² <output id="acc">—</output></label>
       <label>Rotation · °/s <output id="rot">—</output></label>
+      <div id="traces" hidden>
+        <label for="traceMode">Last 5 seconds
+          <select id="traceMode">
+            <option value="1">Acceleration · m/s²</option>
+            <option value="4">Rotation · °/s</option>
+          </select>
+        </label>
+        <canvas id="plot" width="960" height="240" aria-label="Recent motion readings"></canvas>
+        <div class="legend"><span id="axis0">X</span><span id="axis1">Y</span><span id="axis2">Z</span><small id="range"></small></div>
+      </div>
     </section>
-    <button id="stop" hidden>Stop sharing</button>
     <footer>Local session · No cloud relay</footer>
   </main>
 </body>

@@ -64,3 +64,7 @@ Android now includes the same touchpad controls and protocol. A separate CI work
 ## Foreground readings
 
 Optional location and battery sharing for browser and Android clients. Approximate mode reduces precision on the phone before transmission. Session cleanup, validation and exclusion from the motion-only feed are covered by receiver tests. Physical accuracy and sensor availability remain unverified.
+
+[Touchpad browser checks](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53073099625/job/164344946113), [Android packet tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53073193083) and [isolated X11 movement, clicks and scrolling](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53073267074) passed. No physical pointer was used.
+
+The dashboard now has a five-second motion trace with selectable axes, automatic scaling, gap handling and cleanup.

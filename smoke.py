@@ -84,6 +84,9 @@ async def run():
             await sender.evaluate("""window.dispatchEvent(new DeviceMotionEvent('devicemotion',
                 {accelerationIncludingGravity: {x: 1, y: 2, z: 3}}))""")
             await expect(desktop.locator("#acc")).to_contain_text("3.00")
+            await expect(desktop.locator("#plot")).to_be_visible()
+            await desktop.select_option("#traceMode", "4")
+            await expect(desktop.locator("#axis0")).to_have_text("Alpha")
             await expect(sender.locator("#stop")).to_be_in_viewport()
             await expect(sender.locator("#settings")).to_be_hidden()
             await sender.evaluate("window.captured = document.querySelector('video').srcObject.getTracks()")
@@ -92,6 +95,7 @@ async def run():
             await expect(sender.locator("#start")).to_be_visible()
             await expect(desktop.locator("#pair")).to_be_visible()
             assert await sender.evaluate("captured.every(t => t.readyState === 'ended')")
+            await expect(desktop.locator("#plot")).to_be_hidden()
             await sender.fill("#code", await desktop.inner_text("#code"))
             await sender.uncheck("#motion")
             await sender.uncheck("#mic")

@@ -30,3 +30,12 @@ footer { text-align: center; padding: 18px }
 .padButtons button { margin: 0; color: white; background: #2b435a }
 #deny { background: #ffa99d; color: #47170f }
 #consent, #pad { margin-bottom: 16px }
+#live, #consent { margin-top: 16px }
+#plot { display: block; width: 100%; height: 140px; background: #0d1926; border-radius: 8px }
+#traceMode { width: auto; margin-left: auto; padding: 6px 8px }
+.legend { display: flex; align-items: center; gap: 18px; margin-top: 10px }
+.legend span { font-weight: 700; letter-spacing: normal }
+#axis0 { color: #72e6c3 }
+#axis1 { color: #ffbd79 }
+#axis2 { color: #a9b9ff }
+#range { margin-left: auto }

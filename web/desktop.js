@@ -34,6 +34,7 @@ function showReading(id, text) {
 }
 
 function clearPreview() {
+  clearTraces();
   clearReading("location");
   clearReading("battery");
   URL.revokeObjectURL(frame);
@@ -84,6 +85,9 @@ socket.onmessage = ({ data }) => {
   }
   if (event.motion) {
     motionCount++;
+    if (historyPoints.length === 512) historyPoints.shift();
+    historyPoints.push({ time: performance.now(), values: event.motion });
+    $("traces").hidden = false;
     $("acc").textContent = axes(event.motion.slice(1, 4));
     $("rot").textContent = axes(event.motion.slice(4));
   }
@@ -101,3 +105,58 @@ $("allow").onclick = () => {
   if (request) socket.send("touch:allow:" + request);
 };
 $("deny").onclick = () => socket.send("touch:deny");
+
+// Use reception time for the horizontal axis. Phone timestamps use another clock.
+const historyPoints = [];
+const plot = $("plot");
+const ctx = plot.getContext("2d");
+const colors = ["#72e6c3", "#ffbd79", "#a9b9ff"];
+
+function clearTraces() {
+  historyPoints.length = 0;
+  $("traces").hidden = true;
+  $("acc").textContent = $("rot").textContent = "—";
+  ctx.clearRect(0, 0, plot.width, plot.height);
+}
+
+function drawTraces() {
+  if (!historyPoints.length) return;
+  const now = performance.now();
+  while (historyPoints.length && now - historyPoints[0].time > 5000) historyPoints.shift();
+  if (!historyPoints.length) return clearTraces();
+  const offset = Number($("traceMode").value);
+  const labels = offset === 1 ? ["X", "Y", "Z"] : ["Alpha", "Beta", "Gamma"];
+  const { width, height } = plot;
+  let bound = offset === 1 ? 12 : 90;
+  for (const point of historyPoints) {
+    for (let i = 0; i < 3; ++i) {
+      bound = Math.max(bound, Math.ceil(Math.abs(point.values[offset + i] ?? 0)));
+    }
+  }
+  $("range").textContent = "±" + bound + (offset === 1 ? " m/s²" : " °/s");
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#314158";
+  ctx.fillRect(0, height / 2, width, 2);
+  for (let i = 1; i <= 4; i++) ctx.fillRect(i * width / 5, 0, 2, height);
+  for (let i = 0; i < 3; ++i) {
+    $("axis" + i).textContent = labels[i];
+    ctx.strokeStyle = colors[i];
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    let lastTime = -Infinity;
+    for (const { time, values } of historyPoints) {
+      const value = values[offset + i];
+      if (value === null) {
+        lastTime = -Infinity;
+        continue;
+      }
+      const x = width * (1 - (now - time) / 5000);
+      const y = height * (0.5 - 0.46 * value / bound);
+      if (time - lastTime > 250) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+      lastTime = time;
+    }
+    ctx.stroke();
+  }
+}
+setInterval(drawTraces, 100);

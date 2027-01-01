@@ -100,3 +100,5 @@ The Android app and compatible phone browsers can share either reading independe
 The dashboard displays the latest readings for up to 60 seconds and clears them on disconnect. PocketBridge does not save a location history or send coordinates to a map service. Anyone with dashboard access on this PC can see the readings while active. Neither reading enters the motion API.
 
 Type 5 carries a JSON array of latitude, longitude and horizontal accuracy in meters. Type 6 carries a percentage byte followed by a charging flag (0 or 1). Battery updates run every 15 seconds on supported phones.
+
+The motion graph shows the last five seconds of readings received by the dashboard. Switch between acceleration (X, Y, Z) and rotation (alpha, beta, gamma). The vertical scale adjusts to the signal, breaks represent unavailable axes or gaps over 250 ms, and stopping clears the in-memory trace.
