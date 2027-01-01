@@ -72,3 +72,5 @@ The dashboard now has a five-second motion trace with selectable axes, automatic
 ## iPhone client
 
 The SwiftUI source and project specification cover foreground video, microphone and motion with scanned certificate verification. SDK type checking and protocol tests are tracked separately from device tests. No iOS distribution artifacts were created.
+
+[The iPhone SDK type check](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53074715918/job/164350217751) passed for the initial native Swift sources. [Android JVM checks](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53074818470/job/164350546684) passed with manual pairing support. The manual address includes the public certificate fingerprint and excludes the one-use pairing code. The receiver clears the field after pairing. Neither app has been exercised on physical hardware.
