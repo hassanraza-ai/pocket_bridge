@@ -1,0 +1,64 @@
+# PocketBridge
+
+Use a phone's camera, microphone and motion sensors on a computer over an existing USB tether or local network. No cloud relay. **Experimental developer preview.** This is a Python desktop receiver with two browser interfaces. See [test evidence](PROGRESS.md) and [cross-platform plan](ROADMAP.md).
+
+| Component | Current scope |
+|---|---|
+| Phone | Foreground HTTPS tab targeting Android Chrome and iOS Safari. Browser support and permissions determine available features. |
+| Desktop | Local dashboard targeting Linux, Windows and macOS. Shows video, microphone peak and six motion axes. |
+| Virtual webcam | Optional [pyvirtualcam](https://github.com/letmaik/pyvirtualcam) adapter. Requires an installed backend. |
+| Virtual microphone | Optional Linux adapter using pactl and pacat via PulseAudio or pipewire-pulse. Windows and macOS audio routing is pending. |
+
+## Try the preview
+
+1. Enable USB tethering on the phone or join a trusted local network. Find the **PC's IPv4 address on that connection** using `ip -br addr` on Linux, `ipconfig` on Windows or Network settings on macOS. Do not use the phone's gateway address. Verify that internet access works before starting.
+2. Create a Python 3.12 environment in the repository.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+On Windows PowerShell use `py -3.12 -m venv .venv` and `.\.venv\Scripts\Activate.ps1`.
+
+3. Provide a certificate and private key in PEM format for the selected IP. The phone must trust the certificate for [camera and microphone capture](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). For a development setup on your own devices, follow [mkcert's mobile instructions](https://github.com/FiloSottile/mkcert#mobile-devices). Substitute your PC address throughout.
+
+```sh
+mkcert -install
+mkcert -cert-file pc.pem -key-file pc-key.pem 192.168.42.10
+mkcert -CAROOT
+```
+
+Installing a CA grants broad trust. Only install your own CA on devices you control. Transfer only the public `rootCA.pem` from the printed directory to the phone over a trusted channel. Keep both private keys secret. Remove test CA trust after testing. If your address changes, issue a new server certificate. Do not bypass certificate warnings.
+
+4. Run the receiver and open **http://127.0.0.1:8765** on the computer.
+
+```sh
+python bridge.py --bind 192.168.42.10 --cert pc.pem --key pc-key.pem
+```
+
+5. On the phone open the HTTPS address shown on the desktop. Enter the one-use code, select features and tap **Start sharing**. Keep the phone tab visible. Either side can stop sharing. Refresh the desktop page if the receiver restarts. Closing the desktop tab alone leaves the receiver running. Use Ctrl+C to exit.
+6. Check that you can browse the internet on the PC during capture. If the phone cannot reach the address, check TCP 8443 on the selected private interface, local network permissions and tether isolation. Try a trusted Wi-Fi LAN if necessary. Never forward this port to the internet.
+
+## Make devices available to other apps
+
+- **Camera** — Install `python -m pip install -r requirements-camera.txt`. On Linux install [v4l2loopback](https://github.com/v4l2loopback/v4l2loopback) for your kernel. On a fresh test system with the module unloaded, an administrator can run `sudo modprobe v4l2loopback exclusive_caps=1 card_label=PocketBridge`. On Windows/macOS follow pyvirtualcam's compatible OBS virtual camera setup. Leave OBS's own camera output off. Add `--camera` to the receiver command and start phone video before selecting the virtual camera in a second application.
+- **Microphone on Linux** — Check that `pactl info` and `pacat --version` work in your desktop session. Add `--mic`, enable the phone microphone and select PocketBridge as the recording source. Avoid routing desktop audio to the temporary sink. The adapter removes its modules on normal disconnect.
+- Combine both flags to test a call. Run the receiver as your normal user. If an adapter fails, check terminal diagnostics, fix the backend and restart. Preview works without drivers.
+
+## Protocol and limits
+
+The phone opens WSS at `/ws` and sends the 16 hex digit code as the first text message within 10 seconds. The receiver answers `ready`. One sender per process. The code rotates after 5 minutes idle or on disconnect. The client sends `ping` every five seconds. Each binary message starts with a type byte.
+
+| Byte | Payload |
+|---|---|
+| 1 | 640 × 480 JPEG up to 512 KiB, target 15 fps |
+| 2 | 960 signed little-endian 16-bit mono samples at 48 kHz |
+| 3 | JSON array of monotonic milliseconds, acceleration including gravity x/y/z in m/s² and rotation alpha/beta/gamma in degrees/s. Missing axes are null. |
+
+The loopback dashboard uses a separate socket. It receives JPEGs and JSON events for pairing, peak level and motion. Any local process with access to loopback can potentially view or control this session. Use a trusted single-user PC. No persistence or recording by the receiver. This prototype has no production DoS protection, A/V drift correction, native background capture or automatic driver installation.
+
+## Development
+
+Run `python -m unittest -v`. The optional Chromium smoke test uses fake media. Install Playwright and Chromium, then run `python smoke.py test.crt test.key` with a disposable loopback test certificate. See [the roadmap](ROADMAP.md) for physical acceptance criteria.

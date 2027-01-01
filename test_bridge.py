@@ -1,0 +1,122 @@
+import asyncio
+import io
+import json
+import unittest
+from unittest.mock import AsyncMock, patch
+
+from aiohttp import WSMsgType, WSServerHandshakeError
+from aiohttp.test_utils import TestClient, TestServer
+from PIL import Image
+
+from bridge import Session, app, decode
+from outputs import Outputs
+
+PHONE = "https://192.168.1.10:8443"
+LOCAL = "http://127.0.0.1:8765"
+
+
+def headers(origin):
+    return {"Host": origin.split("//")[1], "Origin": origin}
+
+
+def frame(size=(640, 480)):
+    buf = io.BytesIO()
+    Image.new("RGB", size, "green").save(buf, "JPEG")
+    return b"\x01" + buf.getvalue()
+
+
+class Validation(unittest.TestCase):
+    def test_bad_packets(self):
+        for data in [b"", b"\x01bad", frame((32, 32)), b"\x02short",
+                     b"\x03[0,1,2,3,4,5,NaN]", b"\x03[0,true,2,3,4,5,6]",
+                     b"\x03{}", b"\x04"]:
+            with self.subTest(packet=data[:10]), self.assertRaises((ValueError, OSError)):
+                decode(data)
+
+
+class Stream(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.out = AsyncMock()
+        self.session = Session(self.out, PHONE)
+        self.clients = {}
+        for origin in (PHONE, LOCAL):
+            client = TestClient(TestServer(app(self.session, origin, origin == PHONE)))
+            self.addAsyncCleanup(client.close)
+            await client.start_server()
+            self.clients[origin] = client
+
+    async def connect(self, origin, code=None):
+        ws = await self.clients[origin].ws_connect("/ws", headers=headers(origin))
+        if code is not None:
+            await ws.send_str(code)
+        return ws
+
+    async def test_pages_separated(self):
+        for origin, expected, forbidden in [(PHONE, "phone", "desktop"), (LOCAL, "desktop", "phone")]:
+            client = self.clients[origin]
+            page = await client.get("/", headers=headers(origin))
+            self.assertIn(expected + ".js", await page.text())
+            self.assertNotIn(self.session.code, await page.text())
+            other = await client.get("/" + forbidden + ".js", headers=headers(origin))
+            self.assertEqual(other.status, 404)
+
+    async def test_host_and_origin(self):
+        for bad in [{"Host": "example.org"}, {"Origin": "https://example.org"}]:
+            with self.assertRaises(WSServerHandshakeError) as error:
+                await self.clients[LOCAL].ws_connect("/ws", headers=headers(LOCAL) | bad)
+            self.assertEqual(error.exception.status, 403)
+
+    async def test_pairing(self):
+        code = self.session.code
+        for value in ["no", "ø", code]:
+            if value == code:
+                self.session.expires = 0
+            ws = await self.connect(PHONE, value)
+            self.assertEqual((await ws.receive(timeout=2)).data, 1008)
+        self.assertIsNone(self.session.sender)
+
+    async def test_media_and_stop(self):
+        viewer = await self.connect(LOCAL)
+        code = (await viewer.receive_json(timeout=2))["code"]
+        phone = await self.connect(PHONE, code)
+        self.assertEqual(await phone.receive_str(timeout=2), "ready")
+        self.assertIsNone((await viewer.receive_json(timeout=2))["code"])
+        second = await self.connect(PHONE, code)
+        self.assertEqual((await second.receive(timeout=2)).data, 1008)
+        packet = frame()
+        await phone.send_bytes(packet)
+        self.assertEqual(await viewer.receive_bytes(timeout=2), packet[1:])
+        self.out.video.assert_awaited_once()
+        pcm = b"\x00\x40" * 960
+        await phone.send_bytes(b"\x02" + pcm)
+        self.assertEqual(await viewer.receive_json(timeout=2), {"peak": 0.5})
+        self.out.audio.assert_awaited_once_with(pcm)
+        motion = [100, 0, 0, 9.81, None, None, None]
+        await phone.send_bytes(b"\x03" + json.dumps(motion).encode())
+        self.assertEqual(await viewer.receive_json(timeout=2), {"motion": motion})
+        await viewer.send_str("stop")
+        self.assertEqual((await phone.receive(timeout=2)).type, WSMsgType.CLOSE)
+        self.assertNotEqual((await viewer.receive_json(timeout=2))["code"], code)
+        self.out.stop.assert_awaited_once()
+        replay = await self.connect(PHONE, code)
+        self.assertEqual((await replay.receive(timeout=2)).data, 1008)
+
+    async def test_disconnect_and_repair(self):
+        first = await self.connect(PHONE, self.session.code)
+        await first.receive_str(timeout=2)
+        await first.close()
+        async with asyncio.timeout(2):
+            while self.session.sender is not None:
+                await asyncio.sleep(.01)
+        second = await self.connect(PHONE, self.session.code)
+        self.assertEqual(await second.receive_str(timeout=2), "ready")
+        await second.send_bytes(b"bad")
+        self.assertEqual((await second.receive(timeout=2)).data, 1007)
+
+    async def test_audio_cleanup(self):
+        with patch("outputs.pulse", side_effect=["42", OSError(), ""]) as pulse:
+            outputs = Outputs()
+            outputs.use_mic = True
+            await outputs.audio(bytes(1920))
+            pulse.assert_called_with("unload-module", "42")
+            self.assertFalse(outputs.use_mic)

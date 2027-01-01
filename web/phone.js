@@ -1,0 +1,136 @@
+const $ = id => document.getElementById(id);
+const statusText = text => { $("status").textContent = text; };
+const preview = $("preview");
+let current;
+
+function stop(reason) {
+  const s = current;
+  if (!s) return;
+  current = null;
+  clearInterval(s.frames);
+  clearInterval(s.keepalive);
+  if (s.sensor) window.removeEventListener("devicemotion", s.sensor);
+  s.stream?.getTracks().forEach(track => track.stop());
+  s.context?.close();
+  s.socket?.close();
+  preview.srcObject = null;
+  preview.hidden = true;
+  $("settings").disabled = $("start").hidden = false;
+  $("stop").hidden = true;
+  statusText(reason);
+}
+
+function send(s, kind, payload) {
+  if (s === current && s.socket.readyState === WebSocket.OPEN &&
+      s.socket.bufferedAmount < 128 * 1024) {
+    s.socket.send(new Blob([new Uint8Array([kind]), payload]));
+  }
+}
+
+async function camera(s) {
+  preview.srcObject = s.stream;
+  preview.hidden = false;
+  await preview.play();
+  if (current !== s) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = 640;
+  canvas.height = 480;
+  const ctx = canvas.getContext("2d");
+  let busy = false;
+  s.frames = setInterval(() => {
+    const w = preview.videoWidth, h = preview.videoHeight;
+    if (busy || !w || !h || s.socket.bufferedAmount > 32768) return;
+    const scale = Math.min(640 / w, 480 / h);
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, 640, 480);
+    ctx.drawImage(preview, (640 - w * scale) / 2, (480 - h * scale) / 2,
+                  w * scale, h * scale);
+    busy = true;
+    canvas.toBlob(blob => {
+      busy = false;
+      if (blob) send(s, 1, blob);
+    }, "image/jpeg", 0.74);
+  }, 1000 / 15);
+}
+
+async function capture(s, video, audio, motion) {
+  if (motion) {
+    let last = -100;
+    s.sensor = e => {
+      const now = performance.now();
+      if (now - last < 20) return;
+      last = now;
+      const a = e.accelerationIncludingGravity, r = e.rotationRate;
+      send(s, 3, JSON.stringify([now, a?.x, a?.y, a?.z, r?.alpha, r?.beta, r?.gamma]));
+    };
+    window.addEventListener("devicemotion", s.sensor);
+  }
+  if (video || audio) {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: video && { facingMode: $("lens").value, width: 640, height: 480, frameRate: 15 },
+      audio: audio && { channelCount: 1 }
+    });
+    if (s !== current) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    s.stream = stream;
+    stream.getTracks().forEach(track => {
+      track.onended = () => { if (s === current) stop("Capture interrupted."); };
+    });
+    if (video) await camera(s);
+    if (audio && current === s) {
+      await s.context.audioWorklet.addModule("/pcm.js");
+      if (s !== current) return;
+      const pcm = new AudioWorkletNode(s.context, "pcm", { numberOfOutputs: 0 });
+      pcm.port.onmessage = e => send(s, 2, e.data);
+      s.context.createMediaStreamSource(stream).connect(pcm);
+      s.pcm = pcm;
+    }
+  }
+  if (s === current) statusText("Sharing with your computer");
+}
+
+$("start").onclick = async () => {
+  const code = $("code").value.replace(/\s/g, "").toLowerCase();
+  const video = $("camera").checked, audio = $("mic").checked, motion = $("motion").checked;
+  if (!/^[a-f0-9]{16}$/.test(code)) return statusText("Enter all 16 characters of the code.");
+  if (!video && !audio && !motion) return statusText("Choose at least one item.");
+  const s = current = {};
+  $("settings").disabled = $("start").hidden = true;
+  $("stop").hidden = false;
+  statusText("Connecting…");
+  try {
+    if (motion && !window.DeviceMotionEvent) throw Error("Motion sensors unavailable.");
+    const permission = motion && window.DeviceMotionEvent.requestPermission?.();
+    if (audio) s.context = new AudioContext({ sampleRate: 48000 });
+    const [decision] = await Promise.all([permission, s.context?.resume()]);
+    if (permission && decision !== "granted") throw Error("Motion access denied.");
+    if (s !== current) return;
+    const ws = s.socket = new WebSocket("wss://" + location.host + "/ws");
+    ws.onopen = () => { if (current === s) ws.send(code); };
+    ws.onmessage = async e => {
+      if (s !== current || e.data !== "ready" || s.keepalive) return;
+      $("code").value = "";
+      s.keepalive = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) ws.send("ping");
+      }, 5000);
+      try {
+        await capture(s, video, audio, motion);
+      } catch (err) {
+        if (s === current) stop("Capture failed. " + err.message);
+      }
+    };
+    ws.onclose = e => {
+      if (s === current) stop(e.code === 1008 ? "Check the current pairing code." : "Disconnected.");
+    };
+  } catch (err) {
+    if (current === s) stop(err.message);
+  }
+};
+
+$("stop").onclick = () => stop("Sharing stopped.");
+window.addEventListener("pagehide", () => stop("Sharing stopped."));
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stop("Sharing stopped while hidden.");
+});

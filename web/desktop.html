@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PocketBridge · Desktop</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/desktop.js"></script>
+</head>
+<body>
+  <main>
+    <header><b>PocketBridge</b><span>DESKTOP</span></header>
+    <p id="status" role="status">Connecting to receiver…</p>
+    <section id="pair" hidden>
+      <h1>Connect your phone</h1>
+      <p>Open this address on your phone and enter the code below.</p>
+      <strong id="url"></strong>
+      <code id="code"></code>
+      <small>Single use · Changes every five minutes</small>
+    </section>
+    <section id="live" hidden>
+      <img id="preview" alt="Phone camera" hidden>
+      <label>Microphone <meter id="level" min="0" max="1" value="0"></meter></label>
+      <label>Acceleration incl. gravity · m/s² <output id="acc">—</output></label>
+      <label>Rotation · °/s <output id="rot">—</output></label>
+    </section>
+    <button id="stop" hidden>Stop sharing</button>
+    <footer>Local session · No cloud relay</footer>
+  </main>
+</body>
+</html>

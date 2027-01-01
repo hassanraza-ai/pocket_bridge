@@ -1,0 +1,227 @@
+"""PocketBridge local receiver. The phone and the dashboard use separate listeners."""
+import argparse
+import asyncio
+import io
+import ipaddress
+import json
+import math
+from pathlib import Path
+import secrets
+import ssl
+import time
+
+from aiohttp import web, WSMsgType
+from PIL import Image
+
+from outputs import Outputs
+
+WEB = Path(__file__).parent / "web"
+MAX_FRAME = 512 * 1024
+PCM_BYTES = 1920  # 20 ms, mono signed 16-bit little endian at 48 kHz
+
+
+def decode(data):
+    if not data:
+        raise ValueError("empty packet")
+    kind, body = data[0], data[1:]
+    if kind == 1 and len(body) <= MAX_FRAME:
+        # Limit dimensions before decompressing or passing pixels to drivers.
+        with Image.open(io.BytesIO(body), formats=["JPEG"]) as image:
+            if image.size != (640, 480):
+                raise ValueError("invalid dimensions")
+            return "video", image.convert("RGB")
+    if kind == 2 and len(body) == PCM_BYTES:
+        return "audio", body
+    if kind == 3 and len(body) <= 512:
+        values = json.loads(body.decode("utf8"))
+        if (isinstance(values, list) and len(values) == 7
+                and type(values[0]) in (float, int) and values[0] >= 0
+                and all(v is None or (type(v) in (float, int) and abs(v) < 1e15
+                                      and math.isfinite(v)) for v in values)):
+            return "motion", values
+    raise ValueError("invalid packet")
+
+
+class Session:
+    def __init__(self, outputs, phone_url):
+        self.outputs = outputs
+        self.phone_url = phone_url
+        self.sender = None
+        self.viewers = set()
+        self.rotate()
+
+    def rotate(self):
+        self.code = secrets.token_hex(8)
+        self.expires = time.monotonic() + 300
+
+    def state(self):
+        if not self.sender and time.monotonic() >= self.expires:
+            self.rotate()
+        return json.dumps(dict(url=self.phone_url, code=None if self.sender else self.code))
+
+    def publish(self, packet):
+        for q in self.viewers:
+            if packet is None:
+                while not q.empty():
+                    q.get_nowait()
+            if q.full():
+                q.get_nowait()
+            q.put_nowait(packet)
+
+    async def receive(self, request):
+        ws = web.WebSocketResponse(max_msg_size=MAX_FRAME + 1, heartbeat=10, compress=False)
+        await ws.prepare(request)
+        try:
+            msg = await ws.receive(timeout=10)
+            if (msg.type != WSMsgType.TEXT or self.sender or time.monotonic() >= self.expires
+                    or not secrets.compare_digest(msg.data.encode(), self.code.encode())):
+                return await close(ws, 1008)
+            self.sender = ws
+            self.publish(None)
+            await ws.send_str("ready")
+            while True:
+                msg = await ws.receive(timeout=15)
+                if msg.type in (WSMsgType.CLOSE, WSMsgType.CLOSED, WSMsgType.ERROR):
+                    break
+                if msg.type == WSMsgType.TEXT and msg.data == "ping":
+                    continue
+                if msg.type != WSMsgType.BINARY:
+                    return await close(ws, 1003)
+                kind, value = await asyncio.to_thread(decode, msg.data)
+                if kind == "audio":
+                    await self.outputs.audio(value)
+                    peak = max(abs(int.from_bytes(value[i:i+2], "little", signed=True))
+                               for i in range(0, len(value), 2))
+                    self.publish(json.dumps(dict(peak=peak / 32768)))
+                elif kind == "motion":
+                    self.publish(json.dumps(dict(motion=value)))
+                else:
+                    await self.outputs.video(value)
+                    self.publish(msg.data[1:])
+        except (TimeoutError, ValueError, OSError, Image.DecompressionBombError, RecursionError):
+            return await close(ws, 1007)
+        finally:
+            if self.sender is ws:
+                try:
+                    await self.outputs.stop()
+                finally:
+                    self.sender = None
+                    self.rotate()
+                    self.publish(None)
+        return ws
+
+    async def watch(self, request):
+        if len(self.viewers) >= 4:
+            raise web.HTTPServiceUnavailable()
+        ws = web.WebSocketResponse(heartbeat=10, compress=False, max_msg_size=64)
+        await ws.prepare(request)
+        queue = asyncio.Queue(maxsize=16)
+        self.viewers.add(queue)
+
+        async def send():
+            last = self.state()
+            await ws.send_str(last)
+            while True:
+                try:
+                    packet = await asyncio.wait_for(queue.get(), 1)
+                except TimeoutError:
+                    packet = None
+                current = self.state()
+                if current != last:
+                    await ws.send_str(current)
+                    last = current
+                if packet is None:
+                    continue
+                if isinstance(packet, bytes):
+                    await ws.send_bytes(packet)
+                else:
+                    await ws.send_str(packet)
+
+        task = asyncio.create_task(send())
+        try:
+            async for msg in ws:
+                if msg.type == WSMsgType.TEXT and msg.data == "stop" and self.sender:
+                    await self.sender.close()
+        finally:
+            self.viewers.discard(queue)
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        return ws
+
+
+async def close(ws, code):
+    await ws.close(code=code)
+    return ws
+
+
+def app(session, origin, phone, assets=WEB):
+    @web.middleware
+    async def guard(request, handler):
+        if request.host != origin.split("://")[1]:
+            raise web.HTTPForbidden()
+        if request.path == "/ws" and request.headers.get("Origin") != origin:
+            raise web.HTTPForbidden()
+        return await handler(request)
+
+    site = web.Application(middlewares=[guard])
+    side = "phone" if phone else "desktop"
+
+    async def asset(request):
+        name = request.path[1:] or side + ".html"
+        headers = {
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'self'; img-src 'self' blob:; "
+                                       "media-src 'self' blob:; frame-ancestors 'none'; "
+                                       "base-uri 'none'; form-action 'none'; connect-src 'self' "
+                                       + origin.replace("http", "ws", 1),
+        }
+        return web.Response(body=(assets / name).read_bytes(), headers=headers,
+                            content_type={"html": "text/html", "css": "text/css",
+                                          "js": "text/javascript"}[name.split(".")[-1]])
+
+    for path in ["/", "/style.css", "/" + side + ".js"] + (["/pcm.js"] if phone else []):
+        site.router.add_get(path, asset)
+    site.router.add_get("/ws", session.receive if phone else session.watch)
+    return site
+
+
+async def main(args):
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
+    tls.load_cert_chain(args.cert, args.key)
+    url = f"https://{args.bind}:8443"
+    local = "http://127.0.0.1:8765"
+    session = Session(Outputs(args.camera, args.mic), url)
+    runners = []
+    try:
+        for host, port, context, origin in [(args.bind, 8443, tls, url),
+                                             ("127.0.0.1", 8765, None, local)]:
+            runner = web.AppRunner(app(session, origin, context is not None),
+                                   access_log=None, shutdown_timeout=2)
+            await runner.setup()
+            runners.append(runner)
+            await web.TCPSite(runner, host, port, ssl_context=context).start()
+        print(f"Open {local} on this computer. Press Ctrl+C to stop.", flush=True)
+        await asyncio.Event().wait()
+    finally:
+        for runner in runners:
+            await runner.cleanup()
+        await session.outputs.stop()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bind", required=True, type=ipaddress.IPv4Address)
+    parser.add_argument("--cert", required=True)
+    parser.add_argument("--key", required=True)
+    parser.add_argument("--camera", action="store_true", help="feed an installed virtual camera")
+    parser.add_argument("--mic", action="store_true", help="create a Linux Pulse-compatible source")
+    args = parser.parse_args()
+    if args.bind.is_unspecified or args.bind.is_multicast or not args.bind.is_private:
+        parser.error("choose the PC's private tether or LAN IPv4 address")
+    args.bind = str(args.bind)
+    try:
+        asyncio.run(main(args))
+    except KeyboardInterrupt:
+        pass
