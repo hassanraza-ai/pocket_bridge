@@ -2,7 +2,7 @@ import asyncio
 import io
 import json
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from aiohttp import WSMsgType, WSServerHandshakeError
 from aiohttp.test_utils import TestClient, TestServer
@@ -120,3 +120,20 @@ class Stream(unittest.IsolatedAsyncioTestCase):
             await outputs.audio(bytes(1920))
             pulse.assert_called_with("unload-module", "42")
             self.assertFalse(outputs.use_mic)
+
+    async def test_stereo_cable(self):
+        driver = Mock()
+        driver.query_devices.return_value = {"name": "Test loopback"}
+        with patch.dict("sys.modules", sounddevice=driver):
+            outputs = Outputs(cable=0)
+            with self.assertRaises(ValueError):
+                Outputs(cable=-1)
+        await outputs.audio(b"\x01\x02\xfe\xff" * 480)
+        stream = driver.RawOutputStream.return_value
+        stream.write.assert_called_once_with(b"\x01\x02\x01\x02\xfe\xff\xfe\xff" * 480)
+        await outputs.stop()
+        stream.close.assert_called_once()
+        driver.query_devices.return_value = {"name": "Other device"}
+        await outputs.audio(bytes(1920))
+        self.assertFalse(outputs.use_mic)
+        driver.RawOutputStream.assert_called_once()

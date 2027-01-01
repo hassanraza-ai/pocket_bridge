@@ -10,9 +10,19 @@ def pulse(*args):
 
 
 class Outputs:
-    def __init__(self, camera=False, mic=False):
+    def __init__(self, camera=False, mic=False, cable=None):
         self.use_camera = camera
-        self.use_mic = mic
+        self.use_mic = mic or cable is not None
+        self.cable = cable
+        self.stream = None
+        if cable is not None:
+            if cable < 0 or mic:
+                raise ValueError("choose one explicit output device")
+            import sounddevice
+            self.sd = sounddevice
+            self.device = self.sd.query_devices(cable, "output")["name"]
+            self.sd.check_output_settings(device=cable, channels=2, dtype="int16", samplerate=48000)
+            print("Phone audio will be sent to:", self.device, flush=True)
         self.cam = self.player = None
         self.modules = []
         if camera:
@@ -50,6 +60,19 @@ class Outputs:
             stdin=subprocess.PIPE)
 
     def _write(self, data):
+        if self.cable is not None:
+            if self.stream is None:
+                if self.sd.query_devices(self.cable, "output")["name"] != self.device:
+                    raise OSError("Output changed. Check device IDs and restart.")
+                self.stream = self.sd.RawOutputStream(device=self.cable, channels=2,
+                                                      dtype="int16", samplerate=48000)
+                self.stream.start()
+            # Duplicate each little-endian mono sample into left and right.
+            stereo = bytearray(2 * len(data))
+            stereo[0::4] = stereo[2::4] = data[0::2]
+            stereo[1::4] = stereo[3::4] = data[1::2]
+            self.stream.write(stereo)
+            return
         if self.player is None:
             self._start_audio()
         self.player.stdin.write(data)
@@ -59,12 +82,15 @@ class Outputs:
         if self.use_mic:
             try:
                 await asyncio.to_thread(self._write, data)
-            except (OSError, subprocess.SubprocessError) as exc:
+            except Exception as exc:
                 print("Microphone unavailable:", exc, file=sys.stderr)
                 self.use_mic = False
                 await asyncio.to_thread(self._stop_audio)
 
     def _stop_audio(self):
+        if self.stream is not None:
+            self.stream.close()
+            self.stream = None
         if self.player is not None:
             self.player.terminate()
             self.player.wait()

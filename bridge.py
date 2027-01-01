@@ -192,7 +192,7 @@ async def main(args):
     tls.load_cert_chain(args.cert, args.key)
     url = f"https://{args.bind}:8443"
     local = "http://127.0.0.1:8765"
-    session = Session(Outputs(args.camera, args.mic), url)
+    session = Session(Outputs(args.camera, args.mic, args.cable), url)
     runners = []
     try:
         for host, port, context, origin in [(args.bind, 8443, tls, url),
@@ -216,7 +216,9 @@ if __name__ == "__main__":
     parser.add_argument("--cert", required=True)
     parser.add_argument("--key", required=True)
     parser.add_argument("--camera", action="store_true", help="feed an installed virtual camera")
-    parser.add_argument("--mic", action="store_true", help="create a Linux Pulse-compatible source")
+    audio = parser.add_mutually_exclusive_group()
+    audio.add_argument("--cable", type=int, help="virtual cable playback device ID (sounddevice)")
+    audio.add_argument("--mic", action="store_true", help="create a Linux Pulse-compatible source")
     args = parser.parse_args()
     if args.bind.is_unspecified or args.bind.is_multicast or not args.bind.is_private:
         parser.error("choose the PC's private tether or LAN IPv4 address")

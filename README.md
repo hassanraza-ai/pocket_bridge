@@ -7,7 +7,7 @@ Use a phone's camera, microphone and motion sensors on a computer over an existi
 | Phone | Foreground HTTPS tab targeting Android Chrome and iOS Safari. Browser support and permissions determine available features. |
 | Desktop | Local dashboard targeting Linux, Windows and macOS. Shows video, microphone peak and six motion axes. |
 | Virtual webcam | Optional [pyvirtualcam](https://github.com/letmaik/pyvirtualcam) adapter. Requires an installed backend. |
-| Virtual microphone | Optional Linux adapter using pactl and pacat via PulseAudio or pipewire-pulse. Windows and macOS audio routing is pending. |
+| Virtual microphone | Optional Linux adapter using pactl and pacat via PulseAudio or pipewire-pulse. Optional stereo playback into a preinstalled virtual cable on Windows or macOS. |
 
 ## Try the preview
 
@@ -45,7 +45,8 @@ python bridge.py --bind 192.168.42.10 --cert pc.pem --key pc-key.pem
 
 - **Camera** — Install `python -m pip install -r requirements-camera.txt`. On Linux install [v4l2loopback](https://github.com/v4l2loopback/v4l2loopback) for your kernel. On a fresh test system with the module unloaded, an administrator can run `sudo modprobe v4l2loopback exclusive_caps=1 card_label=PocketBridge`. On Windows/macOS follow pyvirtualcam's compatible OBS virtual camera setup. Leave OBS's own camera output off. Add `--camera` to the receiver command and start phone video before selecting the virtual camera in a second application.
 - **Microphone on Linux** — Check that `pactl info` and `pacat --version` work in your desktop session. Add `--mic`, enable the phone microphone and select PocketBridge as the recording source. Avoid routing desktop audio to the temporary sink. The adapter removes its modules on normal disconnect.
-- Combine both flags to test a call. Run the receiver as your normal user. If an adapter fails, check terminal diagnostics, fix the backend and restart. Preview works without drivers.
+- **Virtual cable on Windows or macOS** — Install a virtual audio loopback device of your choice. Run `python -m pip install "sounddevice>=0.5,<1"` and `python -m sounddevice`. Identify the playback side of the cable, then append `--cable N` with its numeric output ID. Confirm the printed destination before sharing. Select the recording side of that same cable in the call app. The device must accept stereo 48 kHz. Check IDs again after device changes. Selecting speakers can expose your audio and cause feedback. Do not combine this option with `--mic`.
+- Combine the camera and one audio flag to test a call. Run the receiver as your normal user. If an adapter fails, check terminal diagnostics, fix the backend and restart. Preview works without drivers.
 
 ## Protocol and limits
 
