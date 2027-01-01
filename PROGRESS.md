@@ -68,3 +68,7 @@ Optional location and battery sharing for browser and Android clients. Approxima
 [Touchpad browser checks](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53073099625/job/164344946113), [Android packet tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53073193083) and [isolated X11 movement, clicks and scrolling](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53073267074) passed. No physical pointer was used.
 
 The dashboard now has a five-second motion trace with selectable axes, automatic scaling, gap handling and cleanup.
+
+## iPhone client
+
+The SwiftUI source and project specification cover foreground video, microphone and motion with scanned certificate verification. SDK type checking and protocol tests are tracked separately from device tests. No iOS distribution artifacts were created.

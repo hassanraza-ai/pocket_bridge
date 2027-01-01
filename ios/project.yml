@@ -1,0 +1,22 @@
+name: PocketBridge
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  PocketBridge:
+    type: application
+    platform: iOS
+    sources: [PocketBridge]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.hassanraza.pocketbridge
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSCameraUsageDescription: Scan your computer QR or share a selected camera.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Share microphone audio with your paired computer.
+        INFOPLIST_KEY_NSMotionUsageDescription: Share acceleration and rotation with your paired computer.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Connect to your paired computer on your local network.

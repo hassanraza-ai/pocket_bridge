@@ -1,0 +1,27 @@
+name: iPhone source
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios-source.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios-source.yml']
+permissions:
+  contents: read
+jobs:
+  packets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: cat ios/PocketBridge/Wire.swift ios/Tests/Protocol.swift | swift -
+  sdk:
+    runs-on: macos-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Type-check Swift source only
+        run: |
+          xcrun --sdk iphoneos swiftc -typecheck -parse-as-library -swift-version 5 -target arm64-apple-ios16.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" ios/PocketBridge/*.swift
