@@ -1,7 +1,8 @@
 import asyncio
 import struct
 import unittest
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
+import threading
 
 from desktop_link import Panel
 from gamepad import Gamepad
@@ -75,3 +76,31 @@ class InputSafety(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(route.approve(token, ws))
         self.assertIsNone(route.task)
         await route.stop()
+
+    async def test_disconnect_during_audio_setup(self):
+        entered, resume = threading.Event(), threading.Event()
+        def open_slowly():
+            entered.set()
+            resume.wait(3)
+        with patch("phone_speaker.Output") as output:
+            backend = output.return_value
+            backend.open.side_effect = open_slowly
+            route = Speaker()
+            route.request()
+            ws = AsyncMock()
+            ws.closed = False
+            self.assertTrue(route.approve(route.ticket, ws))
+            self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+            stopping = asyncio.create_task(route.stop())
+            for _ in range(100):
+                if route.closing:
+                    break
+                await asyncio.sleep(.005)
+            self.assertTrue(route.closing)
+            second = asyncio.create_task(route.stop())
+            await asyncio.sleep(0)
+            resume.set()
+            await asyncio.wait_for(asyncio.gather(stopping, second), 3)
+            backend.close.assert_called_once()
+            ws.send_str.assert_not_awaited()
+            self.assertIsNone(route.phase)

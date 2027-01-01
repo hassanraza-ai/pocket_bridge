@@ -70,7 +70,7 @@ This is a development sequence. A version advances after its exit tests pass. [P
 
 ## v0.6 · Speaker and input peripherals
 
-**Development status** — Browser touchpad sensitivity, two-finger scrolling, stick calibration and muted playback controls are in source. The Android native client and Linux desktop still need dedicated speaker and input integration. A separate phone playback device and tablet mode remain planned.
+**Development status** — The [Android and GTK preview](PERIPHERALS.md) includes per-session input approval and a separate Linux playback device. Linux virtual device readback and Android audio playback have automated coverage. Physical control feel, monitor mapping, app recognition and playback latency remain open.
 
 **Dependencies** — Separate permissions and channel budgets from v0.5.
 

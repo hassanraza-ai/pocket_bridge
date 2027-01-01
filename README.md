@@ -15,6 +15,8 @@ Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting
 
 [Install and use the native GTK app](DESKTOP.md). Its setup window can prepare the camera driver and audio utilities on Ubuntu and Debian after administrator approval. Pair with the QR and separate code, monitor video and microphone output, and stop sharing from one window. The desktop has its own private receiver connection.
 
+The [Android and Linux peripheral preview](PERIPHERALS.md) adds a separate phone playback output, touchpad, gamepad and pressure-aware drawing tablet. Each requires fresh desktop approval.
+
 The browser sender in the latest source also offers **Pointer speed**, two-finger scrolling and a configurable gamepad stick dead zone. Touchpad and gamepad control require desktop consent for each session. During a PC-to-phone audio session, **Phone volume** appears on browsers that support programmatic volume changes. Playback starts muted until you tap **Enable sound**.
 
 ## Linux call preview · development branch
@@ -105,6 +107,8 @@ For first-time pairing, the phone opens WSS at `/ws` and sends the 16 hex digit 
 | 5 | JSON array of latitude, longitude and accuracy in metres |
 | 6 | Battery percentage and charging flag, one byte each |
 | 7 | Approved gamepad button mask and two signed axes |
+| 8 | PC to Android only, 960 stereo frames of interleaved signed little-endian 16-bit PCM at 48 kHz |
+| 9 | Approved pen contact, absolute X, Y and pressure |
 
 The loopback dashboard uses a separate socket. It receives JPEGs and JSON events for pairing, peak level and motion. Any local process with access to loopback can potentially view or control this session. Use a trusted single-user PC. The receiver does not record media. Optional tether reconnection stores one pairing key. This prototype has no production DoS protection, A/V drift correction, native background capture or automatic driver installation.
 

@@ -61,6 +61,7 @@ class Speaker:
     def reset(self):
         self.ticket = self.task = None
         self.phase = None
+        self.closing = False
         self.sent = self.dropped = 0
 
     def request(self):
@@ -80,8 +81,9 @@ class Speaker:
 
     async def stop(self):
         if self.task:
-            self.task.cancel()
-            await asyncio.gather(self.task, return_exceptions=True)
+            if not self.closing:
+                self.task.cancel()
+            await asyncio.shield(asyncio.gather(self.task, return_exceptions=True))
         self.reset()
 
     async def stream(self, ws):
@@ -140,6 +142,9 @@ class Speaker:
                 except (OSError, RuntimeError):
                     pass
         finally:
+            # The peer can disconnect while we are already unwinding an error.
+            # Never inject a second cancellation into the cleanup sequence.
+            self.closing = True
             # A cancelled to_thread may still be creating the module.
             await asyncio.gather(opening, return_exceptions=True)
             if attached:

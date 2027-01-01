@@ -54,4 +54,4 @@ Package removal disables PocketBridge's boot unit. It leaves user settings, shar
 | Receiver stopped | Close other instances. Check port 8443, user permissions on the pairing file, and whether the desktop keyring is unlocked. Choose **Recheck devices**. |
 | Preview works but a website sees nothing | Confirm device status, browser permissions and site input selection. The camera appears after the first video frames and the microphone appears after audio starts. |
 | No approval prompt | Confirm you installed the desktop DEB and have a working polkit agent in the logged-in session. The desktop never collects your administrator password. |
-| Need touchpad or specialist controls | Quit the native window first. Use the existing [CLI and dashboard](README.md) for features outside this call-focused desktop preview. |
+| Need phone playback, touchpad, tablet or gamepad | See [peripheral controls and permissions](PERIPHERALS.md). For browser file transfer or screen sharing use the [CLI and dashboard](README.md) separately. |

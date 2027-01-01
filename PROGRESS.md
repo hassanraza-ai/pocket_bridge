@@ -2,11 +2,20 @@
 
 Source preview for supervised testing. Physical phone, USB cable, carrier internet, battery and long-call checks remain open. [Alpha packages and setup](docs/README.md) are for supervised testing only.
 
+## Android and Linux peripheral preview · v0.6
+
+[Setup, permissions and wire formats](PERIPHERALS.md) · [Android instrumentation and Linux package run](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53124340731)
+
+- [PulseAudio and PipeWire-Pulse](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53124044048) routed an isolated left-channel test tone to a temporary sink. Both reported zero queue drops, rejected stale approvals, preserved the default output and removed the sink.
+- [Android 14 emulator](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53124340731/job/164506499017) received nonzero stereo samples from the installed Linux receiver after approval and unmute, then muted and disconnected. [GTK under Xvfb](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53124818434) exercised speaker approval and removal.
+- [Real Linux input event readback in a disposable VM](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53124818362) verified touchpad, gamepad and pen events, including pressure and button releases. [Android JVM tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53124818404) cover packet encoding and dead zones. [Receiver tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53124818406) exercise approval binding, malformed input and the pen timeout.
+- Pending on hardware are playback latency and channel quality, phone touch and stylus behavior, app recognition, Wayland access, display mapping and real tethered calls. No release or driver installation on a personal computer is implied.
+
 ## Linux desktop and trusted device preview
 
 [Install, pair and manage the app](DESKTOP.md) · [Desktop test package workflow](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53122931919) · [Runtime revision bd58587](https://github.com/hassanraza-ai/pocket_bridge/commit/bd5858788255133fad5d4d7273e665c22a6e599e6e6dd206cea6af44d8c53c6c)
 
-The native GTK desktop is in the development DEB. Public v0.1.1-alpha downloads still use the earlier receiver. The desktop runs as a regular user and communicates with its own receiver through an inherited Unix socket. It supports camera and microphone setup, separate login and camera startup choices, pairing, device output rates, stop and forget controls. Use the CLI for manual interface overrides and other peripherals.
+The native GTK desktop is in the development DEB. Public v0.1.1-alpha downloads still use the earlier receiver. The desktop runs as a regular user and communicates with its own receiver through an inherited Unix socket. It supports camera and microphone setup, separate login and camera startup choices, pairing, device output rates, stop and forget controls. Use the CLI for manual interface overrides.
 
 | Check | Evidence |
 |---|---|
@@ -107,7 +116,9 @@ See the [setup guide](USB.md) for temporary test artifacts. The ZIP from this ru
 | Motion | DeviceMotion where supported | SensorManager | Core Motion |
 | Location and battery | Browser and OS dependent | Separate opt-ins | Use browser where supported |
 | Touchpad | Per-session PC approval | Per-session PC approval | Use browser |
-| Gamepad, files, mirrored screen and PC audio | Separate opt-ins | Use browser | Use browser where supported |
+| Gamepad and PC audio | Separate opt-ins | Per-session Linux desktop permission | Use browser where supported |
+| Drawing tablet | — | Linux desktop approval | — |
+| Files and mirrored screen | Separate opt-ins | Use browser | Use browser where supported |
 
 All phone clients require foreground operation. Every optional output depends on the receiving OS and its installed drivers. Use the [setup guide](README.md) and [hardware checklist](HARDWARE.md).
 
