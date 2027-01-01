@@ -11,7 +11,21 @@ Use a phone's camera, microphone and motion sensors on a computer over an existi
 
 Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting and removal](OPERATIONS.md). The phone feature matrix is in [development status](PROGRESS.md).
 
-## Try the preview
+## Alpha downloads
+
+[Installation and pairing guide](docs/README.md) · [Download page source](docs/index.html)
+
+| Platform | Choose a file |
+|---|---|
+| Android 8+ | [APK](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/PocketBridge-0.1.0-alpha-android.apk) |
+| Linux x86-64 | [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/PocketBridge-0.1.0-alpha-linux-x86_64.AppImage) · [Debian package](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/PocketBridge-0.1.0-alpha-linux-x86_64.deb) |
+| Windows x64 | [Installer](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/PocketBridge-0.1.0-alpha-windows-x64-setup.exe) · [Portable EXE](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/PocketBridge-0.1.0-alpha-windows-x64.exe) |
+
+[SHA-256 checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/SHA256SUMS) · [Release notes](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.1.0-alpha)
+
+The Android APK uses a one-time alpha certificate. Windows binaries are unsigned. No virtual device drivers are installed automatically. Test only on your own trusted devices.
+
+## Try the preview from source
 
 1. Enable USB tethering on the phone or join a trusted local network. Find the **PC's IPv4 address on that connection** using `ip -br addr` on Linux, `ipconfig` on Windows or Network settings on macOS. Do not use the phone's gateway address. Verify that internet access works before starting.
 2. Create a Python 3.12 environment in the repository.
@@ -24,7 +38,7 @@ python -m pip install -r requirements.txt
 
 On Windows PowerShell use `py -3.12 -m venv .venv` and `.\.venv\Scripts\Activate.ps1`.
 
-3. **Native Android or iPhone source** — For the pinned client, skip the manual certificate setup and use `python bridge.py --bind 192.168.42.10 --ephemeral --open-dashboard` with your actual private address. Scan the dashboard QR from the app. Alternatively, expand **Native app · Manual pairing** on the PC and enter the full address and fingerprint in the app. Use only your own trusted dashboard. The separate one-use code is never included in the copied address. The temporary certificate is valid for 24 hours. Restart and rescan to renew it. This mode does not establish browser trust. There is no APK published yet.
+3. **Native Android or iPhone source** — For the pinned client, skip the manual certificate setup and use `python bridge.py --bind 192.168.42.10 --ephemeral --open-dashboard` with your actual private address. Scan the dashboard QR from the app. Alternatively, expand **Native app · Manual pairing** on the PC and enter the full address and fingerprint in the app. Use only your own trusted dashboard. The separate one-use code is never included in the copied address. The temporary certificate is valid for 24 hours. Restart and rescan to renew it. This mode does not establish browser trust. The alpha APK is listed above.
 
    **Browser mode** — Provide a certificate and private key in PEM format for the selected IP. The phone must trust the certificate for [camera and microphone capture](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). For a development setup on your own devices, follow [mkcert's mobile instructions](https://github.com/FiloSottile/mkcert#mobile-devices). Substitute your PC address throughout.
 

@@ -1,6 +1,6 @@
 # PocketBridge software readiness
 
-Source preview for supervised testing. No physical phone, USB tether, internet concurrency, battery or long-call results have been recorded. No packages or download pages have been created.
+Source preview for supervised testing. No physical phone, USB tether, internet concurrency, battery or long-call results have been recorded. [Alpha packages and setup](docs/README.md) are for supervised testing only.
 
 ## Phone feature matrix
 
@@ -16,6 +16,12 @@ Source preview for supervised testing. No physical phone, USB tether, internet c
 
 All phone clients require foreground operation. Every optional output depends on the receiving OS and its installed drivers. Use the [setup guide](README.md) and [hardware checklist](HARDWARE.md).
 
+## Alpha package evidence
+
+[Build run 53086932403](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53086932403) passed with source revision `4f4d17c570e30777484f1995e28691bf635f6aedf9a8e3e03446871023797f5f`. The Windows portable and installed binaries, installed Debian package and extracted AppImage served their HTTPS phone UI, dashboard and pairing QR on loopback. The AppImage runtime also launched with extraction mode. The jobs exercised Windows and Debian removal. The Android release APK passed v2 and v3 signature verification and package checks. The [receiver suite](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53086689544) passed on Linux, Windows and macOS with simulated browser and Linux virtual device checks. No testing on user hardware is implied.
+
+The signing certificate SHA-256 fingerprint for this alpha APK is `dabd95644f216a3b741420b7cc0be81a2945ee39c70a097d7ad6cb72983fbbb2`. The key was disposable. A new build will have a different signing identity. Do not substitute a later artifact for this one.
+
 ## Current software evidence
 
 The [receiver revision](https://github.com/hassanraza-ai/pocket_bridge/commit/2d14263b7b99e7c36c54e2285300c988f605a5c6eb2a7a00e94cef57ad64a180) includes the desktop, browser and optional Linux camera selection changes.
@@ -24,7 +30,7 @@ The [receiver revision](https://github.com/hassanraza-ai/pocket_bridge/commit/2d
 - [Browser integration](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53078013131/job/164360844247) passed using Chromium and WebKit on Linux. Chromium exercised HD, simulated motion and location, transfer of a generated file, controller approval, screen and audio sharing, and disconnect cleanup. WebKit exercised generated camera capture and denial. The [separate X11 check](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076527843) exercised pointer events in an isolated virtual display.
 - [Linux virtual devices](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53078013131/job/164360844476) returned a generated 500 Hz tone through PulseAudio. FFmpeg read 640 × 480 and then 1280 × 720 from the same nonexclusive node across two sessions. A separate exclusive node passed a single 1280 × 720 session. [PipeWire](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53078013131/job/164360844410) also passed audio readback and cleanup.
 - [Android JVM tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53077505190/job/164359242794) passed with the HD changes. [iPhone SDK type checking and wire tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53074715918) passed on the Swift sources. No native app was installed.
-- The [latest macOS receiver job](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53078013131/job/164360844396) was queued when this record was written. The [earlier macOS receiver check](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53074818427/job/164350546749) passed before the latest extensions and camera changes.
+- The [macOS receiver check](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53078013131/job/164360844396) passed. Desktop packaging in this alpha covers Linux and Windows only.
 
 Linux camera caveat — The [initial reconnect test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53077505023/job/164359242307) could not reopen an exclusive capture node. [The permissions check](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53077703344/job/164359889970) showed the runner retained write access. See [the upstream issue](https://github.com/letmaik/pyvirtualcam/issues/61). Choose a nonexclusive node for repeated sessions when supported. The receiver never changes kernel module settings.
 
@@ -34,7 +40,7 @@ Linux camera caveat — The [initial reconnect test](https://github.com/hassanra
 |---|---|---|
 | M0–M1 | Platform matrix, [trust review](SECURITY.md), IP selection, TLS, pairing, session cleanup | Physical USB reachability and continued mobile data |
 | M2–M4 | JPEG, PCM, motion, dashboard, optional drivers, local motion feed | Two real video consumers, permission behavior, sensor calibration and 30-minute audio sync |
-| M5 | OS checks, diagnostics, [upgrade and rollback guide](OPERATIONS.md) | Explicit approval before distribution work. Prove clean installs and removal separately. |
+| M5 | OS checks, diagnostics, [upgrade and rollback guide](OPERATIONS.md) | Alpha packaging approved. Validate clean installation and removal on physical systems. |
 | M6 | Adaptive and HD profiles, bounded device queues, [timing and codec probes](PERFORMANCE.md) | Actual end-to-end latency, power, heat and clock drift. There is no drift correction. |
 | M7 | Android and iOS client source with per-process identity and explicit pairing | Device acceptance pending. No long-term trust is saved, so remembered-device keystores and per-device revocation are deferred. |
 | M8 | Opt-in touchpad, gamepad, GPS, speaker, files and screen mirroring | Real device drivers, source picker and permission tests. No independent extended monitor. |

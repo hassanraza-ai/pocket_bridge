@@ -51,7 +51,7 @@ Use a shared browser sender and Python receiver for the first vertical slice. Th
 
 ## Development and release decisions
 
-Hardware acceptance is deferred to Hassan. Continue software implementation and automated testing independently. Keep distributable builds for all platforms, installers, APKs, release uploads, download pages and GitHub Pages deployment on hold until software development is finished and Hassan explicitly approves those steps. Software verification is separate from physical device acceptance. Track both in PROGRESS.md.
+Hassan will handle physical acceptance. The approved v0.1.0-alpha distribution covers Android APK, Windows portable executable and installer, Linux AppImage and DEB, GitHub release checksums and GitHub Pages. macOS and iPhone remain source targets. Software verification and physical acceptance are tracked separately in PROGRESS.md.
 
 ### Preview implementation notes
 

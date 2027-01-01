@@ -1,0 +1,164 @@
+name: Publish v0.1.0-alpha
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-alpha.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pocketbridge-v0.1.0-alpha
+  cancel-in-progress: false
+env:
+  BUILD_RUN: '53086932403'
+  SOURCE_SHA: '4f4d17c570e30777484f1995e28691bf635f6aedf9a8e3e03446871023797f5f'
+  VERSION: v0.1.0-alpha
+  GH_REPO: hassanraza-ai/pocket_bridge
+jobs:
+  verify:
+    if: github.repository == 'hassanraza-ai/pocket_bridge' && github.actor == 'hassanraza-ai' && github.triggering_actor == 'hassanraza-ai' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Verify account, package run and source revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" | jq -e --arg sha "$SOURCE_SHA" '
+            .head_sha == $sha and .head_branch == "main" and .event == "push"
+            and .actor.login == "hassanraza-ai" and .triggering_actor.login == "hassanraza-ai"
+            and .path == ".github/workflows/alpha-build.yml" and .conclusion == "success"' >/dev/null
+          for revision in "$GITHUB_SHA" "$SOURCE_SHA"; do
+            gh api "repos/$GH_REPO/commits/$revision" | jq -e '
+              .author.login == "hassanraza-ai" and .committer.login == "hassanraza-ai"' >/dev/null
+          done
+      - uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ env.BUILD_RUN }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: packages
+      - name: Validate package set and record checksums
+        working-directory: packages
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          files = ["PocketBridge-0.1.0-alpha-android.apk","PocketBridge-0.1.0-alpha-linux-x86_64.AppImage","PocketBridge-0.1.0-alpha-linux-x86_64.deb","PocketBridge-0.1.0-alpha-windows-x64-setup.exe","PocketBridge-0.1.0-alpha-windows-x64.exe"]
+          expected = set(files) | {f'{prefix}-{os}.txt' for os in ('Linux', 'Windows') for prefix in ('dependencies', 'notices')}
+          assert {p.name for p in Path('.').iterdir()} == expected
+          for path in Path('.').iterdir():
+              assert path.is_file() and not path.is_symlink() and path.stat().st_size > 0
+          for name, magic in zip(files, (b'PK', b'\x7fELF', b'!<arch>', b'MZ', b'MZ')):
+              with open(name, 'rb') as f:
+                  assert f.read(len(magic)) == magic, name
+          with ZipFile(files[0]) as apk:
+              assert apk.testzip() is None and 'AndroidManifest.xml' in apk.namelist()
+          PY
+          sha256sum PocketBridge-* *.txt > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-alpha
+          path: packages/
+          compression-level: 0
+          if-no-files-found: error
+  release:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: verified-alpha
+          path: packages
+      - name: Publish verified prerelease using the GitHub Releases API
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd packages && sha256sum -c SHA256SUMS)
+          cat > notes.md <<'EOF'
+          ## PocketBridge for Android, Linux and Windows
+
+          Install the Android APK and **one** desktop package. Start the receiver, select your tether or trusted Wi-Fi interface, and scan its QR from the app. Enter the separate pairing code. Leave optional devices off for your first preview.
+
+          [Setup and verification](https://github.com/hassanraza-ai/pocket_bridge/blob/main/docs/README.md) · [Hardware checklist](https://github.com/hassanraza-ai/pocket_bridge/blob/main/HARDWARE.md) · [Build run](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53086932403)
+
+          - Android 8+ uses a one-time alpha signing certificate. Uninstall before switching to a differently signed package.
+          - Windows x64 offers a per-user setup program and a portable EXE. Neither is Authenticode signed.
+          - Linux x86-64 targets glibc 2.35 or later. Use the DEB or mark the AppImage executable.
+          - Drivers remain separate. Physical phone and tether testing is pending. Keep the app visible. Stop sharing before exiting.
+          - Verify each downloaded file against SHA256SUMS. Keep private keys, pairing codes and recordings out of public reports.
+          EOF
+          if ! gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release create "$VERSION" packages/* --target "$SOURCE_SHA" --prerelease --latest=false \
+              --title 'PocketBridge v0.1.0-alpha' --notes-file notes.md
+          fi
+          gh api "repos/$GH_REPO/releases/tags/$VERSION" > published.json
+          python - <<'PY'
+          import hashlib, json, os, pathlib
+          obj = json.load(open('published.json'))
+          assert obj['prerelease'] and not obj['draft'] and obj['target_commitish'] == os.environ['SOURCE_SHA']
+          expected = {p.name: 'sha256:' + hashlib.sha256(p.read_bytes()).hexdigest()
+                      for p in pathlib.Path('packages').iterdir()}
+          assert {a['name']: a['digest'] for a in obj['assets']} == expected
+          print('Verified all', len(expected), 'published assets')
+          PY
+  layout:
+    runs-on: ubuntu-24.04
+    if: github.repository == 'hassanraza-ai/pocket_bridge' && github.actor == 'hassanraza-ai' && github.ref == 'refs/heads/main'
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.66.1-noble
+      options: --shm-size=1g
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python -m pip install playwright==1.66.1
+      - name: Check mobile and desktop page layouts
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch()
+              for width in [360, 768, 1440]:
+                  page = browser.new_page(viewport=dict(width=width, height=850))
+                  page.goto(Path("docs/index.html").resolve().as_uri())
+                  assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                  assert page.locator("article").count() == 3
+                  assert page.locator('article a[href*="/releases/download/"]').count() == 5
+                  assert page.evaluate("document.images[0].naturalWidth > 0")
+                  page.click('a[href="#setup"]')
+                  page.click('summary >> nth=0')
+                  assert page.locator("pre").is_visible()
+                  page.close()
+              browser.close()
+          PY
+  website:
+    needs: [release, layout]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+      - id: deployment
+        uses: actions/deploy-pages@v5
