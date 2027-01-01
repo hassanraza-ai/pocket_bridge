@@ -1,5 +1,6 @@
 import secrets
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -12,9 +13,9 @@ from tether import Trust
 class Reconnect(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.session = Session(AsyncMock(), "https://192.168.42.10:8443")
-        path = Mock(spec=Path)
-        path.lstat.side_effect = FileNotFoundError
-        self.session.trust = Trust(path)
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.session.trust = Trust(Path(folder.name) / "tether.key")
         self.session.trust.key = secrets.token_hex(32).encode()
         self.session.qr_url = self.session.phone_url + "/#pbt1=" + "b" * 64
 
@@ -52,3 +53,19 @@ class Reconnect(unittest.IsolatedAsyncioTestCase):
         ws.send_str.assert_awaited_once_with("ready")
         publish.assert_any_call('{"battery": [82, true]}')
         self.assertIsNone(self.session.sender)
+
+    async def test_ten_reconnects_require_fresh_challenges_and_user_start(self):
+        used = set()
+        for n in range(10):
+            self.session.qr_url = f"https://192.168.42.{10+n}:8443/#pbt1=" + secrets.token_hex(32)
+            credential = self.proof()
+            self.assertNotIn(credential, used)
+            used.add(credential)
+            with patch.object(self.session, "publish") as publish:
+                ws = await self.exchange(credential, "ping", "start", b"\x06\x52\x01")
+                self.assertEqual([c.args[0] for c in ws.send_str.await_args_list], ["ready", "pong"])
+                publish.assert_any_call('{"battery": [82, true]}')
+            self.assertIsNone(self.session.sender)
+            replay = await self.exchange(credential)
+            replay.send_str.assert_not_awaited()
+            replay.close.assert_awaited_once_with(code=1008)
