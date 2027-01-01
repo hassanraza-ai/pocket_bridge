@@ -29,3 +29,30 @@ For each row use pass, fail, unavailable or untested. Include the first failing 
 ### Optional virtual gamepad
 
 On a host with trusted prerequisites, select a receiver backend and use a controller settings panel. Verify no device appears before approval. Test the stick corners, simultaneous buttons and release, then disconnect the network while holding a button. Check neutral state and removal. Reconnect with a new code and verify a fresh approval is required. Repeat with the dashboard closed. Record Linux input events or Windows controller state without other applications accepting input.
+
+### Optional features and client differences
+
+- Repeat pairing from the Android or iPhone client with the temporary receiver identity. Restart the receiver and check the previous scan fails. Scan the new QR, verify a fresh code is needed, then test locking, app switching and permission denial. Confirm no capture resumes without a new gesture.
+- Compare the default camera profile and HD in the browser and on Android. Reconnect between resolutions. On Linux record the selected device and exclusive capture setting. Use `python linux_devices.py camera --camera-device /dev/video42` and then `python linux_devices.py hd --camera-device /dev/video42` with your actual idle test node. Check whether a second session can reopen it. Verify output dimensions and actual delivered FPS in a consumer. Report upscaling or letterboxing. Follow [the timing procedure](PERFORMANCE.md#congestion-and-field-checks).
+- On Windows, check the installed virtual camera and cable in Teams and OBS. Record driver names and versions. Confirm the intended cable receives audio without local playback. On macOS, check the selected camera in FaceTime and verify audio routing independently.
+- On Linux, test the touchpad separately on X11 and Wayland when supported. Use a blank test window. Confirm that denial, revocation and closing the approving dashboard each prevent further clicks.
+- Check approximate and precise location separately without recording coordinates. Confirm dashboard readings clear after stopping. Mark unsupported battery APIs as unavailable.
+- Transfer a disposable file in both directions. Decline first, then accept. Save and compare byte counts and contents. Confirm unsaved data vanishes on disconnect.
+- Share only an innocuous test tab. Test muted reception, unmuting, audio-only playback and stopping from each side. Stop the browser's capture directly and check the phone disconnects.
+
+### Blank result sheet
+
+Copy the table once per device pair. Record the commit, OS versions, client, driver versions, connection type and selected options above it.
+
+| Check | Result | Measurement or redacted symptom | Recovery |
+|---|---|---|---|
+| Tethered internet before, during and after | Untested | | |
+| Pair, deny, rescan and reconnect | Untested | | |
+| Default and HD video in two consumers | Untested | | |
+| Audio routing and 30-minute sync | Untested | | |
+| Motion and optional readings | Untested | | |
+| Disconnect, lock and background | Untested | | |
+| Touchpad and gamepad | Untested | | |
+| File offer, accept and decline | Untested | | |
+| PC screen and audio | Untested | | |
+| Battery, heat, latency, FPS and drops | Untested | | |

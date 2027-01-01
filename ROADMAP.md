@@ -52,3 +52,7 @@ Use a shared browser sender and Python receiver for the first vertical slice. Th
 ## Development and release decisions
 
 Hardware acceptance is deferred to Hassan. Continue software implementation and automated testing independently. Keep distributable builds for all platforms, installers, APKs, release uploads, download pages and GitHub Pages deployment on hold until software development is finished and Hassan explicitly approves those steps. Software verification is separate from physical device acceptance. Track both in PROGRESS.md.
+
+### Preview implementation notes
+
+[Software status](PROGRESS.md) records the implementation against each stage. The default phone capture profile is 640 × 480 with opt-in 720p on Android and the web. Production codec selection remains open. Native trust is session-oriented. No saved credential requires a keystore in this preview. Stop and restart the temporary receiver to rotate its certificate. Reassess keystores and revocation before adding remembered devices. The display extension mirrors an existing source.

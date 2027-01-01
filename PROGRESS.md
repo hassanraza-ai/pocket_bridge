@@ -1,18 +1,47 @@
-# Development status
+# PocketBridge software readiness
 
-## Implemented in the developer preview
+Source preview for supervised testing. No physical phone, USB tether, internet concurrency, battery or long-call results have been recorded. No packages or download pages have been created.
 
-- Separate phone TLS listener and loopback dashboard, exact host and origin checks, rotating single-use credential and one active sender.
-- Browser camera, PCM audio worklet, motion events, stop controls and local preview.
-- Optional pyvirtualcam output and Linux Pulse-compatible source, plus stereo virtual cable output. All need physical validation.
+## Phone feature matrix
 
-## Software work in progress
+| Capability | Browser | Android source | iPhone source |
+|---|---|---|---|
+| Pairing | Trusted HTTPS, QR address, one-use code | Pinned QR or manual address and code | Pinned QR or manual address and code |
+| Camera | Front and rear, 640 × 480, optional 720p | CameraX, 640 × 480, optional 720p | AVFoundation, 640 × 480 |
+| Audio | AudioWorklet | AudioRecord | AVFoundation |
+| Motion | DeviceMotion where supported | SensorManager | Core Motion |
+| Location and battery | Browser and OS dependent | Separate opt-ins | Use browser where supported |
+| Touchpad | Per-session PC approval | Per-session PC approval | Use browser |
+| Gamepad, files, mirrored screen and PC audio | Separate opt-ins | Use browser | Use browser where supported |
 
-- Local motion-only subscription and example Python client. Eleven receiver tests pass in the Linux workspace, including token access, filtering, disconnect behavior and the address-only QR route. Browser pairing now has a locally generated address QR. Native certificate pinning remains separate.
-- Dashboard rates, adaptive JPEG quality and data saver/detail profiles. Setup checks are available via `--check` and automatic browser launch via `--open-dashboard`.
-- Next work includes sustained streaming and congestion tests, native phone clients, QR pairing, consent controls and the optional peripherals listed in ROADMAP.md. Distribution and download pages await Hassan's approval after development.
+All phone clients require foreground operation. Every optional output depends on the receiving OS and its installed drivers. Use the [setup guide](README.md) and [hardware checklist](HARDWARE.md).
 
-## Evidence
+## Current software evidence
+
+The [receiver revision](https://github.com/hassanraza-ai/pocket_bridge/commit/2d14263b7b99e7c36c54e2285300c988f605a5c6eb2a7a00e94cef57ad64a180) includes the desktop, browser and optional Linux camera selection changes.
+
+- [Ubuntu](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53078013131/job/164360844428) and [Windows](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53078013131/job/164360844342) passed 48 receiver tests each, including the temporary-certificate TLS handshake. The local read-only run passed 47 tests without that filesystem-dependent case.
+- [Browser integration](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53078013131/job/164360844247) passed using Chromium and WebKit on Linux. Chromium exercised HD, simulated motion and location, transfer of a generated file, controller approval, screen and audio sharing, and disconnect cleanup. WebKit exercised generated camera capture and denial. The [separate X11 check](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076527843) exercised pointer events in an isolated virtual display.
+- [Linux virtual devices](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53078013131/job/164360844476) returned a generated 500 Hz tone through PulseAudio. FFmpeg read 640 × 480 and then 1280 × 720 from the same nonexclusive node across two sessions. A separate exclusive node passed a single 1280 × 720 session. [PipeWire](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53078013131/job/164360844410) also passed audio readback and cleanup.
+- [Android JVM tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53077505190/job/164359242794) passed with the HD changes. [iPhone SDK type checking and wire tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53074715918) passed on the Swift sources. No native app was installed.
+- The [latest macOS receiver job](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53078013131/job/164360844396) was queued when this record was written. The [earlier macOS receiver check](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53074818427/job/164350546749) passed before the latest extensions and camera changes.
+
+Linux camera caveat — The [initial reconnect test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53077505023/job/164359242307) could not reopen an exclusive capture node. [The permissions check](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53077703344/job/164359889970) showed the runner retained write access. See [the upstream issue](https://github.com/letmaik/pyvirtualcam/issues/61). Choose a nonexclusive node for repeated sessions when supported. The receiver never changes kernel module settings.
+
+## Roadmap decisions and open gates
+
+| Stage | Delivered in source | Remaining evidence or decision |
+|---|---|---|
+| M0–M1 | Platform matrix, [trust review](SECURITY.md), IP selection, TLS, pairing, session cleanup | Physical USB reachability and continued mobile data |
+| M2–M4 | JPEG, PCM, motion, dashboard, optional drivers, local motion feed | Two real video consumers, permission behavior, sensor calibration and 30-minute audio sync |
+| M5 | OS checks, diagnostics, [upgrade and rollback guide](OPERATIONS.md) | Explicit approval before distribution work. Prove clean installs and removal separately. |
+| M6 | Adaptive and HD profiles, bounded device queues, [timing and codec probes](PERFORMANCE.md) | Actual end-to-end latency, power, heat and clock drift. There is no drift correction. |
+| M7 | Android and iOS client source with per-process identity and explicit pairing | Device acceptance pending. No long-term trust is saved, so remembered-device keystores and per-device revocation are deferred. |
+| M8 | Opt-in touchpad, gamepad, GPS, speaker, files and screen mirroring | Real device drivers, source picker and permission tests. No independent extended monitor. |
+
+## Earlier evidence by development stage
+
+Test counts and status notes below refer to their original revisions. Use the current evidence above for the latest status.
 
 Eight Python unittest cases passed in a Linux cloud session using Python 3.12, aiohttp 3.14.5 and Pillow 13.0.0. Tests used local WebSockets with synthetic JPEG, PCM and JSON payloads and mocked outputs. The test runner loaded files in memory in the read-only workspace. Node syntax checks passed for all three scripts. Browser launch was blocked locally by the read-only temporary directory.
 
@@ -21,15 +50,6 @@ Eight Python unittest cases passed in a Linux cloud session using Python 3.12, a
 [Cross-platform receiver suite](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53066978022) passed on Ubuntu, Windows and macOS. This is a receiver test, without native Windows or macOS virtual device drivers.
 
 [Mobile browser checks](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53068583001/job/164330500891) passed on a Linux runner with touch-enabled mobile viewports. Chromium tested permission denial, fake camera, audio, synthetic motion, desktop stop and automatic capture shutdown after missing acknowledgements. WebKit tested camera denial, a generated canvas video stream and stopping from the phone page. Both confirmed that tracks ended. Browser emulation cannot establish real mobile hardware, Safari permission behavior or USB routing. The [same run](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53068583001) passed the updated heartbeat tests on Linux and Windows. See the run for current macOS status.
-
-## Remaining release gates
-
-1. Verify clean installs with drivers on all three desktop platforms.
-2. On Android and Linux test pairing over USB with simultaneous downloads, stop/reconnect and real camera and microphone selection in OBS and a browser call. Record versions, actual motion availability, throughput, latency, losses and power usage. No physical tests completed yet.
-3. Validate iOS Safari, Windows and macOS backends individually, including certificate and network restrictions. Confirm virtual cable routing on real systems.
-4. Profile shared transport under load, add congestion handling and A/V sync. Review permissions and threat model before general release.
-
-The [roadmap](ROADMAP.md) defines the MVP and later native clients.
 
 ## Linux virtual devices
 
@@ -93,7 +113,7 @@ Forty Linux in-memory tests passed, covering gamepad input before consent, stale
 
 [Loopback measurements and codec comparison](PERFORMANCE.md) cover three 30-second trials and four FFmpeg encoder settings. Forty-two in-memory tests passed on Linux after adding isolated output queues, including slow-camera and stale-audio cases. The [isolated pointer test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076527843) passed after the shared input consent refactor.
 
-Two older browser checks failed. Camera assertions now select the local preview directly. Pre-pairing file selection now retains a File object instead of relying on a second input's FileList after the original is cleared. A new assertion checks the selection before an offer.
+Earlier browser checks failed. Camera assertions now select the local preview directly. Pre-pairing file selection now retains a File object instead of relying on a second input's FileList after the original is cleared. A new assertion checks the selection before an offer.
 
 The [browser rerun](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076964471/job/164357495131) passed with camera preview, byte-for-byte file transfer, gamepad approval and revocation, generated WebRTC screen and sound, audio-only track isolation and WebKit capture. [Windows](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076964471/job/164357495159), [Ubuntu](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076964471/job/164357495140), [Linux virtual devices and codec probe](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076964471/job/164357495307) and [PipeWire](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076964471/job/164357494826) passed at the same revision.
 
