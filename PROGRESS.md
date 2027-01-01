@@ -24,3 +24,9 @@ The [roadmap](ROADMAP.md) defines the MVP and later native clients.
 ## Linux virtual devices
 
 [Ubuntu runner evidence](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53066788568/job/164324637056) — the PulseAudio source returned a synthetic 500 Hz tone at amplitude 10000 and disappeared on stop. FFmpeg captured a 640 × 480 frame from v4l2loopback at /dev/video42 with center RGB (19, 190, 39) for input (20, 190, 40). The tests used actual Linux virtual devices with generated inputs. The separate browser test passed in the same run. Real phones, tethering and long calls remain untested.
+
+[PipeWire runner evidence](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53066978022/job/164325257396) — PipeWire 1.0.5 via pipewire-pulse also returned the 500 Hz tone at amplitude 10000 and passed source cleanup.
+
+## Physical acceptance record
+
+Use [the checklist](HARDWARE.md). No physical results have been recorded.
