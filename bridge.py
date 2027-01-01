@@ -241,7 +241,15 @@ def app(session, origin, phone, assets=WEB):
 async def main(args):
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
-    tls.load_cert_chain(args.cert, args.key)
+    try:
+        tls.load_cert_chain(args.cert, args.key)
+    except OSError as exc:
+        raise SystemExit(f"Could not load server certificate and key: {exc}") from exc
+    if args.check:
+        from diagnostics import check
+        if not check(args, tls):
+            raise SystemExit(1)
+        return
     url = f"https://{args.bind}:8443"
     local = "http://127.0.0.1:8765"
     token = os.environ.pop("POCKETBRIDGE_MOTION_TOKEN", None)
@@ -258,6 +266,9 @@ async def main(args):
             runners.append(runner)
             await web.TCPSite(runner, host, port, ssl_context=context).start()
         print(f"Open {local} on this computer. Press Ctrl+C to stop.", flush=True)
+        if args.open_dashboard:
+            import webbrowser
+            await asyncio.to_thread(webbrowser.open, local)
         await asyncio.Event().wait()
     finally:
         for runner in runners:
@@ -270,6 +281,8 @@ if __name__ == "__main__":
     parser.add_argument("--bind", required=True, type=ipaddress.IPv4Address)
     parser.add_argument("--cert", required=True)
     parser.add_argument("--key", required=True)
+    parser.add_argument("--check", action="store_true", help="check setup and exit before serving")
+    parser.add_argument("--open-dashboard", action="store_true", help="open the local dashboard on startup")
     parser.add_argument("--camera", action="store_true", help="feed an installed virtual camera")
     audio = parser.add_mutually_exclusive_group()
     audio.add_argument("--cable", type=int, help="virtual cable playback device ID (sounddevice)")
