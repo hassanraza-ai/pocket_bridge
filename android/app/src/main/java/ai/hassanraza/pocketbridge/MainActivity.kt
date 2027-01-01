@@ -6,6 +6,9 @@ import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
+import android.view.Gravity
+import android.view.MotionEvent
+import kotlin.math.roundToInt
 import android.view.WindowManager
 import android.widget.*
 import androidx.activity.ComponentActivity
@@ -25,6 +28,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var settings: LinearLayout
     private lateinit var stopButton: Button
     private lateinit var code: EditText
+    private lateinit var pad: LinearLayout
+    private lateinit var touch: CheckBox
+    private lateinit var padStatus: TextView
     private lateinit var preview: PreviewView
     private var pending: Selection? = null
 
@@ -102,12 +108,13 @@ class MainActivity : ComponentActivity() {
         video.setOnCheckedChangeListener { _, active -> front.isEnabled = active }
         val audio = toggle("Microphone")
         val motion = toggle("Motion sensors")
+        touch = toggle("Touchpad")
         settings.addView(Button(this).apply {
             text = "Start sharing"
             setOnClickListener {
-                val selection = Selection(video.isChecked, front.isChecked, audio.isChecked, motion.isChecked)
+                val selection = Selection(video.isChecked, front.isChecked, audio.isChecked, motion.isChecked, touch.isChecked)
                 if (peer == null) status.text = "Scan the computer QR first"
-                else if (!selection.video && !selection.mic && !selection.motion)
+                else if (!selection.video && !selection.mic && !selection.motion && !selection.touch)
                     status.text = "Select at least one device"
                 else if (!normalizedCode().matches(Regex("[a-f0-9]{16}")))
                     status.text = "Enter the 16-character code"
@@ -124,6 +131,55 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
+        padStatus = TextView(this).apply { visibility = View.GONE }
+        content.addView(padStatus)
+        pad = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        val density = resources.displayMetrics.density
+        var px = 0f
+        var py = 0f
+        val surface = TextView(this).apply {
+            text = "Slide to move"
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.rgb(33, 55, 71))
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        view.parent.requestDisallowInterceptTouchEvent(true)
+                        px = event.x
+                        py = event.y
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (event.pointerCount == 1) {
+                            val dx = ((event.x - px) * 1.5f / density).roundToInt()
+                            val dy = ((event.y - py) * 1.5f / density).roundToInt()
+                            if (dx != 0 || dy != 0) connection?.pointer(Pad.move(dx, dy))
+                        }
+                        px = event.x
+                        py = event.y
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                        view.parent.requestDisallowInterceptTouchEvent(false)
+                }
+                true
+            }
+        }
+        pad.addView(surface, LinearLayout.LayoutParams(-1, gap * 10))
+        fun row(first: String, second: String, action: (Boolean) -> ByteArray) {
+            val buttons = LinearLayout(this)
+            listOf(first, second).forEachIndexed { index, label ->
+                buttons.addView(Button(this).apply {
+                    text = label
+                    setOnClickListener { connection?.pointer(action(index == 1)) }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            pad.addView(buttons)
+        }
+        row("Left click", "Right click", Pad::click)
+        row("Scroll up", "Scroll down") { down -> Pad.scroll(!down) }
+        content.addView(pad)
         preview = PreviewView(this).apply { visibility = View.GONE }
         content.addView(preview, LinearLayout.LayoutParams(-1, gap * 12))
         content.addView(TextView(this).apply {
@@ -146,10 +202,21 @@ class MainActivity : ComponentActivity() {
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 status.text = "Sharing with " + target.address + "\n" + listOfNotNull(
                     "Camera".takeIf { selection.video }, "Microphone".takeIf { selection.mic },
-                    "Motion".takeIf { selection.motion }).joinToString(" · ")
+                    "Motion".takeIf { selection.motion }, "Touchpad".takeIf { selection.touch }).joinToString(" · ")
                 if (selection.video) preview.visibility = View.VISIBLE
-                capture = Capture(this, preview, active).also { it.start(selection) }
-            }, ::finishSession)
+                if (selection.video || selection.mic || selection.motion)
+                    capture = Capture(this, preview, active).also { it.start(selection) }
+                if (selection.touch) {
+                    padStatus.visibility = View.VISIBLE
+                    padStatus.text = "Allow touchpad access on the computer"
+                    active.requestPointer()
+                }
+            }, ::finishSession) { granted ->
+                pad.visibility = if (granted) View.VISIBLE else View.GONE
+                padStatus.text = if (granted) "Pointer control enabled" else "Pointer control unavailable"
+                if (!granted && !selection.video && !selection.mic && !selection.motion)
+                    finishSession("Touchpad disabled, denied or revoked")
+            }
             connection = link
             code.text.clear()
             link.connect()
@@ -163,6 +230,9 @@ class MainActivity : ComponentActivity() {
         capture = null
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         preview.visibility = View.GONE
+        pad.visibility = View.GONE
+        padStatus.visibility = View.GONE
+        touch.isChecked = false
         stopButton.visibility = View.GONE
         settings.visibility = View.VISIBLE
         status.text = reason + (peer?.let { "\nComputer at " + it.address } ?: "")

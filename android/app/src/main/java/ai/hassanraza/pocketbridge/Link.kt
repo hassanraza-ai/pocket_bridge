@@ -11,13 +11,27 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** One foreground session. UI callbacks are serialized on the main thread. */
 class Link(
     private val peer: Peer, private var code: String,
-    private val ready: () -> Unit, private val failed: (String) -> Unit
+    private val ready: () -> Unit, private val failed: (String) -> Unit,
+    private val pointerChanged: (Boolean) -> Unit
 ) : WebSocketListener() {
     private val handler = Handler(Looper.getMainLooper())
     private val ended = AtomicBoolean(false)
     private val client = peer.client()
     @Volatile private var socket: WebSocket? = null
     private var paired = false
+    private var requested = false
+    private var granted = false
+
+    fun requestPointer() {
+        if (paired && !requested && !ended.get()) {
+            requested = true
+            if (socket?.send("touch:request") != true) fail("Touchpad request failed")
+        }
+    }
+
+    fun pointer(packet: ByteArray) {
+        if (granted && !congested()) send(packet)
+    }
 
     private val deadline = Runnable { fail("No response from the computer") }
     private val ping = object : Runnable {
@@ -56,6 +70,11 @@ class Link(
                     ready()
                 }
                 text == "pong" && paired -> arm()
+                requested && (text == "touch:on" || text == "touch:off") -> {
+                    granted = text == "touch:on"
+                    if (!granted) requested = false
+                    pointerChanged(granted)
+                }
                 else -> fail("Unexpected receiver response")
             }
         }

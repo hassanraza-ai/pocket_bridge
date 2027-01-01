@@ -1,0 +1,18 @@
+package ai.hassanraza.pocketbridge
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Test
+
+class PadTest {
+    @Test fun movementIsSignedAndBounded() {
+        assertArrayEquals(byteArrayOf(4, 0, -80, 80), Pad.move(-800, 300))
+        assertArrayEquals(byteArrayOf(4, 0, 4, -1), Pad.move(4, -1))
+    }
+
+    @Test fun clickAndScrollHaveNoOtherDeltas() {
+        assertArrayEquals(byteArrayOf(4, 2, 0, 0), Pad.click(false))
+        assertArrayEquals(byteArrayOf(4, 3, 0, 0), Pad.click(true))
+        assertArrayEquals(byteArrayOf(4, 1, 0, 1), Pad.scroll(true))
+        assertArrayEquals(byteArrayOf(4, 1, 0, -1), Pad.scroll(false))
+    }
+}

@@ -31,7 +31,7 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import kotlin.math.min
 
-data class Selection(val video: Boolean, val front: Boolean, val mic: Boolean, val motion: Boolean)
+data class Selection(val video: Boolean, val front: Boolean, val mic: Boolean, val motion: Boolean, val touch: Boolean)
 
 class Capture(private val activity: ComponentActivity, private val preview: PreviewView,
               private val link: Link) : SensorEventListener {

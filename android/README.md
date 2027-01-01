@@ -16,3 +16,7 @@ Use JDK 17, Gradle 8.9 and Android SDK 35. From this directory run `gradle :app:
 The QR encodes `https://<private IPv4>:8443/#pb1=<lowercase SHA-256 of leaf certificate DER>`. Only RFC 1918 addresses are accepted. The client verifies the scanned leaf fingerprint, date and hostname. Redirects and system proxies are disabled for this connection. The scan is trusted only in memory. Rescan after certificate rotation or process restart. No long-term pairing credential is stored.
 
 The native sender targets 640 × 480 JPEG, mono 48 kHz PCM and motion up to 50 Hz. The browser remains available. Physical tests and signed distribution are deferred.
+
+## Touchpad
+
+Start the PC with one of the [optional mouse backends](../README.md#optional-touchpad). Select Touchpad on Android and allow it on the desktop after pairing. A touchpad-only session needs no camera or audio capture after the initial QR scan. Revoke from the approving dashboard or stop on Android to end access.
