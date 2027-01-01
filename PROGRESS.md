@@ -48,3 +48,5 @@ Run `python stream_load.py` for a 30-second local transport check. In the Linux 
 ## Native Android
 
 [Android source](android/README.md) includes foreground capture, QR certificate verification, one-use pairing, permission handling and per-session stop controls. The desktop QR adds a public certificate fingerprint. The browser still needs normal HTTPS trust. No persistent native trust is stored. JVM checks and hardware acceptance are separate. No APK or release was created.
+
+The desktop option `--ephemeral` generates a per-process leaf certificate for the pinned native client. Browser trust is unchanged. Fifteen receiver tests ran in memory on Linux. The separate TLS handshake test requires temporary file access and runs in CI.

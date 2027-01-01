@@ -258,15 +258,24 @@ def app(session, origin, phone, assets=WEB):
 
 
 async def main(args):
-    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    tls.minimum_version = ssl.TLSVersion.TLSv1_2
-    try:
-        tls.load_cert_chain(args.cert, args.key)
-    except OSError as exc:
-        raise SystemExit(f"Could not load server certificate and key: {exc}") from exc
+    if args.ephemeral:
+        from identity import temporary_context
+        try:
+            tls, pem = temporary_context(args.bind)
+        except (ValueError, OSError) as exc:
+            raise SystemExit(str(exc)) from exc
+        print("Native QR mode. Rescan after restart. Browsers require a trusted certificate.")
+    else:
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.minimum_version = ssl.TLSVersion.TLSv1_2
+        try:
+            tls.load_cert_chain(args.cert, args.key)
+            pem = Path(args.cert).read_text(encoding="ascii")
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"Could not load server certificate and key: {exc}") from exc
     if args.check:
         from diagnostics import check
-        if not check(args, tls):
+        if not check(args, tls, pem):
             raise SystemExit(1)
         return
     url = f"https://{args.bind}:8443"
@@ -275,7 +284,7 @@ async def main(args):
     if token and (len(token) < 32 or not token.isascii() or not token.isalnum()):
         raise SystemExit("Use a random alphanumeric motion token of at least 32 characters.")
     session = Session(Outputs(args.camera, args.mic, args.cable), url, token)
-    session.qr_url = pairing_url(url, Path(args.cert).read_text(encoding="ascii"))
+    session.qr_url = pairing_url(url, pem)
     runners = []
     try:
         for host, port, context, origin in [(args.bind, 8443, tls, url),
@@ -299,8 +308,9 @@ async def main(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bind", required=True, type=ipaddress.IPv4Address)
-    parser.add_argument("--cert", required=True)
-    parser.add_argument("--key", required=True)
+    parser.add_argument("--cert")
+    parser.add_argument("--key")
+    parser.add_argument("--ephemeral", action="store_true", help="temporary certificate for native QR pairing")
     parser.add_argument("--check", action="store_true", help="check setup and exit before serving")
     parser.add_argument("--open-dashboard", action="store_true", help="open the local dashboard on startup")
     parser.add_argument("--camera", action="store_true", help="feed an installed virtual camera")
@@ -308,6 +318,10 @@ if __name__ == "__main__":
     audio.add_argument("--cable", type=int, help="virtual cable playback device ID (sounddevice)")
     audio.add_argument("--mic", action="store_true", help="create a Linux Pulse-compatible source")
     args = parser.parse_args()
+    if args.ephemeral and (args.cert or args.key):
+        parser.error("--ephemeral cannot be used with --cert or --key")
+    if not args.ephemeral and not (args.cert and args.key):
+        parser.error("pass both --cert and --key or choose --ephemeral")
     if args.bind.is_unspecified or args.bind.is_multicast or not args.bind.is_private:
         parser.error("choose the PC's private tether or LAN IPv4 address")
     args.bind = str(args.bind)

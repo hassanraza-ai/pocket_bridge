@@ -1,5 +1,9 @@
 name: Check
-on: [push, pull_request]
+on:
+  push:
+    paths-ignore: ['android/**', 'ios/**', '**.md', '.github/workflows/android-source.yml']
+  pull_request:
+    paths-ignore: ['android/**', 'ios/**', '**.md', '.github/workflows/android-source.yml']
 permissions:
   contents: read
 jobs:

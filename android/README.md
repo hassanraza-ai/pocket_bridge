@@ -8,7 +8,7 @@ Use JDK 17, Gradle 8.9 and Android SDK 35. From this directory run `gradle :app:
 
 ## Connection
 
-1. Run the desktop receiver with a certificate whose IP subject alternative name matches its private IPv4 address. A private CA does not have to be installed on Android for this client.
+1. Run the desktop receiver with `python bridge.py --bind 192.168.42.10 --ephemeral --open-dashboard`, replacing the address with the computer's private IPv4 address. Alternatively supply a certificate with a matching IP subject alternative name. A private CA does not have to be installed on Android for this client.
 2. Scan the QR directly from the local dashboard on a computer you trust. Never scan a forwarded image. The scanner uses the camera locally. It does not enable camera streaming.
 3. Check the computer address, type the current one-use code and select devices. Android permissions are requested for selected capture features. The computer receives no media until it accepts the code.
 4. Keep the app visible. Stop on either device, lock the phone or leave the app to end sharing. A new session always needs a fresh code.

@@ -8,11 +8,11 @@ import subprocess
 import sys
 
 
-def verify_identity(server, cert, address):
+def verify_identity(server, pem, address):
     # Use a loopback-in-memory handshake to check the configured certificate
     # against the selected IP. The phone must still trust its issuing authority.
     client = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    client.load_verify_locations(cafile=cert)
+    client.load_verify_locations(cadata=pem)
     client.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
     cin, cout, sin, sout = [ssl.MemoryBIO() for _ in range(4)]
     endpoints = [(client.wrap_bio(cin, cout, server_hostname=address), cout, sin),
@@ -33,7 +33,7 @@ def verify_identity(server, cert, address):
     raise ssl.SSLError("Local certificate check did not finish")
 
 
-def check(args, tls):
+def check(args, tls, pem):
     errors = []
 
     def report(label, problem=None):
@@ -44,7 +44,7 @@ def check(args, tls):
             print(f"OK    {label}")
 
     try:
-        verify_identity(tls, args.cert, args.bind)
+        verify_identity(tls, pem, args.bind)
         report("Server certificate matches the selected IP and is in date")
     except (OSError, ValueError) as exc:
         report("Server certificate", str(exc))

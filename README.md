@@ -22,7 +22,9 @@ python -m pip install -r requirements.txt
 
 On Windows PowerShell use `py -3.12 -m venv .venv` and `.\.venv\Scripts\Activate.ps1`.
 
-3. Provide a certificate and private key in PEM format for the selected IP. The phone must trust the certificate for [camera and microphone capture](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). For a development setup on your own devices, follow [mkcert's mobile instructions](https://github.com/FiloSottile/mkcert#mobile-devices). Substitute your PC address throughout.
+3. **Native Android source** — For the pinned client, skip the manual certificate setup and use `python bridge.py --bind 192.168.42.10 --ephemeral --open-dashboard` with your actual private address. Scan the dashboard QR from the app. The temporary certificate is valid for 24 hours. Restart and rescan to renew it. This mode does not establish browser trust. There is no APK published yet.
+
+   **Browser mode** — Provide a certificate and private key in PEM format for the selected IP. The phone must trust the certificate for [camera and microphone capture](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). For a development setup on your own devices, follow [mkcert's mobile instructions](https://github.com/FiloSottile/mkcert#mobile-devices). Substitute your PC address throughout.
 
 ```sh
 mkcert -install
