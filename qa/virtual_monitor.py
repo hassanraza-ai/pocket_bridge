@@ -12,7 +12,7 @@ from second_screen import SwayDisplay, command, jpeg, layout, outputs
 def window(output, color):
     command("focus output " + output)
     return subprocess.Popen(["foot", "-o", "colors.background=" + color, "sleep", "60"],
-                            stderr=subprocess.DEVNULL)
+                            stderr=None)
 
 
 def expect(read, channel):
@@ -31,6 +31,8 @@ def main():
     before = layout(outputs())
     first, = before
     assert first.startswith("HEADLESS-")
+    command(f"output {first} mode --custom 1280x720")
+    before = layout(outputs())
     red = window(first, "dc2020")
     try:
         expect(lambda: jpeg(first), 0)
@@ -66,4 +68,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except subprocess.CalledProcessError as exc:
+        print("Isolated compositor diagnostic", exc.stderr, exc.stdout[:256])
+        raise

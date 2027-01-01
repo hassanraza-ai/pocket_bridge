@@ -24,7 +24,7 @@ class DisplayError(RuntimeError):
 
 def run(*args):
     return subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL, timeout=2, check=True, env=host_env()).stdout
+                          stderr=subprocess.PIPE, timeout=2, check=True, env=host_env()).stdout
 
 
 def sway(kind, *args):
@@ -57,7 +57,14 @@ def supported():
 def jpeg(name):
     if not re.fullmatch("HEADLESS-[0-9]+", name):
         raise DisplayError("Not a headless output")
-    return run("/usr/bin/grim", "-o", name, "-t", "jpeg", "-q", "72", "-")
+    # PPM works with grim builds that omit the optional JPEG encoder.
+    raw = run("/usr/bin/grim", "-o", name, "-t", "ppm", "-")
+    result = BytesIO()
+    with Image.open(BytesIO(raw)) as picture:
+        if picture.format != "PPM" or picture.size not in SIZES.values():
+            raise DisplayError("Unexpected capture geometry")
+        picture.save(result, "JPEG", quality=72)
+    return result.getvalue()
 
 
 class SwayDisplay:

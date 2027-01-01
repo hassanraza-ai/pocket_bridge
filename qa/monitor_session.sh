@@ -14,4 +14,6 @@ export SWAYSOCK="$(find "$XDG_RUNTIME_DIR" -type s -name 'sway-ipc.*.sock' -prin
 export WAYLAND_DISPLAY="$(find "$XDG_RUNTIME_DIR" -type s -name 'wayland-?' -printf '%f' -quit)"
 [[ -n "$SWAYSOCK" && -n "$WAYLAND_DISPLAY" ]] || { tail -30 "$XDG_RUNTIME_DIR/sway.log"; exit 1; }
 swaymsg -t get_version
+swaymsg -t get_outputs
+grim -h || true
 /usr/bin/python3 -m qa.virtual_monitor
