@@ -164,11 +164,55 @@ class Window(Gtk.ApplicationWindow):
         self.protect = button(footer, "Protect _pairing", self.confirm_protect)
         self.forget = button(footer, "_Forget phone", self.confirm_forget)
         self.connect("delete-event", self.quit)
+        self.paused = False
+        self.subscriptions = []
+        self.watch_session()
+        self.connect("destroy", self.unwatch_session)
         self.show_all()
         self.message("")
         self.reset()
         GLib.timeout_add(80, self.tick)
         self.work(inspect, self.checked)
+
+    def watch_session(self):
+        # Listen only. Never request a lock, change login settings or block sleep.
+        for bus, sender, interface, member in (
+            (Gio.BusType.SYSTEM, "org.freedesktop.login1", "org.freedesktop.login1.Manager", "PrepareForSleep"),
+            (Gio.BusType.SYSTEM, "org.freedesktop.login1", "org.freedesktop.login1.Session", "Lock"),
+            (Gio.BusType.SESSION, "org.freedesktop.ScreenSaver", "org.freedesktop.ScreenSaver", "ActiveChanged"),
+            (Gio.BusType.SESSION, "org.gnome.ScreenSaver", "org.gnome.ScreenSaver", "ActiveChanged"),
+        ):
+            try:
+                channel = Gio.bus_get_sync(bus, None)
+                sub = channel.signal_subscribe(sender, interface, member, None, None,
+                    Gio.DBusSignalFlags.NONE, self.session_event, None)
+                self.subscriptions.append((channel, sub))
+            except GLib.Error:
+                continue
+
+    def unwatch_session(self, *_):
+        for channel, subscription in self.subscriptions:
+            channel.signal_unsubscribe(subscription)
+        self.subscriptions.clear()
+
+    def session_event(self, channel, sender, path, interface, member, parameters, data):
+        if self.closing or self.paused:
+            return
+        if member != "Lock" and parameters.unpack() != (True,):
+            return
+        # A system lock request on any seat conservatively pauses the receiver.
+        self.paused = True
+        self.reset()
+        self.show_pause()
+        if not self.busy:
+            self.receiver.disconnect()
+            self.work(self.receiver.shutdown, lambda _: self.show_pause())
+
+    def show_pause(self):
+        self.status.set_text("Paused")
+        self.title_text.set_text("Sharing paused")
+        self.message("Lock or suspend detected. Choose Recheck devices after returning to your desktop.")
+        self.controls()
 
     def device(self, parent, symbol, title):
         title_row = put(parent, box(False, 8))
@@ -195,7 +239,7 @@ class Window(Gtk.ApplicationWindow):
         self.stop.set_sensitive(self.ready and not self.busy)
         self.stop.set_label("_Disconnect" if self.phase == "standby" else "_Stop sharing")
         self.retry.set_sensitive(not self.busy and not paired)
-        self.install.set_sensitive(bool(self.devices and self.devices[3]) and not paired and not self.busy)
+        self.install.set_sensitive(bool(self.devices and self.devices[3]) and not paired and not self.busy and not self.paused)
         self.protect.set_visible(self.remembered and not paired and not self.protected)
         self.protect.set_sensitive(self.ready and not self.busy)
         self.forget.set_sensitive(self.remembered and not self.busy)
@@ -221,6 +265,9 @@ class Window(Gtk.ApplicationWindow):
         threading.Thread(target=thread, daemon=True).start()
 
     def checked(self, info):
+        if self.paused:
+            self.show_pause()
+            return
         self.devices = info
         node, video, audio, supported, packages, loaded = info
         self.camera.set_text(node or "Setup needed")
@@ -253,6 +300,7 @@ class Window(Gtk.ApplicationWindow):
         self.work(job, done)
 
     def retry_devices(self):
+        self.paused = False
         self.message("")
         self.restart()
 
@@ -338,7 +386,7 @@ class Window(Gtk.ApplicationWindow):
         if answer not in (7, Gtk.ResponseType.OK):
             self.message("Setup cancelled. Your configuration is unchanged.")
             return
-        if self.phase in ("standby", "live") or self.busy:
+        if self.phase in ("standby", "live") or self.busy or self.paused:
             self.message("Disconnect the phone before applying setup.")
             return
         action = "disable-boot" if answer == 7 else "install-boot" if persist else "install"

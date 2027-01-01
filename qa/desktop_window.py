@@ -16,7 +16,7 @@ import aiohttp
 from PIL import Image
 
 sys.path.insert(0, "/usr/lib/pocketbridge/ui")
-from panel import Window, Gtk, GLib, Gdk, Receiver, ROOT, STARTUP
+from panel import Window, Gtk, GLib, Gio, Gdk, Receiver, ROOT, STARTUP
 
 
 def spin(until, seconds=12):
@@ -191,6 +191,35 @@ def test():
         assert not errors and b"pb_phone_" not in subprocess.check_output(["pactl", "list", "short", "sinks"])
         subprocess.check_call(["pactl", "unload-module", guard])
         print("Native speaker approval and removal passed", flush=True)
+        event = latest.copy()
+        peer = threading.Thread(target=simulate, daemon=True)
+        peer.start()
+        spin(lambda: win.phase == "live" and win.preview.get_pixbuf() is not None)
+        # The disposable dbus-run-session has no screensaver. Simulate the
+        # documented signal without invoking any lock or sleep method.
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        owner = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus",
+                              "org.freedesktop.DBus", "RequestName",
+                              GLib.Variant("(su)", ("org.freedesktop.ScreenSaver", 4)),
+                              None, Gio.DBusCallFlags.NONE, 3000, None)
+        assert owner.unpack()[0] == 1
+        def screen(active):
+            bus.emit_signal(None, "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver",
+                            "ActiveChanged", GLib.Variant("(b)", (active,)))
+        screen(True)
+        spin(lambda: win.paused and not win.busy and receiver.child is None and not peer.is_alive())
+        assert not win.code.get_text() and win.preview.get_pixbuf() is None
+        assert not win.sensors.get_visible() and not win.meter.get_fraction()
+        assert b"pocketbridge_" not in subprocess.check_output(["pactl", "list", "short", "sources"])
+        screen(False)
+        wait(.3)
+        assert win.paused and receiver.child is None and not errors, errors
+        win.retry.clicked()
+        spin(lambda: not win.paused and win.phase == "pair" and not win.busy)
+        assert event["code"] != latest["code"]
+        win.session_event(None, None, None, None, "PrepareForSleep", GLib.Variant("(b)", (True,)), None)
+        spin(lambda: win.paused and receiver.child is None and not win.busy)
+        print("Simulated lock and sleep cleared sharing, explicit restart rotated pairing", flush=True)
         win.quit()
         spin(lambda: receiver.child is None)
         print("Stop, pairing rotation, source cleanup and exit passed", flush=True)
