@@ -21,7 +21,7 @@ The desktop runs without root privileges. The installed DEB provides a root-owne
 
 Typing and dragging require matching development apps. **Allow keyboard** lets the phone type in any focused application, including a terminal. **Allow mouse and keyboard** also lets it click controls. An approved phone could execute commands with your privileges. Approve only a device you control. Keep sensitive windows closed and never type credentials through this preview. **Stop sharing** revokes the session. A fresh pairing or reconnect needs fresh approval.
 
-The GTK app grants typing using a one-use request on its private receiver channel. A touchpad grant alone cannot authorize a keystroke. The receiver checks text length and key operations, releases modifiers and times out held drags. The phone waits for acknowledgement without resending text. The app keeps no keystroke log or shared clipboard. The Android keyboard and target PC application may independently store input.
+The GTK app grants typing using a one-use request on its private receiver channel. A touchpad grant alone cannot authorize a keystroke. The receiver checks text length and key operations, releases modifiers and times out held drags. The phone waits for acknowledgement without resending text. The input mode keeps no keystroke log and does not use the clipboard. The Android keyboard and target PC application may independently store input.
 
 ### Native speaker and controls
 
@@ -36,6 +36,15 @@ The GTK app grants typing using a one-use request on its private receiver channe
 ### Reconnection
 
 While waiting, the PC sends the current address, leaf fingerprint, nonce and HMAC-SHA256 tag to the tether gateway on UDP 38441. Android verifies the tag before opening a pinned TLS socket and responding with a separate HMAC over the address, pin and nonce. Each accepted session consumes the challenge. The receiver accepts only heartbeats or the start signal in standby. Discovery runs while the Android app is visible. It does not initiate capture. Use **Forget trusted PC** and run `--forget-tether` on the stopped receiver to revoke both copies. Pair again after suspected compromise.
+
+## Additional native grants
+
+- **Phone radios** — Bluetooth discovery and each supported battery read need separate phone approvals. Names may identify bystanders or be misleading. Linux receives temporary handles. Android retains bonding and route control. Hotspot reporting exposes state and reporting availability only. See [phone radio permissions](RADIOS.md).
+- **Extended display** — Explicit desktop consent creates an independent Sway output. All content on it, including notifications, is visible on Android. No input authority is implied. Verify the [layout after a crash](DISPLAY.md#limits-and-recovery).
+- **Selected transfers** — Review the destination and item on both devices. File names and size are visible before acceptance. Text is previewed only after acceptance. Linux writes a private temporary file in the destination directory and links the verified result without overwriting. An abnormal exit can leave a hidden partial file. Android uses a private temporary descriptor for received files and requests an export destination after stopping. Document providers, keyboards, clipboard managers and system backups may retain copies. The digest checks consistency with the sender's bytes. It cannot establish that a file is safe.
+- **Slide and media controls** — Each grant allows four actions, with no text, modifiers or key holds. Actions follow desktop focus or media bindings. A slide shortcut in the wrong app may edit a document or trigger another action. Revoke by stopping.
+- **Desk view** — Optional live output rates go to the paired phone. The clock and power indicator use local phone state. This feature does not request notification history.
+- **Trusted Wi-Fi** — Choosing a private adapter opens a temporary TLS service on TCP 8443 for that subnet. Other hosts on that network can try to connect. The phone must scan the single-use invitation and the desktop must approve the comparison. There is no automatic reconnect, USB secret enrollment, manual code or public dashboard in this mode. Stop before roaming. Linux checks address, subnet and interface identity periodically and carrier changes where visible. A local network may change without those values changing. Restrict the network yourself and keep the firewall enabled.
 
 ## Direct USB test mode
 

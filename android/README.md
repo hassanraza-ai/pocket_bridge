@@ -2,6 +2,8 @@
 
 Experimental foreground sender for Android 8 and newer. Kotlin, CameraX, AudioRecord, SensorManager and a pinned OkHttp WebSocket. See [alpha APK and setup](../docs/README.md).
 
+For the current [matched Android and Linux preview](../PROGRESS.md), start with the [native desktop guide](../DESKTOP.md). It covers the single-scan QR, explicit approval, radio access, desk view, Sway display, selected transfers, narrow remote modes and optional private Wi-Fi. Use the matching test APK and DEB together. The public alpha lacks these changes.
+
 ## Development checks
 
 Use JDK 17, Gradle 8.11.1 and Android SDK 36. From this directory run `gradle :app:testDebugUnitTest` for JVM tests. The Android source job runs only JVM tests. The separate [direct USB test](../USB.md) builds a debug app with the `.dev` suffix and runs instrumentation against the installed receiver. Its artifacts are for testing only.

@@ -17,7 +17,7 @@ Connect a single media headset or speaker in Android before starting PocketBridg
 
 ## Wi-Fi hotspot
 
-On Android 16 (API 36) and newer the panel listens for Android's report of a Wi-Fi tethering interface. **On** means the interface is reported, without guaranteeing client connectivity or upstream internet. **Unknown** means no usable report, including on older Android versions. The USB connection remains independent. Use **Stop sharing and open wireless settings** on the phone for manual changes. The network may change when you edit tethering settings. No passwords, connected client lists, interface names or hotspot configuration are requested from the phone.
+On Android 16 (API 36) and newer the panel listens for Android's report of a Wi-Fi tethering interface. **On** means the interface is reported, without guaranteeing client connectivity or upstream internet. **Unknown** means no usable report, including on older Android versions. Linux distinguishes Android versions without this callback, registration failures and a pending report. This describes reporting capability only. The USB connection remains independent. Use **Stop sharing and open wireless settings** on the phone for manual changes. The network may change when you edit tethering settings. No passwords, connected client lists, interface names or hotspot configuration are requested from the phone.
 
 This version cannot export a Wi-Fi adapter to Linux or create an access point through NetworkManager. Check simultaneous USB and Wi-Fi hotspot support on your handset and carrier.
 

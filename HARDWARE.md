@@ -1,6 +1,6 @@
 # Phone and desktop acceptance test
 
-Run once per device pair and connection mode. Start with Android Chrome and Linux over USB. Use only your own devices and keep unrelated people and conversations out of the test. Never post private keys, pairing codes, or raw recordings.
+Run once per device pair and connection mode. Start with the matched [Android and Linux development pair](DESKTOP.md) over USB tethering, then test browser compatibility separately. Use only your own devices and keep unrelated people and conversations out of the test. Never post private keys, pairing codes, or raw recordings.
 
 ## Setup
 
@@ -47,6 +47,19 @@ On a host with trusted prerequisites, select a receiver backend and use a contro
 - Test pen pressure, release mid-drag and gamepad neutral state after an interrupted link. Route a harmless audio test to the phone only and check mute, volume, audio focus and removal.
 - Start motion with the microphone. Stop motion and check that microphone audio continues. Test missing light and proximity sensors, stationary and rotated readings, coarse location and provider revocation. Keep real readings and addresses out of shared logs.
 - If strong biometrics are already configured and you choose to test the local save prompt, check cancellation, timeout and acceptance. Do not enroll a fingerprint or alter sign-in settings for these checks.
+
+### Native development pair
+
+Use harmless fixtures and note failures by mode. Record the package revision and use only devices you own or have permission to test. Each line below starts unverified.
+
+1. Scan the QR optically and confirm the same six digits. Try declining and letting the invitation expire. Pair again, then unplug. If remembering is enabled, reconnect and verify no sensor activates until requested.
+2. In a call, confirm the website uses PocketBridge for both inputs. Check the live desktop diagnostics, **Test my call** and Android desk view. Speak and pause. Check lip sync, desktop frame rate, perceived motion, battery change, heat and mobile data over 30 minutes. Report rates separately for preview, Linux output and the browser.
+3. In Phone radios, decline a scan, then approve a scan and read a known BLE battery accessory. Test an unsupported device and revocation. In Speaker, start with quiet non-sensitive playback and disconnect a Bluetooth headset. Check unintended rerouting. On Android 16+ compare hotspot reports with Settings while USB internet is active. Only test a hotspot you are allowed to use. Stop before making manual changes.
+4. Use a printed page to check the rear camera, center focus, torch, crop, rotation, freeze and resume while speaking. Verify browser playback remains live and no page persists after stopping.
+5. On a supported Sway desktop, check output positions before and after. Move a small test window to the new monitor. Check all three sizes, rotate the phone view, unplug and verify the original layout. Keep private content off the extra display.
+6. Select disposable local files in each direction. Decline, pause, cancel, verify hashes after saving and try a duplicate name. Check the real Android picker. Preview selected text before copying and confirm no unsolicited clipboard changes.
+7. Run a local slide show and a media player separately. Test the four approved actions in each. Stop and confirm input ends. Check non-US keyboard layouts and custom shortcut mappings separately.
+8. On a private network only, choose **Trusted Wi-Fi…**, confirm the adapter, approve a fresh QR and disconnect. Verify that no saved Wi-Fi trust remains. Test address changes and access point isolation. Verify the USB route independently before and after.
 
 ### Blank result sheet
 

@@ -25,6 +25,8 @@ The browser sender in the latest source also offers **Pointer speed**, two-finge
 
 See the [phone radio guide](RADIOS.md) for Bluetooth accessory battery reads, headset output and Wi-Fi hotspot status. The [document camera](DESKTOP.md#document-camera) uses the rear camera and keeps audio running while a page is frozen.
 
+The same [matched test pair](PROGRESS.md) supports an [extended monitor on Sway](DISPLAY.md), [files and selected clipboard text](DESKTOP.md#files-and-text), [slide and media controls](DESKTOP.md#slide-and-media-controls) and a [desk view](DESKTOP.md#desk-view). USB remains the default. [Trusted Wi-Fi](DESKTOP.md#trusted-wi-fi) requires an explicit choice for each session.
+
 ## Linux call preview · development branch
 
 [Set up the camera and microphone for websites and desktop apps](LINUX_AV.md). The Android preview targets 720p at 30 fps with a 480p option. On Linux, `--tether --system-devices` looks for a dedicated PocketBridge webcam and a working PulseAudio or PipeWire-Pulse session. The phone can still supply internet over USB. A desktop preview works even if the virtual devices are unavailable. See [measurements and limits](PROGRESS.md).

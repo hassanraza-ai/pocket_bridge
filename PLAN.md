@@ -6,7 +6,21 @@ Connect a phone, keep the existing internet route and use a chosen peripheral in
 
 ## Current checkpoint
 
-The [matched development build](PROGRESS.md) covers one-scan pairing, call diagnostics, selected Bluetooth operations, hotspot status and the first document camera controls. Hardware validation is open. Keep the phone on USB for these tests. A transparent Bluetooth controller and generic Wi-Fi adapter remain unsupported on stock Android. The next platform milestone is an isolated second Linux monitor. Native transfers, presentation controls, desk mode and trusted Wi-Fi selection remain open.
+All nine Android and Linux phases have a development implementation. [Evidence and matched packages](PROGRESS.md) distinguish automated results from checks that need Hassan's hardware. The public alpha predates this work. Use USB tethering by default.
+
+| Phase | Available in the native test pair | Remaining gate |
+|---|---|---|
+| 1 | Scan once, compare and approve, optional idle USB reconnect | Optical scanning, screen sizes and physical replug |
+| 2 | Automatic output checks and optional browser probe | Sustained 720p30 on a real call with carrier internet |
+| 3 | Approved BLE discovery and battery reads, phone Bluetooth output, hotspot reporting | Real accessories and hotspot coexistence. Android owns the controller and settings |
+| 4 | Rear camera, rotate, crop, torch, center focus and freeze | Camera hardware, focus behavior and page legibility |
+| 5 | [Independent Sway monitor](DISPLAY.md), three sizes, view-only Android client | Real Sway setups. Other compositors and signed platform drivers need separate backends |
+| 6 | Selected files and text both ways, confirmation and verification | Android document providers and Linux filesystem support. Transfers run separately from calls |
+| 7 | Four slide commands and four media controls with separate grants | Slide viewer shortcuts, keyboard layouts and media key routing |
+| 8 | Optional foreground clock, power and live Linux output readings | Physical battery, rotation and thermal behavior |
+| 9 | Single-session private LAN selection in GTK | Real Wi-Fi isolation, roaming, firewalls and sleep |
+
+Additional accessory services, BLE subscriptions, headset microphone forwarding, automatic hotspot changes, transparent BlueZ or Wi-Fi adapter emulation, unattended clipboard sync and background capture are outside this preview. Each new accessory profile needs a specific permission model and physical compatibility evidence.
 
 ## Rules shared by every phase
 
@@ -39,14 +53,14 @@ See the [radio implementation and limitations](RADIOS.md). Keep USB tethering as
 1. Show a Phone radios panel. Report availability, permission state and supported actions separately. Require a foreground choice on Android and a visible session on Linux. Use the pinned connection. Stop requests, discovery and subscriptions on lock, disconnect, permission loss or revoke. Do not store identifiers or scan history.
 2. Start with [Bluetooth Low Energy](https://developer.android.com/develop/connectivity/bluetooth/ble/ble-overview). Let the PC request a time-limited scan after phone approval. Use opaque session handles for results. Select a device on Linux and confirm on Android before connecting. Discover supported GATT services, read a battery level where available and bridge specific sensor notifications to Linux consumers. Enforce timeouts, rate limits and per-service permissions. Never forward arbitrary writes. Keep OS bonding on the phone.
 3. For headphones already connected to Android, test routing the Linux speaker stream to the phone's chosen output. Check codec latency and mic availability independently. Evaluate specific Classic profiles one at a time. [Android's Bluetooth stack](https://source.android.com/docs/core/connect/bluetooth) owns the controller. A stock app has no public raw HCI passthrough. Keep a native BlueZ controller, unrestricted discovery by unrelated apps and universal headset support explicitly unsupported until proven with a separate platform backend.
-4. Show the active USB session separately from Wi-Fi hotspot state. Read hotspot state through [Android's tethering callback](https://developer.android.com/reference/android/net/TetheringManager.TetheringEventCallback) on API 36+. Show unknown on older or restricted phones. Offer a phone-side settings handoff for an approved PC request. Where platform APIs allow it, evaluate user-confirmed hotspot start and stop, never taking ownership of an existing hotspot. Respect [Soft AP restrictions](https://source.android.com/docs/core/connect/wifi-softap). Do not expose passwords, client identifiers or private settings. A local-only hotspot has no internet. Do not represent it as mobile data sharing or expose it as a Linux Wi-Fi adapter.
+4. Show the active USB session separately from Wi-Fi hotspot state. Read hotspot state through [Android's tethering callback](https://developer.android.com/reference/android/net/TetheringManager.TetheringEventCallback) on API 36+. Show unknown on older or restricted phones. Let the phone owner stop sharing and open wireless settings locally. Where platform APIs allow it, evaluate user-confirmed hotspot start and stop, never taking ownership of an existing hotspot. Respect [Soft AP restrictions](https://source.android.com/docs/core/connect/wifi-softap). Do not expose passwords, client identifiers or private settings. A local-only hotspot has no internet. Do not represent it as mobile data sharing or expose it as a Linux Wi-Fi adapter.
 5. Separately offer trusted Wi-Fi as an optional connection. Choose one private interface explicitly. Preserve pinning, report isolation and stop on interface change. Never switch routes silently.
 
 **Exit tests** — Simulate permission denial, radio off, timeout, stale handle, revoked access, missing services and interrupted links. Test synthetic battery notifications, concurrent hotspot and USB states, unsupported APIs and unchanged network routes. Require a real Android device for radio range, headphones, pairing dialogs, accessory compatibility, carrier restrictions and simultaneous hotspot plus USB internet.
 
 ## 4 · Document camera
 
-Add a rear-camera workspace with focus lock, torch when available, rotation, crop and freeze. Keep the output dimensions, frame clock and PC device stable while switching. Indicate frozen content on both screens. Release the frozen frame immediately on stop. Do not save a document without a separate export action.
+Use a rear-camera workspace with a center focus request, torch when available, rotation, crop and freeze. Keep the output dimensions, frame clock and PC device stable while switching. Indicate frozen content on both screens. Release the frozen frame immediately on stop. Do not save a document without a separate export action.
 
 **Exit tests** — Printed-marker fixtures for boundaries, rotation, cropping, freeze and resume. Keep audio continuous and the browser stream alive. Test actual autofocus, glare, page legibility and thermals on hardware.
 
@@ -60,7 +74,7 @@ Keep screen mirroring available as its own mode. A true extension must create a 
 
 Extend the existing browser transfer protocol to native peers. Use Android's document picker and a Linux destination dialog. Show the name, size, direction and recipient. Require acceptance before bytes move. Bound memory, isolate paths, reject overwrites and clean partial data. Resume only an explicitly selected transfer with the original peer. Send a selected text snippet through a separate preview and confirmation. Never monitor clipboard history.
 
-**Exit tests** — Empty and large files, traversal names, duplicate names, disk full, disconnect, mismatched resume, rejection and checksum verification. Benchmark call continuity under load. No automatic opening or logging of content.
+**Exit tests** — Empty and large files, traversal names, duplicate names, disk full, disconnect, mismatched resume, rejection and checksum verification. Keep transfers exclusive so file traffic cannot share the media session. Revisit concurrent calls only after a separate bandwidth and privacy review. No automatic opening or logging of content.
 
 ## 7 · Presentation and media remote
 
@@ -73,6 +87,12 @@ Add a one-handed presentation surface for next, previous, blank and exit. Keep m
 Offer an optional docked view with clock, battery, charging, active transport, camera and microphone health, quick stop and privacy indicators. Keep notification access off. Respect screen lock and foreground restrictions. Do not persist sensor history or pretend the phone can keep capturing after the OS suspends it.
 
 **Exit tests** — Synthetic low battery, missing telemetry, stale data, rotation, sleep and wake, reconnect without capture. Measure energy and temperature in a real 30-minute session before enabling always-on behavior.
+
+## 9 · Trusted Wi-Fi
+
+From the native desktop, choose an active private IPv4 adapter explicitly. Use the same pinned Android QR and fresh confirmation as the USB flow. Disable saving, discovery and manual pairing in this mode. Bind to the chosen address and interface, restrict source addresses to that subnet and expire an unused listener. End the session on disconnect or detected network change. Do not modify any default route, wireless settings or firewall.
+
+**Exit tests** — Reject overlapping networks, unsupported addresses, wrong adapters and expired selection. Use separate network namespaces to check TLS pinning, consent, ping, teardown, address loss and the independent USB route. Check selection, cancellation and return to USB in the installed GTK app. Validate real access points separately. Never infer trust from a network name.
 
 ## Release and review
 

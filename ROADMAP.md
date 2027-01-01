@@ -1,5 +1,7 @@
 # PocketBridge development plan · v0.2 to v1.0
 
+The [Android and Linux plan](PLAN.md) tracks one-scan pairing, call checks, phone-owned Bluetooth and hotspot functions, document and display modes, selected transfers, remotes, desk view and trusted Wi-Fi. This roadmap tracks the wider platform and release work.
+
 **First outcome** — On Linux, plug in an Android phone, keep mobile internet over USB tethering, and select PocketBridge as the camera and microphone on a normal video-call website. Both inputs must work together, and disconnecting must stop them. A dashboard preview alone cannot establish that this works.
 
 This is a development sequence. A version advances after its exit tests pass. [Progress and evidence](PROGRESS.md) records what actually ran. [The original plan](https://github.com/hassanraza-ai/pocket_bridge/blob/717809d3cd94862ed98e31a80479089e058c4ac13d3bba17c8ef0e8c3cdbfe86/ROADMAP.md) covers the earlier prototypes. Public packages stay on their last approved versions until Hassan approves publication.

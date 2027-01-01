@@ -54,6 +54,36 @@ Enable **Camera** and **Document camera** in the matching Android app. Choose **
 
 Use the [phone radio guide](RADIOS.md) for a phone-assisted Bluetooth accessory battery read and Wi-Fi hotspot status while USB tethering is active.
 
+## Trusted Wi-Fi
+
+USB tethering stays the default. For one session on your own Wi-Fi or private LAN, put both devices on the same subnet. Stop any current sharing. Choose **Trusted Wi-Fi…** in the Linux window, select the PC adapter and IPv4 address, then **Use once**. Scan with the matching Android app, choose a feature and tap **Start sharing**. Check the six digits and approve on Linux. No password, Wi-Fi configuration or saved USB credential is exchanged.
+
+The list includes eligible wired and virtual adapters. Select the one connected to your phone's network. A private address alone does not establish trust. Avoid public Wi-Fi. Linux needs iproute2, device-bound sockets and a single private IPv4 address on a non-overlapping subnet. Guest isolation and firewalls can block TCP 8443. Keep your firewall active. Use USB if the path is uncertain. No automatic interface switch occurs.
+
+Choose **Return to USB** before pairing or **Recheck devices** after the local session ends. Unused access expires after five minutes. Disconnect, loss of the selected address or a detected interface change ends the receiver. A new session needs another explicit choice and scan. This mode cannot identify every access point change that preserves the same network details.
+
+## Extended display
+
+Select **Extended display · Sway** on Android, then choose a size and approve on Linux. The [display guide](DISPLAY.md) covers moving a window onto the extra output, rotating the image and removing it. This is a separate workspace for reference material, with a ceiling of 12 fps. The 30 fps target applies to the phone camera.
+
+## Files and text
+
+Select **Files and text** on Android. Use one item per session. The phone offers files up to 32 MiB with a known size, or text up to 4,096 UTF-8 bytes. Neither endpoint reads the clipboard automatically. Stop a call before switching to this mode.
+
+- **Phone to PC** — For files, use **Choose file for PC** before starting the session. After pairing, tap **Offer file to PC** or paste or type a snippet and choose **Offer text to PC**. Review the offer on Linux. Accept a file into a new local path. For text, accept, preview, then choose whether to copy.
+- **PC to phone** — Choose **Send a file…** or **Send selected text…** in the Linux window. Review the offer on the phone and choose **Accept for review**. After verification, use **Copy received text** or **Stop and save file…**. Saving opens the [Android document picker](https://developer.android.com/training/data-storage/shared/documents-files) after sharing stops. Check the chosen destination if the provider reports an error.
+- **Pause or cancel** — Use **Pause** and **Resume** on Linux during the same connection. Stop sharing to discard an unfinished transfer. A new connection requires selecting and accepting the item again. A saved file or an explicitly copied snippet remains on the receiving device.
+
+Files arrive in bounded chunks and must pass SHA-256 verification. Linux needs a destination filesystem that supports hard links. Existing names are refused. Choose a new path on a local Linux filesystem if saving fails. Treat received files and clipboard contents as untrusted.
+
+## Slide and media controls
+
+Choose **Slide remote** or **Media remote** on the phone. Approve only the requested mode on Linux. For slides, focus the presentation after approving. Next, previous, blank and exit send Page Down, Page Up, B and Escape. They affect whichever app has focus. Media mode sends play/pause, previous, next and stop to the desktop. The player and desktop determine how those keys are handled. These grants cannot send free text. Stop sharing before changing focus or switching modes.
+
+## Desk view
+
+While sharing camera or microphone, tap **Show desk view** on Android. The display shows time, local battery and charging state, connection type and recent Linux output rates. Microphone blocks are 20 ms each. A delayed reading means no recent desktop report. These counters measure device writes. Use the browser probe to check capture. **Hide desk view** leaves the call running. Stop sharing to end the call devices. Keep the app in the foreground.
+
 ## Call diagnostics
 
 The native app checks selected streams automatically. If the phone reports a selection but no stream appears after four seconds, check its permissions. Two seconds without arrivals suggests interruption before Linux. Arrivals without device writes indicate an output problem. The window flags recent skips, under 27 camera fps or 46 microphone blocks/s over two seconds, and five seconds of very low microphone peaks. A quiet room can trigger the last hint. The window resets its measurements on disconnect. An older sender can only be checked after its first sample.
