@@ -132,6 +132,14 @@ class Receiver:
             except OSError:
                 pass
 
+    def approve_screen(self, ticket, mode):
+        if (self.sock and ticket and len(ticket) == 32
+                and mode in ("wide", "compact", "portrait")):
+            try:
+                self.sock.sendall(f"allow-screen {ticket} {mode}\n".encode("ascii"))
+            except OSError:
+                pass
+
     def approve_speaker(self, token):
         if self.sock and token and len(token) == 32:
             try:

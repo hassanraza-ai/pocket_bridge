@@ -9,6 +9,7 @@ import math
 import os
 from pathlib import Path
 import secrets
+import subprocess
 import ssl
 import sys
 import time
@@ -16,6 +17,7 @@ import tether
 import sensor_state
 from one_scan import Invitations
 from phone_radios import Radios
+import second_screen
 
 from aiohttp import web, WSMsgType
 from PIL import Image
@@ -90,6 +92,8 @@ class Session:
         self.viewers = set()
         self.preview_size = None
         self.speaker = None
+        self.extension = None
+        self.display_warning = False
         self.readings = sensor_state.Readings()
         self.location_token = None
         self.location_clients = set()
@@ -206,6 +210,7 @@ class Session:
         ws = web.WebSocketResponse(max_msg_size=MAX_FRAME + 2, heartbeat=10, compress=False,
                                    timeout=2)
         if self.invitations:
+            ws.headers["X-PocketBridge-Screen"] = "1"
             ws.headers["X-PocketBridge-Radios"] = "1"
             ws.headers["X-PocketBridge-Document"] = "1"
             ws.headers["X-PocketBridge-Call"] = "1"
@@ -273,6 +278,10 @@ class Session:
                 msg = await ws.receive(timeout=15)
                 if msg.type in (WSMsgType.CLOSE, WSMsgType.CLOSED, WSMsgType.ERROR):
                     break
+                if (self.extension and self.extension.phase == "requested"
+                        and time.monotonic() >= self.extension.deadline):
+                    await ws.send_str("screen:expired")
+                    return await close(ws, 1008)
                 if msg.type == WSMsgType.TEXT and msg.data == "ping":
                     await ws.send_str("pong")
                     continue
@@ -281,6 +290,22 @@ class Session:
                         return await close(ws, 1008)
                     self.standby = False
                     self.publish(None)
+                    continue
+                if self.extension:
+                    if msg.type != WSMsgType.TEXT or not self.extension.acknowledge(msg.data):
+                        return await close(ws, 1008)
+                    continue
+                if (self.invitations and first_payload and not self.expected
+                        and msg.type == WSMsgType.TEXT and msg.data == "screen:request"):
+                    first_payload = False
+                    try:
+                        available = await asyncio.to_thread(second_screen.supported)
+                    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+                        available = False
+                    if not available:
+                        await ws.send_str("screen:unsupported")
+                        return await close(ws, 1008)
+                    self.extension = second_screen.Extension(ws)
                     continue
                 if self.radios:
                     if msg.type != WSMsgType.TEXT or not self.radios.receive(msg.data):
@@ -444,6 +469,10 @@ class Session:
             return await close(ws, 1007)
         finally:
             if self.sender is ws:
+                if self.extension:
+                    await self.extension.stop()
+                    self.display_warning = self.extension.cleanup_failed
+                    self.extension = None
                 if self.speaker:
                     await self.speaker.stop()
                 self.display_id = self.presenter = None

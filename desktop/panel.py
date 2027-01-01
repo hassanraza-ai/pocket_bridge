@@ -176,6 +176,14 @@ class Window(Gtk.ApplicationWindow):
         self.input_kind = self.permission = None
         self.allow_input = button(side, "_Allow input", lambda: self.receiver.approve_input(
             self.input_kind, self.permission), "primary")
+        self.screen_ticket = None
+        self.screen_size = put(side, Gtk.ComboBoxText())
+        for mode, name in (("wide", "Landscape · 1280 × 720"), ("compact", "Compact · 960 × 540"),
+                           ("portrait", "Portrait · 720 × 1280")):
+            self.screen_size.append(mode, name)
+        self.screen_size.set_active(0)
+        self.extend = button(side, "Create and share _display",
+            lambda: self.receiver.approve_screen(self.screen_ticket, self.screen_size.get_active_id()), "primary")
         self.speaker_ticket = None
         self.grant = button(side, "Allow phone _speaker", lambda: self.receiver.approve_speaker(self.speaker_ticket), "primary")
         self.stop = button(side, "_Stop sharing", self.receiver.disconnect, "stop")
@@ -259,6 +267,9 @@ class Window(Gtk.ApplicationWindow):
         paired = self.phase in ("standby", "live")
         self.allow_input.set_visible(bool(self.permission) and self.permission != "active")
         self.allow_input.set_sensitive(self.ready and not self.busy and paired)
+        self.extend.set_visible(bool(self.screen_ticket))
+        self.screen_size.set_visible(bool(self.screen_ticket))
+        self.extend.set_sensitive(self.ready and not self.busy and paired)
         self.grant.set_visible(bool(self.speaker_ticket))
         self.grant.set_sensitive(self.ready and not self.busy and paired)
         self.call_button.set_visible(self.check_ready or self.check is not None)
@@ -536,6 +547,9 @@ class Window(Gtk.ApplicationWindow):
         self.accept_pair.set_visible(bool(self.pair_ticket))
         self.decline_pair.set_visible(bool(self.pair_ticket))
         self.switch_pair.set_visible(not self.pair_ticket)
+        self.screen_ticket = event.get("screenTicket")
+        if event.get("displayWarning") and changed:
+            self.message("Could not verify monitor cleanup. Check outputs in Sway before reconnecting.")
         self.speaker_ticket = event.get("speakerTicket")
         self.input_kind, self.permission = event.get("input"), event.get("permission")
         self.remembered = event["remembered"]
@@ -622,6 +636,28 @@ class Window(Gtk.ApplicationWindow):
             }.get(event.get("issue"), "Incorrect code. Check all four groups." if code and event["rejected"]
                   else "Scan the QR and enter the code on the phone." if code
                   else "Scan in PocketBridge, choose devices and tap Start sharing."))
+        elif event.get("screen"):
+            mode = event["screen"]
+            self.title_text.set_text("Extended display")
+            self.status.set_text("Display active" if mode == "active" else "Display request")
+            self.camera.set_text("Off")
+            self.audio.set_text("Off")
+            self.placeholder.set_text({
+                "requested": "Add a monitor to the right?",
+                "starting": "Creating an empty desktop…",
+                "active": event.get("monitor") or "Second monitor"
+            }.get(mode, "Display stopped"))
+            self.detail.set_text("Everything on the new monitor will be visible on your phone. "
+                                 "Stop sharing to decline or remove it.")
+            self.health.set_text("Choose a size and approve within 45 seconds. No mouse or keyboard control."
+                                 if mode == "requested" else
+                                 "Move a window to the added workspace. Keep the current monitor layout."
+                                 if mode == "active" else "Checking the Sway output and capture service…")
+            if mode == "active":
+                width, height = event["geometry"]
+                self.drops.set_text(f"{width} × {height} · {event['frames']} frames sent")
+            else:
+                self.drops.set_text("View only")
         elif event.get("radios"):
             self.render_radios(event["radios"])
         elif event.get("speaker"):

@@ -43,7 +43,7 @@ class Panel:
         status = json.loads(s.state())
         state = dict(phase="pair", remembered=status["remembered"], setup=s.setup,
                      protected=bool(s.trust and s.trust.store.item),
-                     rejected=s.pair_error, address=s.phone_url)
+                     displayWarning=s.display_warning, rejected=s.pair_error, address=s.phone_url)
         if status["code"]:
             invite = s.invitations
             if invite.pending:
@@ -70,6 +70,10 @@ class Panel:
                      phase="standby" if s.standby else "live", peak=peak,
                      delivered=outputs.delivered, drops=outputs.drops,
                      failed=sorted(outputs.failed), at=time.monotonic())
+        if s.extension:
+            ext = s.extension
+            state.update(screen=ext.phase, screenTicket=ext.ticket, frames=ext.sent,
+                         monitor=ext.display.name, geometry=ext.display.size)
         if s.radios:
             state["radios"] = s.radios.report()
         if s.readings.last:
@@ -112,6 +116,12 @@ class Panel:
                 if s and not s.sender:
                     verb, _, ticket = message.strip().partition(b" ")
                     s.invitations.decide(ticket.decode("ascii"), verb == b"pair-accept")
+                continue
+            if message.startswith(b"allow-screen "):
+                s = self.session
+                parts = message.decode("ascii").split()
+                if len(parts) == 3 and s and s.extension and s.sender and not s.sender.closed:
+                    s.extension.approve(parts[1], parts[2])
                 continue
             if message.startswith(b"radios "):
                 s = self.session

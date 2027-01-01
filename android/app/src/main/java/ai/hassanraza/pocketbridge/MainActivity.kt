@@ -40,6 +40,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var tablet: Switch
     private lateinit var controller: ControllerPanel
     private lateinit var speaker: Switch
+    private lateinit var screenMode: Switch
+    private var monitor: MonitorView? = null
     private lateinit var radioMode: Switch
     private var radios: PhoneRadios? = null
     private val nearby = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -420,7 +422,8 @@ class MainActivity : ComponentActivity() {
         game = toggle("Gamepad", R.drawable.ic_gamepad)
         tablet = toggle("Drawing tablet", R.drawable.ic_pen)
         radioMode = toggle("Phone radios · Bluetooth and hotspot", R.drawable.ic_radio)
-        val exclusive = listOf(speaker, game, tablet, radioMode)
+        screenMode = toggle("Extended display · Sway", R.drawable.ic_monitor)
+        val exclusive = listOf(speaker, game, tablet, radioMode, screenMode)
         for (choice in exclusive) {
             choice.setOnCheckedChangeListener { _, selected ->
                 for (item in listOf(video, audio, motion, geo, touch, keyboard, battery, light, proximity)) {
@@ -460,11 +463,12 @@ class MainActivity : ComponentActivity() {
                     geo.isChecked, precise.isChecked && geo.isChecked, battery.isChecked,
                     video.isChecked && hd.isChecked, speaker.isChecked,
                     when { game.isChecked -> "game"; tablet.isChecked -> "tablet"; else -> null },
-                    light.isChecked, proximity.isChecked, keyboard.isChecked, radioMode.isChecked, video.isChecked && document.isChecked)
+                    light.isChecked, proximity.isChecked, keyboard.isChecked, radioMode.isChecked, video.isChecked && document.isChecked,
+                    screenMode.isChecked)
                 if (peer == null) status.text = "Scan the computer QR first"
                 else if (!standby && peer?.invitation == null && !normalizedCode().matches(Regex("[a-f0-9]{16}")))
                     promptCode()
-                else if (!selection.radios && !selection.hasReadings && !selection.touch && !selection.keyboard && !selection.speaker && selection.controller == null)
+                else if (!selection.display && !selection.radios && !selection.hasReadings && !selection.touch && !selection.keyboard && !selection.speaker && selection.controller == null)
                     promptDevice(video)
                 else {
                     val needed = mutableListOf<String>()
@@ -734,6 +738,16 @@ class MainActivity : ComponentActivity() {
         settings.visibility = View.GONE
         startButton.visibility = View.GONE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (selection.display) {
+            val viewer = MonitorView(this) { finishSession("Stopped") }
+            monitor = viewer
+            if (!active.requestDisplay(viewer)) {
+                finishSession("Extended display needs a matching Linux desktop app.")
+                return
+            }
+            status.text = "Approve a new monitor on Linux · View only"
+            return
+        }
         if (selection.radios) {
             val session = PhoneRadios(this, active::radio, { nearby.launch(it) }) { status.text = it }
             if (!active.startRadios(session::command)) {
@@ -997,6 +1011,9 @@ class MainActivity : ComponentActivity() {
         typing?.clearDraft()
         typing = null
         typingArea.removeAllViews()
+        monitor?.close()
+        monitor = null
+        screenMode.isChecked = false
         radios?.stop()
         radios = null
         radioMode.isChecked = false

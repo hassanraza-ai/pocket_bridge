@@ -90,6 +90,38 @@ class CableTest {
 
     @Test fun connectAndStream() {
         val args = InstrumentationRegistry.getArguments()
+        if (args.getString("display") == "yes") {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                scanDashboard(requireNotNull(args.getString("qr")), null)
+                awaitStatus("PC reachable")
+                onView(withText("Call")).perform(scrollTo(), click())
+                onView(withText("Extended display · Sway")).perform(scrollTo(), click())
+                onView(withText("Camera")).check(matches(isNotChecked()))
+                onView(withText("Microphone")).check(matches(isNotChecked()))
+                onView(withText("Start sharing")).perform(click())
+                awaitStatus("Rotate view")
+                var blue = false
+                for (attempt in 1..60) {
+                    onView(withContentDescription("Linux second monitor")).check { view, error ->
+                        if (error != null) throw error
+                        val image = view as android.widget.ImageView
+                        val bmp = (image.drawable as android.graphics.drawable.BitmapDrawable).bitmap
+                        check(bmp.width == 1280 && bmp.height == 720)
+                        val color = bmp.getPixel(640, 360)
+                        check(android.graphics.Color.red(color) < 170 || android.graphics.Color.blue(color) > 70)
+                        blue = android.graphics.Color.blue(color) > 170 && android.graphics.Color.red(color) < 70
+                    }
+                    if (blue) break
+                    Thread.sleep(150)
+                }
+                check(blue) { "The second window never reached the display" }
+                onView(withText("Rotate view")).perform(click())
+                Thread.sleep(900)
+                onView(withText("Stop display")).perform(click())
+                awaitStatus("Stopped")
+            }
+            return
+        }
         if (args.getString("document") == "yes") {
             ActivityScenario.launch(MainActivity::class.java).use {
                 scanDashboard(requireNotNull(args.getString("qr")), null)

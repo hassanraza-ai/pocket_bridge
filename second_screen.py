@@ -93,7 +93,9 @@ class SwayDisplay:
         self.size = SIZES[mode]
         width, height = self.size
         self.rect = dict(x=right, y=top, width=width, height=height)
-        command(f"output {self.name} mode --custom {width}x{height} scale 1 transform normal pos {right} {top}")
+        # An explicit position can push Sway's automatically positioned primary
+        # monitor aside. Let Sway append the output, then verify the entire layout.
+        command(f"output {self.name} mode --custom {width}x{height} scale 1 transform normal")
         # Sway can acknowledge the request before the Wayland commit completes.
         deadline = time.monotonic() + 2
         while True:
@@ -133,8 +135,11 @@ class SwayDisplay:
         if current["id"] != self.node:
             raise DisplayError("Output replaced. Leave the replacement alone.")
         command(f"output {self.name} unplug")
-        if self.name in outputs():
-            raise DisplayError("Output removal not confirmed")
+        deadline = time.monotonic() + 1
+        while self.name in outputs():
+            if time.monotonic() >= deadline:
+                raise DisplayError("Output removal not confirmed")
+            time.sleep(.05)
         self.name = None
 
 

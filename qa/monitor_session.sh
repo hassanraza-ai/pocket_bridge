@@ -16,4 +16,8 @@ export WAYLAND_DISPLAY="$(find "$XDG_RUNTIME_DIR" -type s -name 'wayland-?' -pri
 swaymsg -t get_version
 swaymsg -t get_outputs
 grim -h || true
-/usr/bin/python3 -m qa.virtual_monitor
+if [[ "${1:-}" == android ]]; then
+    python -m qa.screen_phone
+else
+    /usr/bin/python3 -m qa.virtual_monitor
+fi

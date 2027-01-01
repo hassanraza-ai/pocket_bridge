@@ -34,6 +34,17 @@ class Link(
     private val scanning = code.removePrefix("enroll:").startsWith("scan:")
     private var compared = false
     private var paired = false
+    private var displayProtocol = false
+    @Volatile private var display: MonitorView? = null
+    private val drawing = AtomicBoolean(false)
+    private var nextFrame = 1
+
+    internal fun requestDisplay(view: MonitorView): Boolean {
+        if (!displayProtocol || !paired || ended.get() || display != null) return false
+        display = view
+        return socket?.send("screen:request") == true
+    }
+
     @Volatile private var playback: PhoneAudio? = null
     private var awaitingSpeaker: (() -> PhoneAudio)? = null
     private var requested = false
@@ -49,6 +60,23 @@ class Link(
 
     override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) {
         if (ended.get()) return
+        val monitor = display
+        if (monitor != null) {
+            if (!drawing.compareAndSet(false, true)) return fail("Too many display frames")
+            val number = nextFrame++
+            val picture = MonitorView.decode(bytes, number) ?: return fail("Invalid display frame")
+            handler.post {
+                if (!ended.get() && monitor === display) {
+                    monitor.showFrame(picture) {
+                        if (!ended.get() && monitor === display) {
+                            drawing.set(false)
+                            if (!webSocket.send("screen:ack:$number")) fail("Display connection lost")
+                        }
+                    }
+                }
+            }
+            return
+        }
         if (bytes.size != 3841 || bytes[0] != 8.toByte()) {
             fail("Unexpected playback format")
             return
@@ -163,6 +191,7 @@ class Link(
     override fun onOpen(webSocket: WebSocket, response: Response) {
         handler.post {
             inputProtocol = response.header("X-PocketBridge-Input") == "1"
+            displayProtocol = response.header("X-PocketBridge-Screen") == "1"
             radioProtocol = response.header("X-PocketBridge-Radios") == "1"
             documents = response.header("X-PocketBridge-Document") == "1"
             callProtocol = response.header("X-PocketBridge-Call") == "1"
@@ -194,6 +223,12 @@ class Link(
                     ready()
                 }
                 text == "pong" && paired -> arm()
+                paired && display != null && text == "screen:unsupported" ->
+                    fail("Extended display needs Sway 1.8+ and grim on Linux.")
+                paired && display != null && text == "screen:expired" ->
+                    fail("Display approval expired. Start a new session.")
+                paired && display != null && text == "screen:off" ->
+                    fail("Display stopped. Check the Sway layout or try Compact.")
                 paired && radioCommand != null && text.matches(Regex("radios:(scan|read:[a-f0-9]{16})")) ->
                     radioCommand?.invoke(text.removePrefix("radios:"))
                 text == "keys:sent" && delivered != null -> {
@@ -258,6 +293,7 @@ class Link(
     fun stop() {
         if (!ended.compareAndSet(false, true)) return
         awaitingSpeaker = null
+        display = null
         radioCommand = null
         delivered = null
         controllerReady = null
