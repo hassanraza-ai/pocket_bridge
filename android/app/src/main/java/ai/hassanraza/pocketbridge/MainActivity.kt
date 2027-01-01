@@ -384,7 +384,16 @@ class MainActivity : ComponentActivity() {
             isChecked = true
             visibility = View.GONE
         }
+        val document = toggle("Document camera", R.drawable.ic_camera).apply {
+            visibility = View.GONE
+            setOnCheckedChangeListener { _, enabled ->
+                if (enabled) front.isChecked = false
+                front.isEnabled = !enabled
+            }
+        }
         video.setOnCheckedChangeListener { _, active ->
+            if (!active) document.isChecked = false
+            document.visibility = if (active) View.VISIBLE else View.GONE
             front.visibility = if (active) View.VISIBLE else View.GONE
             hd.visibility = front.visibility
         }
@@ -451,7 +460,7 @@ class MainActivity : ComponentActivity() {
                     geo.isChecked, precise.isChecked && geo.isChecked, battery.isChecked,
                     video.isChecked && hd.isChecked, speaker.isChecked,
                     when { game.isChecked -> "game"; tablet.isChecked -> "tablet"; else -> null },
-                    light.isChecked, proximity.isChecked, keyboard.isChecked, radioMode.isChecked)
+                    light.isChecked, proximity.isChecked, keyboard.isChecked, radioMode.isChecked, video.isChecked && document.isChecked)
                 if (peer == null) status.text = "Scan the computer QR first"
                 else if (!standby && peer?.invitation == null && !normalizedCode().matches(Regex("[a-f0-9]{16}")))
                     promptCode()
@@ -765,7 +774,12 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        if (selection.document && !active.documents) {
+            finishSession("Document camera needs a matching Linux desktop app.")
+            return
+        }
         active.announceCall(selection.video, selection.mic)
+        if (selection.document) active.pageStatus(false)
         val prefix = if (target.usb) "Sharing over USB" else "Sharing with " + target.address
         val media = listOfNotNull(
             (if (selection.hd) "Camera 720p" else "Camera 480p").takeIf { selection.video },
@@ -824,11 +838,66 @@ class MainActivity : ComponentActivity() {
                 refresh()
                 if (!byUser) Toast.makeText(this, "$label unavailable", Toast.LENGTH_SHORT).show()
             }.also { it.start(selection) }
+            if (selection.document) capture?.let { showDocument(it) }
         }
         if (selection.touch && !selection.keyboard) {
             padStatus.visibility = View.VISIBLE
             padStatus.text = "Allow touchpad access on the computer"
             active.requestPointer()
+        }
+    }
+
+    private fun showDocument(camera: Capture) {
+        val page = camera.pages ?: return
+        val info = TextView(this).apply {
+            text = "Document live · Check the crop on the PC"
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        }
+        sensorsPanel.addView(info)
+        fun row() = LinearLayout(this).also { sensorsPanel.addView(it) }
+        fun action(parent: LinearLayout, title: String, run: (Button) -> Unit): Button {
+            val button = Button(this).apply {
+                text = title
+                textSize = 14f
+                setOnClickListener { run(this) }
+            }
+            parent.addView(button, LinearLayout.LayoutParams(0, -2, 1f))
+            return button
+        }
+        val frame = row()
+        val rotate = action(frame, "Rotate") { it.text = "Rotate · ${page.rotate()}°" }
+        val crop = action(frame, "Crop · 1×") { it.text = "Crop · ${page.zoom()}×" }
+        val optics = row()
+        var light = false
+        var locked = false
+        action(optics, "Torch") { button ->
+            button.isEnabled = false
+            camera.torch(!light) { ok ->
+                button.isEnabled = true
+                if (ok) light = !light
+                else Toast.makeText(this, "Torch unavailable", Toast.LENGTH_SHORT).show()
+                button.text = if (light) "Torch off" else "Torch"
+            }
+        }
+        action(optics, "Lock focus") { button ->
+            button.isEnabled = false
+            camera.focus(!locked) { ok ->
+                button.isEnabled = true
+                if (ok) locked = !locked
+                else Toast.makeText(this, "Focus unavailable", Toast.LENGTH_SHORT).show()
+                button.text = if (locked) "Auto focus" else "Lock focus"
+            }
+        }
+        var held = false
+        action(row(), "Freeze page") { button ->
+            if (page.hold(!held)) {
+                held = !held
+                button.text = if (held) "Resume live page" else "Freeze page"
+                rotate.isEnabled = !held
+                crop.isEnabled = !held
+                info.text = if (held) "PC page frozen · Phone camera still live" else "Document live"
+            } else info.text = "Wait for the camera and try again"
         }
     }
 

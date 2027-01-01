@@ -35,7 +35,7 @@ import kotlin.math.min
 data class Selection(val video: Boolean, val front: Boolean, val mic: Boolean, val motion: Boolean, val touch: Boolean,
                      val geo: Boolean, val precise: Boolean, val battery: Boolean, val hd: Boolean, val speaker: Boolean = false,
                      val controller: String? = null, val light: Boolean = false, val proximity: Boolean = false,
-                     val keyboard: Boolean = false, val radios: Boolean = false) {
+                     val keyboard: Boolean = false, val radios: Boolean = false, val document: Boolean = false) {
     val hasReadings get() = video || mic || motion || geo || battery || light || proximity
 }
 
@@ -67,7 +67,43 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
     private val workers = Executors.newFixedThreadPool(2)
     private var provider: ProcessCameraProvider? = null
     @Volatile private var stopped = false
+    private var lensCamera: androidx.camera.core.Camera? = null
+    internal var pages: PageFrames? = null
+        private set
     private val clock = FrameClock()
+
+    internal fun torch(on: Boolean, report: (Boolean) -> Unit) {
+        val camera = lensCamera
+        if (camera == null || !camera.cameraInfo.hasFlashUnit()) return report(false)
+        val task = camera.cameraControl.enableTorch(on)
+        task.addListener({
+            if (!stopped) report(runCatching { task.get() }.isSuccess)
+        }, ContextCompat.getMainExecutor(activity))
+    }
+
+    internal fun focus(lock: Boolean, report: (Boolean) -> Unit) {
+        val camera = lensCamera ?: return report(false)
+        val control = camera.cameraControl
+        if (!lock) {
+            val task = control.cancelFocusAndMetering()
+            task.addListener({ if (!stopped) report(runCatching { task.get() }.isSuccess) },
+                ContextCompat.getMainExecutor(activity))
+            return
+        }
+        if (preview.width == 0 || preview.height == 0) return report(false)
+        val point = preview.meteringPointFactory.createPoint(preview.width / 2f, preview.height / 2f)
+        val action = androidx.camera.core.FocusMeteringAction.Builder(point,
+            androidx.camera.core.FocusMeteringAction.FLAG_AF).disableAutoCancel().build()
+        if (!camera.cameraInfo.isFocusMeteringSupported(action)) return report(false)
+        val task = control.startFocusAndMetering(action)
+        task.addListener({
+            if (!stopped) {
+                val focused = runCatching { task.get().isFocusSuccessful }.getOrDefault(false)
+                if (!focused) control.cancelFocusAndMetering()
+                report(focused)
+            }
+        }, ContextCompat.getMainExecutor(activity))
+    }
     private var inputBitmap: Bitmap? = null
     private val jpeg = ByteArrayOutputStream(128 * 1024)
     private var lastMotion = 0L
@@ -90,6 +126,7 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
                 if (link.sensorProtocol) register(Sensor.TYPE_PROXIMITY, "proximity", 200000)
                 if ("proximity" !in registered.values) stopSensor("proximity", false)
             }
+            if (selection.document) pages = PageFrames(link::send, link::pageStatus)
             if (selection.video) startCamera(selection.front, selection.hd)
             if (selection.mic) workers.execute { record() }
         } catch (_: Exception) {
@@ -121,14 +158,14 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
                     try {
                         if (!stopped && clock.accept(image.imageInfo.timestamp)) {
                             if (link.congested()) reduceQuality()
-                            else frame(image, target, canvas)
+                            else if (pages?.repeatIfHeld() != true) frame(image, target, canvas)
                         }
                     } catch (_: Exception) {
                         link.fail("Could not encode the camera frame")
                     } finally { image.close() }
                 }
                 val lens = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-                camera.bindToLifecycle(activity, lens, display, analysis)
+                lensCamera = camera.bindToLifecycle(activity, lens, display, analysis)
             } catch (_: Exception) {
                 link.fail("Camera unavailable. Check lens and permissions.")
             }
@@ -158,13 +195,15 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
             bitmap
         } else image.toBitmap()
         try {
-            val degrees = image.imageInfo.rotationDegrees
-            val direct = degrees == 0 && input.width == target.width && input.height == target.height
+            val page = pages
+            val degrees = (image.imageInfo.rotationDegrees + (page?.angle ?: 0)) % 360
+            val crop = page?.crop ?: 1f
+            val direct = degrees == 0 && crop == 1f && input.width == target.width && input.height == target.height
             if (!direct) {
                 val swap = degrees % 180 != 0
                 val w = if (swap) input.height else input.width
                 val h = if (swap) input.width else input.height
-                val scale = min(target.width.toFloat() / w, target.height.toFloat() / h)
+                val scale = min(target.width.toFloat() / w, target.height.toFloat() / h) * crop
                 canvas.save()
                 canvas.drawColor(Color.BLACK)
                 canvas.translate(target.width / 2f, target.height / 2f)
@@ -181,7 +220,7 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
                 reduceQuality()
                 return
             }
-            link.send(jpeg.toByteArray())
+            if (page == null) link.send(jpeg.toByteArray()) else page.submit(jpeg.toByteArray())
             if (jpeg.size() > 192 * 1024) reduceQuality()
             else if (++stableFrames >= 90) {
                 quality = min(74, quality + 1)
@@ -268,6 +307,9 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
 
     fun stop() {
         stopped = true
+        pages?.stop()
+        lensCamera?.cameraControl?.enableTorch(false)
+        lensCamera = null
         readings.stop()
         sensors.unregisterListener(this)
         registered.clear()

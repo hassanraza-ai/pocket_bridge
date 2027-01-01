@@ -134,6 +134,14 @@ class Link(
             fail("Radio connection interrupted")
     }
 
+    var documents = false
+        private set
+
+    fun pageStatus(frozen: Boolean) {
+        if (!ended.get() && documents && socket?.send(if (frozen) "document:frozen" else "document:live") != true)
+            fail("Lost the document camera connection")
+    }
+
     private var callProtocol = false
 
     fun announceCall(video: Boolean, audio: Boolean) {
@@ -156,6 +164,7 @@ class Link(
         handler.post {
             inputProtocol = response.header("X-PocketBridge-Input") == "1"
             radioProtocol = response.header("X-PocketBridge-Radios") == "1"
+            documents = response.header("X-PocketBridge-Document") == "1"
             callProtocol = response.header("X-PocketBridge-Call") == "1"
             sensorProtocol = response.header("X-PocketBridge-Sensors") == "1"
             if (!ended.get()) webSocket.send(code)

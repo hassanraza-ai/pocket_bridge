@@ -39,7 +39,7 @@ async def stream():
         await proc.wait()
 
 
-async def exercise(window=None, radios=False):
+async def exercise(window=None, radios=False, document=False):
     local, child = socket.socketpair()
     try:
         proc = await asyncio.create_subprocess_exec("/usr/bin/pocketbridge", "--tether-interface",
@@ -57,7 +57,7 @@ async def exercise(window=None, radios=False):
         while data["phase"] == "waiting":
             data = await state()
         assert data["phase"] == "pair"
-        if window is None and not radios:
+        if window is None and not radios and not document:
             writer.write(b"pair-manual\n")
             await writer.drain()
             while not data.get("code"):
@@ -68,7 +68,8 @@ async def exercise(window=None, radios=False):
         assert Image.open(io.BytesIO(png)).width > 100
         pair = subprocess.check_output(["zbarimg", "--quiet", "--raw", "-"], input=png).decode().strip()
         pair = pair.splitlines()[-1]
-        inputs = (["-e", "radios" if radios else "remote", "yes", "-e", "qr", data["qr"]] if radios or window is not None else
+        kind = "document" if document else "radios" if radios else "remote"
+        inputs = (["-e", kind, "yes", "-e", "qr", data["qr"]] if document or radios or window is not None else
                   ["-e", "speaker", "yes", "-e", "pair", pair, "-e", "code", data["code"]])
         assert pair.startswith(data["address"] + "/#pbt1=")
         run = await asyncio.create_subprocess_exec(*ADB, "shell", "am", "instrument", "-w",
@@ -76,6 +77,40 @@ async def exercise(window=None, radios=False):
             "ai.hassanraza.pocketbridge.dev.test/androidx.test.runner.AndroidJUnitRunner",
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
         result = asyncio.create_task(run.communicate())
+        if document:
+            async def document_check():
+                frames = []
+                audio = set()
+                while True:
+                    event = await state()
+                    if event.get("ticket"):
+                        writer.write(b"pair-accept " + event["ticket"].encode() + b"\n")
+                        await writer.drain()
+                    if not event.get("jpeg"):
+                        continue
+                    image = base64.b64decode(event["jpeg"])
+                    assert Image.open(io.BytesIO(image)).size == (1280, 720)
+                    if event.get("document") == "frozen":
+                        frames.append(image)
+                        audio.add(event["arrivals"].get("audio"))
+                    elif frames and event.get("document") == "live":
+                        assert len(frames) >= 4 and len(set(frames[1:])) == 1
+                        assert len(audio) >= 2
+                        return
+            checker = asyncio.create_task(document_check())
+            try:
+                out, _ = await asyncio.wait_for(result, 65)
+                if b"OK (2 tests)" not in out:
+                    for line in out.decode(errors="replace").splitlines():
+                        if "CableTest.kt:" in line:
+                            print(line[:120].replace(data["qr"], "[qr]"))
+                    raise AssertionError("Android document camera check failed")
+                await asyncio.wait_for(checker, 5)
+                print("Document rotation, crop, repeated 720p page, audio arrivals and resume passed", flush=True)
+                return
+            finally:
+                checker.cancel()
+                await asyncio.gather(checker, return_exceptions=True)
         if radios:
             async def radio_check():
                 requested = False
@@ -198,6 +233,7 @@ def main():
                 pulse("set-default-sink", "speaker_guard")
                 asyncio.run(exercise())
                 asyncio.run(exercise(radios=True))
+                asyncio.run(exercise(document=True))
                 import tkinter as tk
                 window = tk.Tk()
                 window.geometry("500x200+100+100")

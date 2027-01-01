@@ -66,7 +66,7 @@ class Panel:
             elif event:
                 peak = max(peak, json.loads(event).get("peak", 0))
         outputs = s.outputs
-        state.update(expected=s.expected, arrivals=s.arrivals, enabled=outputs.backend.enabled,
+        state.update(expected=s.expected, document=s.document, arrivals=s.arrivals, enabled=outputs.backend.enabled,
                      phase="standby" if s.standby else "live", peak=peak,
                      delivered=outputs.delivered, drops=outputs.drops,
                      failed=sorted(outputs.failed), at=time.monotonic())

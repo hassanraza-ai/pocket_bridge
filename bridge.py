@@ -110,6 +110,7 @@ class Session:
 
     def rotate(self):
         self.radios = None
+        self.document = None
         self.expected = ()
         self.arrivals = {}
         self.preview_size = None
@@ -206,6 +207,7 @@ class Session:
                                    timeout=2)
         if self.invitations:
             ws.headers["X-PocketBridge-Radios"] = "1"
+            ws.headers["X-PocketBridge-Document"] = "1"
             ws.headers["X-PocketBridge-Call"] = "1"
         ws.headers["X-PocketBridge-Sensors"] = "1"
         if self.remote.factory:
@@ -293,6 +295,10 @@ class Session:
                         and msg.data in ("call:video", "call:audio", "call:video,audio")):
                     # A hint for diagnostics only. It never opens an output or grants input.
                     self.expected = tuple(msg.data[5:].split(","))
+                    continue
+                if (msg.type == WSMsgType.TEXT and msg.data in ("document:live", "document:frozen")
+                        and "video" in self.expected and (first_payload or self.document is not None)):
+                    self.document = msg.data[9:]
                     continue
                 if msg.type == WSMsgType.TEXT and msg.data in ("keys:request", "remote:request"):
                     mode = msg.data.split(":")[0]

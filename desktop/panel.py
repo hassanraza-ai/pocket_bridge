@@ -653,6 +653,8 @@ class Window(Gtk.ApplicationWindow):
                     self.title_text.set_text(f"Live preview · {w} × {h}")
                 self.preview.show()
                 self.placeholder.hide()
+            if event.get("document"):
+                self.title_text.set_text("Document · Frozen" if event["document"] == "frozen" else "Document · Live")
             self.meter.set_fraction(min(1.0, event["peak"] ** .5))
             for name, widget, rate, units in (("video", self.camera, self.rates.camera, "fps"),
                                               ("audio", self.audio, self.rates.mic, "blocks/s")):

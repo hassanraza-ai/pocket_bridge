@@ -44,6 +44,12 @@ With the matching APK, [phone readings](SENSORS.md) appear under the preview. Th
 
 The GTK app listens for common screen saver activation signals and [systemd lock and sleep notifications](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html). A signal clears the preview, ends sharing and stops the receiver, including during pairing. A lock request on another seat can also pause this preview. After returning, choose **Recheck devices**. Unlock alone does not resume sharing. Some desktops may not send these notifications in time. Always stop sensitive sharing before leaving your desk. The CLI receiver runs separately.
 
+## Document camera
+
+Enable **Camera** and **Document camera** in the matching Android app. Choose **Microphone** independently. The rear camera sends a fixed-size output. Use **Rotate** for quarter turns, **Crop** for centered 1×, 1.5× or 2× framing, and the Linux preview to check alignment. Torch and center autofocus lock depend on the camera hardware.
+
+**Freeze page** repeats the last encoded image to the desktop. A frozen label appears on both devices. The camera and phone viewfinder stay live. Microphone audio continues if selected. Use **Resume live page** to send new frames. Stop sharing to release the held image. PocketBridge does not save a file. A receiving application can still capture the shared content.
+
 ## Phone radios
 
 Use the [phone radio guide](RADIOS.md) for a phone-assisted Bluetooth accessory battery read and Wi-Fi hotspot status while USB tethering is active.

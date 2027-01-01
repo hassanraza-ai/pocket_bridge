@@ -90,6 +90,28 @@ class CableTest {
 
     @Test fun connectAndStream() {
         val args = InstrumentationRegistry.getArguments()
+        if (args.getString("document") == "yes") {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                scanDashboard(requireNotNull(args.getString("qr")), null)
+                awaitStatus("PC reachable")
+                onView(withText("Call")).perform(scrollTo(), click())
+                onView(withText("Document camera")).perform(scrollTo(), click())
+                onView(withText("Use front camera")).check(matches(isNotChecked()))
+                onView(withText("Start sharing")).perform(click())
+                awaitStatus("Camera 720p")
+                Thread.sleep(5500)
+                onView(withText("Rotate")).perform(scrollTo(), click())
+                onView(withText("Crop · 1×")).perform(scrollTo(), click())
+                Thread.sleep(1200)
+                onView(withText("Freeze page")).perform(scrollTo(), click())
+                Thread.sleep(3000)
+                onView(withText("Resume live page")).perform(scrollTo(), click())
+                Thread.sleep(1600)
+                onView(withText("Stop sharing")).perform(click())
+                awaitStatus("Stopped")
+            }
+            return
+        }
         if (args.getString("radios") == "yes") {
             ActivityScenario.launch(MainActivity::class.java).use {
                 scanDashboard(requireNotNull(args.getString("qr")), null)
