@@ -58,7 +58,7 @@ def jpeg(name):
     if not re.fullmatch("HEADLESS-[0-9]+", name):
         raise DisplayError("Not a headless output")
     # PPM works with grim builds that omit the optional JPEG encoder.
-    raw = run("/usr/bin/grim", "-o", name, "-t", "ppm", "-")
+    raw = run("/usr/bin/grim", "-s", "1", "-o", name, "-t", "ppm", "-")
     result = BytesIO()
     with Image.open(BytesIO(raw)) as picture:
         if picture.format != "PPM" or picture.size not in SIZES.values():
@@ -94,7 +94,16 @@ class SwayDisplay:
         width, height = self.size
         self.rect = dict(x=right, y=top, width=width, height=height)
         command(f"output {self.name} mode --custom {width}x{height} scale 1 transform normal pos {right} {top}")
-        self.check()
+        # Sway can acknowledge the request before the Wayland commit completes.
+        deadline = time.monotonic() + 2
+        while True:
+            try:
+                self.check()
+                break
+            except DisplayError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.05)
 
     def check(self):
         current = outputs()

@@ -18,7 +18,14 @@ def window(output, color):
 def expect(read, channel):
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
-        with Image.open(io.BytesIO(read())) as img:
+        try:
+            data = read()
+        except subprocess.CalledProcessError as err:
+            if time.monotonic() + .2 >= deadline:
+                raise
+            time.sleep(.1)
+            continue
+        with Image.open(io.BytesIO(data)) as img:
             pixel = img.convert("RGB").getpixel((img.width // 2, img.height // 2))
             if pixel[channel] > 170 and max(pixel[i] for i in range(3) if i != channel) < 70:
                 return
@@ -39,7 +46,12 @@ def main():
         for mode in ("wide", "portrait", "compact"):
             display = SwayDisplay()
             try:
-                display.open(mode)
+                try:
+                    display.open(mode)
+                except RuntimeError:
+                    print("Expected", display.node, display.rect, display.original)
+                    print("Actual", layout(outputs()))
+                    raise
                 assert len(outputs()) == 2
                 print("Extended", display.name, display.rect, flush=True)
                 blue = window(display.name, "2020dc")
@@ -52,6 +64,7 @@ def main():
                     blue.wait(timeout=4)
                 # A resize after approval must abort further reads.
                 command(f"output {display.name} mode --custom 800x600")
+                time.sleep(.3)
                 try:
                     display.frame()
                 except RuntimeError:
@@ -60,6 +73,7 @@ def main():
                     raise AssertionError("Unexpected resize was accepted")
             finally:
                 display.close()
+            time.sleep(.15)
             assert layout(outputs()) == before
             print("Original layout restored", flush=True)
     finally:
