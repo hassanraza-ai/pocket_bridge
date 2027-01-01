@@ -63,3 +63,7 @@ The loopback dashboard uses a separate socket. It receives JPEGs and JSON events
 ## Development
 
 Run `python -m unittest -v`. The optional Chromium smoke test uses fake media. Install Playwright and Chromium, then run `python smoke.py test.crt test.key` with a disposable loopback test certificate. See [the roadmap](ROADMAP.md) for physical acceptance criteria.
+
+### Linux device checks
+
+On a dedicated Linux test system, run `python linux_devices.py audio` with a working PulseAudio or PipeWire Pulse session and the PulseAudio utilities installed. It creates a temporary virtual microphone, sends a generated 500 Hz test signal and listens to that source only. Run `python linux_devices.py camera` with the optional camera requirements, FFmpeg and an idle v4l2loopback device. This sends a solid green frame to the virtual camera. Close call apps before starting. Neither test needs a phone. See [CI setup](.github/workflows/check.yml) for the isolated runner configuration.

@@ -20,3 +20,7 @@ Eight Python unittest cases passed in a Linux cloud session using Python 3.12, a
 4. Profile shared transport under load, add congestion handling and A/V sync. Review permissions and threat model before general release.
 
 The [roadmap](ROADMAP.md) defines the MVP and later native clients.
+
+## Linux virtual devices
+
+[Ubuntu runner evidence](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53066788568/job/164324637056) — the PulseAudio source returned a synthetic 500 Hz tone at amplitude 10000 and disappeared on stop. FFmpeg captured a 640 × 480 frame from v4l2loopback at /dev/video42 with center RGB (19, 190, 39) for input (20, 190, 40). The tests used actual Linux virtual devices with generated inputs. The separate browser test passed in the same run. Real phones, tethering and long calls remain untested.

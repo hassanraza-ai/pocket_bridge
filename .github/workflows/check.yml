@@ -63,3 +63,35 @@ jobs:
           sudo udevadm settle
           sudo chown "$(id -u)" /dev/video42
           timeout 30s python linux_devices.py camera
+  pipewire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pipewire pipewire-pulse wireplumber pulseaudio-utils dbus-daemon
+      - name: Read back the microphone through PipeWire
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          dbus-run-session -- bash -eu -c '
+            pipewire &
+            server=$!
+            wireplumber &
+            manager=$!
+            pipewire-pulse &
+            compat=$!
+            trap "kill $compat $manager $server || true" EXIT
+            for attempt in {1..40}; do
+              if pactl info 2>/dev/null | grep -q PipeWire && wpctl status >/dev/null 2>&1; then break; fi
+              sleep 0.25
+            done
+            pactl info | grep PipeWire
+            timeout 30s python linux_devices.py audio
+          '
