@@ -16,6 +16,7 @@ from aiohttp import web
 from PIL import Image, ImageDraw
 from playwright.async_api import async_playwright
 
+from check_call import measure
 from tether_route import DONE, LOCAL, PAIR, UPSTREAM, route, upstream
 
 
@@ -125,7 +126,7 @@ async def pc(client):
 
             async def fetch():
                 requests = 0
-                while not DONE.exists():
+                while not sampling_done.is_set():
                     async with client.get(UPSTREAM) as r:
                         assert await r.read() == b"upstream"
                     requests += 1
@@ -134,13 +135,14 @@ async def pc(client):
             monitor_task = asyncio.create_task(monitor())
             await asyncio.wait_for(ready.wait(), 12)
             assert not last["unavailable"], last
+            sampling_done = asyncio.Event()
             network = asyncio.create_task(fetch())
             baseline = {}
             def mark():
                 baseline.update(last["deviceDrops"])
                 print("Drops through warm-up", baseline, flush=True)
             result = await browser(mark)
-            DONE.touch()
+            sampling_done.set()
             requests = await network
             print("Browser measurement", json.dumps(result), flush=True)
             print("Device measurement", last, "upstream requests", requests, flush=True)
@@ -153,6 +155,14 @@ async def pc(client):
             assert result["transitions"] >= 18
             assert result["probes"] >= 150 and result["audible"] >= .95 * result["probes"]
             assert not last["unavailable"]
+            # Open a second, fresh browser session just as a user running
+            # the standalone check would. Keep the primary benchmark separate.
+            check = await measure(5)
+            print("Standalone check", check, flush=True)
+            assert check["width"] == 1280 and check["height"] == 720
+            assert check["browserFps"] >= 29 and check["changedPreviewFps"] >= 28
+            assert check["aboveMinus50dB"] >= 35
+            DONE.touch()
             for _ in range(50):
                 if "pocketbridge_" not in sources():
                     break

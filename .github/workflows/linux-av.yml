@@ -8,7 +8,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ['bridge.py', 'outputs.py', 'linux_av.py', 'qa/av_browser.*', 'qa/tether_route.*', '.github/workflows/linux-av.yml']
+    paths: ['bridge.py', 'outputs.py', 'linux_av.py', 'qa/av_browser.*', 'qa/check_call.py', 'qa/tether_route.*', '.github/workflows/linux-av.yml']
 permissions:
   contents: read
 jobs:
