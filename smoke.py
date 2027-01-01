@@ -125,7 +125,9 @@ async def run():
             await sender.set_input_files("#earlyPicker", {
                 "name": "example.bin", "mimeType": "application/octet-stream", "buffer": content})
             await sender.tap("#start")
+            await expect(sender.locator("#fileStatus")).to_contain_text("example.bin")
             await sender.tap("#offer")
+            await expect(sender.locator("#fileStatus")).to_contain_text("Waiting for approval")
             await expect(desktop.locator("#fileStatus")).to_contain_text("example.bin")
             await expect(desktop.locator("#save")).to_be_hidden()
             await desktop.click("#accept")

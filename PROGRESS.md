@@ -88,3 +88,9 @@ Opt-in, dedicated WebRTC sessions for browser screen mirroring and audio playbac
 ## Browser controller
 
 Forty Linux in-memory tests passed, covering gamepad input before consent, stale approval, loss of the owner, the 500 ms report timeout, cross-mode rejection, malformed packets and Linux/Windows adapter mappings with mocked device libraries. The Chromium test now selects the camera preview explicitly because the phone page also has a remote screen player. Driver compatibility and real device ergonomics are unverified.
+
+## Load and backpressure
+
+[Loopback measurements and codec comparison](PERFORMANCE.md) cover three 30-second trials and four FFmpeg encoder settings. Forty-two in-memory tests passed on Linux after adding isolated output queues, including slow-camera and stale-audio cases. The [isolated pointer test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53076527843) passed after the shared input consent refactor.
+
+Two older browser checks failed. Camera assertions now select the local preview directly. Pre-pairing file selection now retains a File object instead of relying on a second input's FileList after the original is cleared. A new assertion checks the selection before an offer.

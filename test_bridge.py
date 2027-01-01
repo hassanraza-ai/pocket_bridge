@@ -519,3 +519,48 @@ class Stream(unittest.IsolatedAsyncioTestCase):
         d.write.assert_any_call(e.EV_KEY, e.BTN_TR2, 1)
         d.write.assert_any_call(e.EV_ABS, e.ABS_X, -127)
         d.syn.assert_called_once()
+
+    async def test_slow_camera_does_not_block_audio(self):
+        from outputs import DeviceQueues
+        backend = AsyncMock()
+        backend.use_camera = backend.use_mic = True
+        waiting = asyncio.Event()
+        release = asyncio.Event()
+
+        async def write(value):
+            waiting.set()
+            await release.wait()
+
+        backend.video.side_effect = write
+        devices = DeviceQueues(backend)
+        await devices.video(1)
+        await asyncio.wait_for(waiting.wait(), 1)
+        await devices.video(2)
+        await devices.video(3)
+        await devices.audio(4)
+        await asyncio.sleep(0)
+        backend.audio.assert_awaited_once_with(4)
+        self.assertEqual(devices.drops, {"video": 1, "audio": 0})
+        release.set()
+        await asyncio.sleep(0)
+        await devices.stop()
+        self.assertEqual([call.args[0] for call in backend.video.await_args_list], [1, 3])
+        self.assertFalse(devices.workers)
+        backend.stop.assert_awaited_once()
+
+    async def test_stale_audio_and_disconnect(self):
+        from outputs import DeviceQueues
+        backend = AsyncMock()
+        backend.use_mic = True
+        devices = DeviceQueues(backend)
+        for n in range(9):
+            await devices.audio(n)
+        self.assertEqual(devices.drops["audio"], 5)
+        await devices.stop()
+        backend.audio.assert_not_awaited()
+        devices.pending["audio"].put_nowait((-1, 99))
+        await devices.audio(10)
+        await asyncio.sleep(0)
+        self.assertEqual(devices.drops["audio"], 1)
+        backend.audio.assert_awaited_once_with(10)
+        await devices.stop()

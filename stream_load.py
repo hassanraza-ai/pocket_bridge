@@ -1,7 +1,9 @@
-"""Exercise a paired receiver on loopback with generated data only."""
+"""Measure local transport using generated media. No browser, hardware or network uplink."""
+import argparse
 import asyncio
 import io
 import json
+import math
 import time
 
 from aiohttp.test_utils import TestClient, TestServer
@@ -11,14 +13,21 @@ from bridge import Session, app
 from outputs import Outputs
 
 
-async def run(seconds=30):
+def percentile(data, fraction):
+    return round(sorted(data)[max(0, math.ceil(fraction * len(data)) - 1)], 3) if data else None
+
+
+async def run(seconds=30, quality=75):
     mobile, local = "https://127.0.0.1:8443", "http://127.0.0.1:8765"
     session = Session(Outputs(), mobile)
     buf = io.BytesIO()
-    Image.effect_noise((640, 480), 42).convert("RGB").save(buf, "JPEG", quality=75)
-    video = b"\x01" + buf.getvalue()
-    audio = b"\x02" + bytes(1920)
-    received = [0, 0, 0]
+    Image.effect_noise((640, 480), 42).convert("RGB").save(buf, "JPEG", quality=quality)
+    jpeg = buf.getvalue()
+    # Put an opaque sequence number in a JPEG comment, a PCM peak or the
+    # motion timestamp. A dropped packet cannot shift all later measurements.
+    sent = {name: {} for name in ("video", "audio", "motion")}
+    received = {name: {} for name in sent}
+    payload_bytes = 0
 
     async def connect(client, origin):
         return await client.ws_connect("/ws", headers={"Host": origin.split("//")[1], "Origin": origin})
@@ -35,42 +44,79 @@ async def run(seconds=30):
 
         async def count():
             async for message in watch:
+                now = time.perf_counter()
                 if isinstance(message.data, bytes):
-                    received[0] += 1
-                elif "peak" in message.data:
-                    received[1] += 1
-                elif "motion" in message.data:
-                    received[2] += 1
-                elif "code" in message.data:
-                    return
+                    name, seq = "video", int.from_bytes(message.data[6:8], "big")
+                elif isinstance(message.data, str):
+                    obj = json.loads(message.data)
+                    if "code" in obj:
+                        return
+                    if "peak" in obj:
+                        name, seq = "audio", round(obj["peak"] * 32768)
+                    else:
+                        name, seq = "motion", obj["motion"][0] // 20
+                else:
+                    raise RuntimeError("Dashboard socket failed")
+                if seq not in sent[name] or seq in received[name]:
+                    raise RuntimeError("Unexpected or duplicate packet")
+                received[name][seq] = now
 
         task = asyncio.create_task(count())
-        start = time.monotonic()
+        start = time.perf_counter()
+        cpu = time.process_time()
         try:
             for tick in range(seconds * 50):
-                await asyncio.sleep(max(0, start + tick / 50 - time.monotonic()))
+                await asyncio.sleep(max(0, start + tick / 50 - time.perf_counter()))
+                seq = tick + 1
+                packets = {}
                 if tick % 10 in (0, 3, 6):
-                    await phone.send_bytes(video)
-                await phone.send_bytes(audio)
-                await phone.send_bytes(b"\x03" + json.dumps([tick * 20, 0, 1, 2, 3, 4, 5]).encode())
+                    comment = b"\xff\xfe\x00\x04" + seq.to_bytes(2, "big")
+                    packets["video"] = b"\x01" + jpeg[:2] + comment + jpeg[2:]
+                packets["audio"] = b"\x02" + seq.to_bytes(2, "little") + bytes(1918)
+                packets["motion"] = b"\x03" + json.dumps([seq * 20, 0, 1, 2, 3, 4, 5]).encode()
+                for name, packet in packets.items():
+                    sent[name][seq] = time.perf_counter()
+                    payload_bytes += len(packet)
+                    await phone.send_bytes(packet)
                 if tick % 250 == 0:
                     await phone.send_str("ping")
                     if await phone.receive_str(timeout=3) != "pong":
                         raise RuntimeError("Missing acknowledgement")
             await phone.send_str("ping")
-            await phone.receive_str(timeout=3)
+            if await phone.receive_str(timeout=3) != "pong":
+                raise RuntimeError("Missing final acknowledgement")
+            await asyncio.sleep(max(0, start + seconds - time.perf_counter()))
+            elapsed = time.perf_counter() - start
+            cpu = time.process_time() - cpu
             await asyncio.sleep(.15)
             await phone.close()
             await asyncio.wait_for(task, timeout=3)
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
-        expected = [seconds * rate for rate in (15, 50, 50)]
-        print("Video frames, audio blocks and motion events")
-        print("Sent", expected, "received", received, "JPEG bytes/frame", len(video) - 1)
-        if any(count < target * .95 for count, target in zip(received, expected)):
+        metrics = dict(seconds=round(elapsed, 3), jpeg_quality=quality,
+                       payload_mbps=round(payload_bytes * 8 / 1e6 / elapsed, 3),
+                       process_cpu_pct=round(cpu * 100 / elapsed, 2))
+        for name, events in received.items():
+            delay = [(at - sent[name][seq]) * 1000 for seq, at in events.items()]
+            metrics[name] = dict(sent=len(sent[name]), received=len(events),
+                                 dropped=len(sent[name]) - len(events),
+                                 rate_hz=round(len(events) / elapsed, 2),
+                                 p50_ms=percentile(delay, .50), p95_ms=percentile(delay, .95))
+        gaps = [abs(at - received["audio"][seq]) * 1000
+                for seq, at in received["video"].items() if seq in received["audio"]]
+        metrics["matched_av"] = dict(pairs=len(gaps), p95_arrival_gap_ms=percentile(gaps, .95))
+        print(json.dumps(metrics, indent=2))
+        if any(len(received[k]) < len(sent[k]) * .95 for k in sent):
             raise RuntimeError("More than 5% of a stream missed the dashboard")
+        return metrics
 
 
 if __name__ == "__main__":
-    asyncio.run(run())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seconds", type=int, default=30)
+    parser.add_argument("--quality", type=int, default=75)
+    args = parser.parse_args()
+    if not 1 <= args.seconds <= 600 or not 1 <= args.quality <= 95:
+        parser.error("choose 1–600 seconds and JPEG quality 1–95")
+    asyncio.run(run(args.seconds, args.quality))

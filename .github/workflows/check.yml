@@ -23,6 +23,8 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest -v
+      - if: runner.os == 'Linux'
+        run: python stream_load.py --seconds 5
       - run: node --check web/phone.js
       - run: node --check web/desktop.js
       - run: node --check web/pcm.js
@@ -69,6 +71,7 @@ jobs:
       - name: Read back the virtual camera on the disposable runner
         run: |
           sudo apt-get install -y --no-install-recommends ffmpeg "linux-headers-$(uname -r)" v4l2loopback-dkms
+          python codec_probe.py --seconds 3
           sudo modprobe v4l2loopback exclusive_caps=1 video_nr=42 card_label=PocketBridge
           sudo udevadm settle
           sudo chown "$(id -u)" /dev/video42

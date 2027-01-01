@@ -35,6 +35,7 @@ function showReading(id, text) {
 
 function clearPreview() {
   clearTraces();
+  $("deviceStatus").hidden = true;
   clearReading("location");
   clearReading("battery");
   URL.revokeObjectURL(frame);
@@ -90,6 +91,14 @@ socket.onmessage = ({ data }) => {
   }
   if (event.answer) mirror.answer(event.displayId, event.answer);
   if (event.displayError) mirror.close();
+  if (event.deviceDrops) {
+    const {video, audio} = event.deviceDrops;
+    const warnings = [];
+    if (event.unavailable.length) warnings.push("Restart receiver to retry " + event.unavailable.join(" and ") + " output.");
+    if (video || audio) warnings.push("Slow device skipped " + video + " frames and " + audio + " audio blocks.");
+    $("deviceStatus").textContent = warnings.join(" ");
+    $("deviceStatus").hidden = !warnings.length;
+  }
   if ("peak" in event) $("level").value = event.peak;
   if (event.location) {
     const [lat, lon, accuracy] = event.location;

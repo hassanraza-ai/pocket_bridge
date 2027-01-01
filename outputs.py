@@ -111,3 +111,67 @@ class Outputs:
         if self.cam is not None:
             await asyncio.to_thread(self.cam.close)
             self.cam = None
+
+
+class DeviceQueues:
+    """Isolate optional driver writes from preview, control and each other."""
+    def __init__(self, backend):
+        self.backend = backend
+        self.workers = {}
+        self.pending = {"video": asyncio.Queue(1), "audio": asyncio.Queue(4)}
+        self.drops = {"video": 0, "audio": 0}
+        self.failed = set()
+        self.closing = False
+
+    async def drain(self, kind):
+        queue = self.pending[kind]
+        write = getattr(self.backend, kind)
+        while (item := await queue.get()) is not None:
+            when, value = item
+            if asyncio.get_running_loop().time() - when > .1:
+                self.drops[kind] += 1
+                continue
+            try:
+                await write(value)
+            except Exception as exc:
+                print("Output unavailable:", kind, exc, file=sys.stderr)
+                self.failed.add(kind)
+                return
+            if not (self.backend.use_camera if kind == "video" else self.backend.use_mic):
+                self.failed.add(kind)
+                return
+
+    def enqueue(self, kind, value):
+        if self.closing or kind in self.failed:
+            return
+        queue = self.pending[kind]
+        if queue.full():
+            queue.get_nowait()
+            self.drops[kind] += 1
+        queue.put_nowait((asyncio.get_running_loop().time(), value))
+        if kind not in self.workers:
+            self.workers[kind] = asyncio.create_task(self.drain(kind))
+
+    async def video(self, image):
+        if self.backend.use_camera:
+            self.enqueue("video", image)
+
+    async def audio(self, data):
+        if self.backend.use_mic:
+            self.enqueue("audio", data)
+
+    async def stop(self):
+        self.closing = True
+        for kind in self.workers:
+            queue = self.pending[kind]
+            while not queue.empty():
+                queue.get_nowait()
+            queue.put_nowait(None)
+        # Let in-flight writes finish before closing their native handles.
+        await asyncio.gather(*self.workers.values())
+        self.workers.clear()
+        try:
+            await self.backend.stop()
+        finally:
+            self.drops = {"video": 0, "audio": 0}
+            self.closing = False

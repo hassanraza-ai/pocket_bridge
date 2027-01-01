@@ -1,7 +1,7 @@
 // File contents never enter the media socket. Only display peer text as text.
 const filePanel = (() => {
   const el = id => document.getElementById(id);
-  let socket, token, outgoing, incoming, chunks = [], offset = 0, download;
+  let socket, token, selected, outgoing, incoming, chunks = [], offset = 0, download;
   const status = text => { el("fileStatus").textContent = text; };
   const visible = (...ids) => {
     for (const id of ["picker", "offer", "accept", "decline", "fileProgress", "save", "cancelFile"])
@@ -16,7 +16,7 @@ const filePanel = (() => {
     el("save").textContent = "Save file";
     el("picker").value = "";
     el("fileProgress").value = 0;
-    outgoing = incoming = null;
+    selected = outgoing = incoming = null;
     offset = 0;
     chunks = [];
   }
@@ -72,8 +72,10 @@ const filePanel = (() => {
         reset("Choose a file to offer or wait for an offer.");
         const early = el("earlyPicker");
         if (early?.files.length) {
-          el("picker").files = early.files;
+          // The input's FileList can change when the original field is cleared.
+          selected = early.files[0];
           early.value = "";
+          status("Selected · " + selected.name);
         }
         return;
       }
@@ -117,8 +119,12 @@ const filePanel = (() => {
     };
   }
 
+  el("picker").onchange = () => {
+    selected = el("picker").files[0];
+    status(selected ? "Selected · " + selected.name : "Choose a file to offer or wait for an offer.");
+  };
   el("offer").onclick = () => {
-    const file = el("picker").files[0];
+    const file = selected;
     if (!file || file.size < 1 || file.size > 32 * 1024 * 1024)
       return status("Choose a nonempty file up to 32 MiB.");
     outgoing = file;

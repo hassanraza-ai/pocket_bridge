@@ -15,7 +15,7 @@ import time
 from aiohttp import web, WSMsgType
 from PIL import Image
 
-from outputs import Outputs
+from outputs import DeviceQueues, Outputs
 from touchpad import Touchpad
 from gamepad import Gamepad, LinuxGamepad, WindowsGamepad
 from transfer import Relay
@@ -291,6 +291,7 @@ class Session:
         self.viewers.add(queue)
 
         async def send():
+            next_report = 0
             last = self.state()
             await ws.send_str(last)
             while True:
@@ -302,6 +303,11 @@ class Session:
                 if current != last:
                     await ws.send_str(current)
                     last = current
+                if (self.sender and isinstance(self.outputs, DeviceQueues)
+                        and time.monotonic() >= next_report):
+                    next_report = time.monotonic() + 1
+                    await ws.send_json({"deviceDrops": self.outputs.drops,
+                                        "unavailable": sorted(self.outputs.failed)})
                 if packet is None:
                     continue
                 if isinstance(packet, bytes):
@@ -447,7 +453,7 @@ async def main(args):
     from touchpad import Pointer, LinuxPointer
     pointer = {"desktop": Pointer, "uinput": LinuxPointer}.get(args.touchpad)
     gamepad = {"uinput": LinuxGamepad, "xbox": WindowsGamepad}.get(args.gamepad)
-    session = Session(Outputs(args.camera, args.mic, args.cable), url, token, pointer,
+    session = Session(DeviceQueues(Outputs(args.camera, args.mic, args.cable)), url, token, pointer,
                       args.files, args.display, gamepad)
     session.qr_url = pairing_url(url, pem)
     runners = []

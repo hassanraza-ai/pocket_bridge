@@ -132,3 +132,7 @@ Enable one receiver backend, then select **Use as gamepad** on the phone. Confir
 - There is no macOS gamepad driver adapter yet. Browser gamepad mode works independently of the native capture apps.
 
 The receiver accepts gamepad reports only in a dedicated session after one dashboard approves. Type 7 carries a bit mask (A, B, X, Y, LB, RB, LT, RT from low to high), then signed X and Y from −127 to 127, positive right and down. Full reports repeat every 50 ms. A 500 ms gap after input releases the controls and ends the session. Revoke, close the approving tab or stop on either side to disconnect. Restart without `--gamepad` to disable it.
+
+## Performance checks
+
+See [performance measurements](PERFORMANCE.md) for the generated stream test, optional FFmpeg codec comparison, boundaries of the measurements and phone profiling procedure. A dashboard warning identifies unavailable adapters and shows the number of stale frames or sound blocks skipped at slow virtual devices.
