@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private var automatic = false
     private var sharing = false
     private var manual = false
+    private var paused: Peer? = null
     private val trusted by lazy { getSharedPreferences("usb_tether", MODE_PRIVATE) }
     private var pending: Selection? = null
 
@@ -224,6 +225,7 @@ class MainActivity : ComponentActivity() {
             setOnClickListener {
                 listener?.stop()
                 listener = null
+                paused = null
                 trusted.edit().clear().apply()
                 visibility = View.GONE
                 peer = null
@@ -371,7 +373,9 @@ class MainActivity : ComponentActivity() {
         discovery.listen { target, proof ->
             runOnUiThread {
                 if (listener === discovery && connection == null && pending == null && !manual &&
+                    paused?.sameReceiver(target) != true &&
                     lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    paused = null
                     peer = target
                     connect(null, proof)
                 }
@@ -379,9 +383,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        if (trusted.contains("key") && peer == null) status.text = "Waiting for your trusted PC · Enable USB tethering"
+    override fun onResume() {
+        super.onResume()
+        if (trusted.contains("key") && peer == null && paused == null) status.text = "Waiting for your trusted PC · Enable USB tethering"
         listen()
     }
 
@@ -456,6 +460,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun finishSession(reason: String) {
+        if (reason == "Stopped" || reason == "Computer stopped sharing") {
+            paused = peer?.takeIf { it.tether && trusted.contains("key") }
+        }
         if (automatic || (sharing && peer?.tether == true && trusted.contains("key"))) {
             manual = false
             peer = null
@@ -479,12 +486,14 @@ class MainActivity : ComponentActivity() {
         stopButton.visibility = View.GONE
         startButton.visibility = View.VISIBLE
         settings.visibility = View.VISIBLE
-        status.text = reason + (peer?.let { "\n" + description(it) } ?: "")
+        status.text = if (paused != null) "$reason · Replug or reopen the app to reconnect"
+            else reason + (peer?.let { "\n" + description(it) } ?: "")
     }
 
     override fun onStop() {
         listener?.stop()
         listener = null
+        paused = null
         pending = null
         code.text.clear()
         if (connection != null) finishSession("Sharing stopped")

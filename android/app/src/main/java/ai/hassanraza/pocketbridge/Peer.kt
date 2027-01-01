@@ -28,6 +28,8 @@ class Peer private constructor(val address: String, val tether: Boolean, private
         }
     }
 
+    internal fun sameReceiver(other: Peer) = MessageDigest.isEqual(fingerprint, other.fingerprint)
+
     internal fun matches(der: ByteArray): Boolean =
         MessageDigest.isEqual(fingerprint, MessageDigest.getInstance("SHA-256").digest(der))
 

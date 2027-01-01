@@ -497,6 +497,9 @@ async def main(args, link=None):
         except (OSError, ValueError) as exc:
             raise SystemExit(f"Could not load server certificate and key: {exc}") from exc
     if args.check:
+        if link:
+            tether.Trust()
+            print("OK    Private USB tether and on-link gateway")
         if cable:
             cable.select()
             print("OK    Authorized Android device")
@@ -576,6 +579,8 @@ def cli():
     audio.add_argument("--cable", type=int, help="virtual cable playback device ID (sounddevice)")
     audio.add_argument("--mic", action="store_true", help="create a Linux Pulse-compatible source")
     args = parser.parse_args()
+    if args.camera_device and not args.camera:
+        parser.error("--camera-device requires --camera")
     if args.tether or args.tether_interface or args.forget_tether:
         if args.files or args.display or args.cert or args.key:
             parser.error("Tether mode uses native Android pairing with a temporary certificate")
@@ -590,8 +595,6 @@ def cli():
         args.bind = ipaddress.IPv4Address("127.0.0.1")
         if args.files or args.display:
             parser.error("File and display modes require browser pairing over the local network")
-    if args.camera_device and not args.camera:
-        parser.error("--camera-device requires --camera")
     if args.ephemeral and (args.cert or args.key):
         parser.error("--ephemeral cannot be used with --cert or --key")
     if not args.ephemeral and not (args.cert and args.key):

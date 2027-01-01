@@ -132,6 +132,7 @@ def simulate_tether():
             assert default_route() == before
             asyncio.run(virtual_phone(n == 11))
             ip("addr", "del", "192.168.42.1/32", "dev", "lo")
+            ip("route", "del", "default", "via", "192.168.42.1", "dev", "pbtest", "metric", "32000")
             ip("addr", "flush", "dev", "pbtest")
             time.sleep(4)
     finally:
@@ -153,6 +154,8 @@ async def virtual_phone(resume):
                 while True:
                     data, _ = await loop.sock_recvfrom(gateway, 512)
                     assert data.startswith(b"pbt1|")
+                    if resume:
+                        print("Forwarding signed gateway announcement to emulator")
                     forward.sendto(data, ("127.0.0.1", 38442))
 
     task = asyncio.create_task(relay())
