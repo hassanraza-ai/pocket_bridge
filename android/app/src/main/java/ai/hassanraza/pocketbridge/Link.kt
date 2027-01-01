@@ -12,15 +12,19 @@ import java.util.concurrent.atomic.AtomicBoolean
 class Link(
     private val peer: Peer, private var code: String,
     private val ready: () -> Unit, private val failed: (String) -> Unit,
+    private val remembered: (String) -> Unit = {},
     private val pointerChanged: (Boolean) -> Unit
 ) : WebSocketListener() {
     private val handler = Handler(Looper.getMainLooper())
     private val ended = AtomicBoolean(false)
     private val client = peer.client()
     @Volatile private var socket: WebSocket? = null
+    private var enrolling = peer.tether && code.startsWith("enroll:")
     private var paired = false
     private var requested = false
     private var granted = false
+
+    fun beginSharing() = paired && !ended.get() && socket?.send("start") == true
 
     fun requestPointer() {
         if (paired && !requested && !ended.get()) {
@@ -63,7 +67,11 @@ class Link(
         handler.post {
             if (ended.get()) return@post
             when {
-                text == "ready" && !paired -> {
+                enrolling && !paired && text.matches(Regex("remembered:[a-f0-9]{64}")) -> {
+                    enrolling = false
+                    remembered(text.substringAfter(':'))
+                }
+                text == "ready" && !paired && !enrolling -> {
                     paired = true
                     arm()
                     handler.postDelayed(ping, 5000)

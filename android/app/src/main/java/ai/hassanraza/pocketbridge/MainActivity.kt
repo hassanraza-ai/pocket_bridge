@@ -39,13 +39,25 @@ class MainActivity : ComponentActivity() {
     private lateinit var battery: Switch
     private lateinit var padStatus: TextView
     private lateinit var preview: PreviewView
+    private lateinit var pairing: LinearLayout
+    private lateinit var remember: Switch
+    private lateinit var forget: Button
+    private var listener: Tether? = null
+    private var standby = false
+    private var automatic = false
+    private var sharing = false
+    private var manual = false
+    private val trusted by lazy { getSharedPreferences("usb_tether", MODE_PRIVATE) }
     private var pending: Selection? = null
 
     private fun description(p: Peer): String =
-        if (p.usb) "Direct USB · PC selected" else "Local network · " + p.address
+        if (p.tether) "USB tether · PC selected" else if (p.usb) "Direct USB · PC selected" else "Local network · " + p.address
 
     private fun showPeer(error: String) {
-        status.setCompoundDrawablesWithIntrinsicBounds(if (peer?.usb == true) R.drawable.ic_usb else 0, 0, 0, 0)
+        remember.isChecked = false
+        remember.visibility = if (peer?.tether == true) View.VISIBLE else View.GONE
+        manual = peer != null
+        status.setCompoundDrawablesWithIntrinsicBounds(if (peer?.usb == true || peer?.tether == true) R.drawable.ic_usb else 0, 0, 0, 0)
         status.text = peer?.let(::description) ?: error
     }
 
@@ -124,7 +136,7 @@ class MainActivity : ComponentActivity() {
             textSize = 15f
             setTextColor(mint)
             background = card(Color.rgb(17, 48, 51))
-            text = "Choose USB or network on your PC, then scan its QR."
+            text = "Turn on USB tethering and scan the PC’s QR once."
             setPadding(dp(12), dp(10), dp(12), dp(10))
             compoundDrawablePadding = dp(10)
             gravity = Gravity.CENTER_VERTICAL
@@ -144,21 +156,25 @@ class MainActivity : ComponentActivity() {
         root.addView(ScrollView(this).apply { addView(content) }, LinearLayout.LayoutParams(-1, 0, 1f))
         settings = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(settings)
-        settings.addView(heading("01    PAIR WITH YOUR PC"))
-        settings.addView(Button(this).apply {
+        pairing = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        settings.addView(pairing)
+        pairing.addView(heading("01    PAIR WITH YOUR PC"))
+        pairing.addView(Button(this).apply {
             style(icon = R.drawable.ic_scan)
             text = "Scan computer QR"
             setOnClickListener {
+                manual = true
                 code.text.clear()
                 peer = null
                 scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
                     .setBeepEnabled(false).setPrompt("Scan your PocketBridge dashboard"))
             }
         })
-        settings.addView(Button(this).apply {
+        pairing.addView(Button(this).apply {
             style(icon = R.drawable.ic_keyboard)
             text = "Enter QR address manually"
             setOnClickListener {
+                manual = true
                 val address = EditText(this@MainActivity).apply {
                     hint = "Full address including fingerprint"
                     inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
@@ -169,6 +185,7 @@ class MainActivity : ComponentActivity() {
                     .setTitle("Use only your own desktop address")
                     .setView(address)
                     .setNegativeButton("Cancel", null)
+                    .setOnDismissListener { manual = peer != null }
                     .setPositiveButton("Use address") { _, _ ->
                         code.text.clear()
                         peer = Peer.scan(address.text.toString().trim())
@@ -190,7 +207,33 @@ class MainActivity : ComponentActivity() {
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             setSingleLine()
         }
-        settings.addView(code)
+        pairing.addView(code)
+        remember = Switch(this).apply {
+            row()
+            minHeight = dp(52)
+            text = "Reconnect to this PC automatically"
+            setTextColor(mint)
+            textSize = 16f
+            visibility = View.GONE
+        }
+        pairing.addView(remember)
+        forget = Button(this).apply {
+            style()
+            text = "Forget trusted PC"
+            visibility = if (trusted.contains("key")) View.VISIBLE else View.GONE
+            setOnClickListener {
+                listener?.stop()
+                listener = null
+                trusted.edit().clear().apply()
+                visibility = View.GONE
+                peer = null
+                manual = false
+                finishSession("PC forgotten")
+                remember.visibility = View.GONE
+                remember.isChecked = false
+            }
+        }
+        settings.addView(forget)
         settings.addView(heading("02    CHOOSE WHAT TO SHARE"))
         fun toggle(label: String, icon: Int) = Switch(this).apply {
             row()
@@ -236,7 +279,7 @@ class MainActivity : ComponentActivity() {
                 if (peer == null) status.text = "Scan the computer QR first"
                 else if (!selection.hasReadings && !selection.touch)
                     status.text = "Select at least one device"
-                else if (!normalizedCode().matches(Regex("[a-f0-9]{16}")))
+                else if (!standby && !normalizedCode().matches(Regex("[a-f0-9]{16}")))
                     status.text = "Enter the 16-character code"
                 else {
                     val needed = mutableListOf<String>()
@@ -320,35 +363,90 @@ class MainActivity : ComponentActivity() {
 
     private fun normalizedCode() = code.text.toString().filterNot { it.isWhitespace() }.lowercase()
 
-    private fun connect(selection: Selection) {
+    private fun listen() {
+        if (listener != null || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        val key = trusted.getString("key", null) ?: return
+        val discovery = Tether(key)
+        listener = discovery
+        discovery.listen { target, proof ->
+            runOnUiThread {
+                if (listener === discovery && connection == null && pending == null && !manual &&
+                    lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    peer = target
+                    connect(null, proof)
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (trusted.contains("key") && peer == null) status.text = "Waiting for your trusted PC · Enable USB tethering"
+        listen()
+    }
+
+    private fun share(selection: Selection) {
         val target = peer ?: return
-        if (connection != null || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        val active = connection ?: return
+        standby = false
+        sharing = true
+        stopButton.text = "Stop sharing"
+        settings.visibility = View.GONE
+        startButton.visibility = View.GONE
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        status.text = (if (target.usb) "Sharing over USB" else "Sharing with " + target.address) + "\n" + listOfNotNull(
+            (if (selection.hd) "Camera 720p" else "Camera").takeIf { selection.video }, "Microphone".takeIf { selection.mic },
+            (if (selection.precise && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED) "GPS" else "Approximate location").takeIf { selection.geo },
+            "Battery".takeIf { selection.battery },
+            "Motion".takeIf { selection.motion }, "Touchpad".takeIf { selection.touch }).joinToString(" · ")
+        if (selection.video) preview.visibility = View.VISIBLE
+        if (selection.hasReadings)
+            capture = Capture(this, preview, active).also { it.start(selection) }
+        if (selection.touch) {
+            padStatus.visibility = View.VISIBLE
+            padStatus.text = "Allow touchpad access on the computer"
+            active.requestPointer()
+        }
+    }
+
+    private fun connect(selection: Selection?, proof: String? = null) {
+        val target = peer ?: return
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        if (standby && selection != null) {
+            if (connection?.beginSharing() == true) share(selection)
+            else finishSession("USB tether lost")
+            return
+        }
+        if (connection != null) return
+        automatic = proof != null
         startButton.visibility = View.GONE
         settings.visibility = View.GONE
         stopButton.visibility = View.VISIBLE
+        stopButton.text = if (automatic) "Disconnect" else "Stop sharing"
         status.text = if (target.usb) "Checking USB connection…" else "Connecting to " + target.address
+        val enroll = target.tether && remember.isChecked
+        val credential = proof ?: (if (enroll) "enroll:" else "") + normalizedCode()
         try {
-            val link = Link(target, normalizedCode(), {
-                val active = connection ?: return@Link
-                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                status.text = (if (target.usb) "Sharing over USB" else "Sharing with " + target.address) + "\n" + listOfNotNull(
-                    (if (selection.hd) "Camera 720p" else "Camera").takeIf { selection.video }, "Microphone".takeIf { selection.mic },
-                    (if (selection.precise && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-                        == PackageManager.PERMISSION_GRANTED) "GPS" else "Approximate location").takeIf { selection.geo },
-                    "Battery".takeIf { selection.battery },
-                    "Motion".takeIf { selection.motion }, "Touchpad".takeIf { selection.touch }).joinToString(" · ")
-                if (selection.video) preview.visibility = View.VISIBLE
-                if (selection.hasReadings)
-                    capture = Capture(this, preview, active).also { it.start(selection) }
-                if (selection.touch) {
-                    padStatus.visibility = View.VISIBLE
-                    padStatus.text = "Allow touchpad access on the computer"
-                    active.requestPointer()
-                }
-            }, ::finishSession) { granted ->
+            val link = Link(target, credential, {
+                if (selection == null) {
+                    standby = true
+                    pairing.visibility = View.GONE
+                    settings.visibility = View.VISIBLE
+                    startButton.visibility = View.VISIBLE
+                    status.text = "Tether connected · Nothing shared yet"
+                } else share(selection)
+            }, ::finishSession, { key ->
+                trusted.edit().putString("key", key).apply()
+                forget.visibility = View.VISIBLE
+                listener?.stop()
+                listener = null
+                remember.isChecked = false
+                listen()
+            }) { granted ->
                 pad.visibility = if (granted) View.VISIBLE else View.GONE
                 padStatus.text = if (granted) "Pointer control enabled" else "Pointer control unavailable"
-                if (!granted && !selection.hasReadings)
+                if (!granted && selection?.hasReadings != true)
                     finishSession("Touchpad disabled, denied or revoked")
             }
             connection = link
@@ -358,6 +456,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun finishSession(reason: String) {
+        if (automatic || (sharing && peer?.tether == true && trusted.contains("key"))) {
+            manual = false
+            peer = null
+            remember.visibility = View.GONE
+        }
+        standby = false
+        automatic = false
+        sharing = false
+        pairing.visibility = View.VISIBLE
         connection?.stop()
         connection = null
         capture?.stop()
@@ -376,6 +483,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        listener?.stop()
+        listener = null
         pending = null
         code.text.clear()
         if (connection != null) finishSession("Sharing stopped")

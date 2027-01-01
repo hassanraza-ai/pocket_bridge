@@ -11,6 +11,7 @@ from pathlib import Path
 import secrets
 import ssl
 import time
+import tether
 
 from aiohttp import web, WSMsgType
 from PIL import Image
@@ -72,6 +73,8 @@ class Session:
         self.phone_url = phone_url
         self.qr_url = phone_url
         self.transport = "network"
+        self.trust = None
+        self.standby = False
         self.pair_error = False
         self.sender = None
         self.connecting = 0
@@ -89,6 +92,8 @@ class Session:
         self.rotate()
 
     def rotate(self):
+        self.nonce = secrets.token_hex(16)
+        self.standby = False
         self.pair_error = False
         self.code = secrets.token_hex(8)
         self.expires = time.monotonic() + 300
@@ -97,7 +102,8 @@ class Session:
         if not self.sender and time.monotonic() >= self.expires:
             self.rotate()
         return json.dumps(dict(url=self.phone_url, code=None if self.sender else self.code,
-                               transport=self.transport, rejected=self.pair_error,
+                               transport=self.transport, rejected=self.pair_error, standby=self.standby,
+                               remembered=bool(self.trust and self.trust.key),
                                display=self.display_id, game=self.game.status(),
                                fileToken=self.relay.tokens.get(False) if self.relay else None,
                                touch=self.pad.status(), pairing=self.qr_url if not self.sender else None))
@@ -183,9 +189,14 @@ class Session:
                 asyncio.create_task(ws.close(code=1008))
 
         try:
-            if (msg.type != WSMsgType.TEXT or len(msg.data) != 16
-                    or self.sender or time.monotonic() >= self.expires
-                    or not secrets.compare_digest(msg.data.encode(), self.code.encode())):
+            credential = msg.data if msg.type == WSMsgType.TEXT else ""
+            enroll = bool(self.trust and credential.startswith("enroll:"))
+            auto = bool(self.trust and credential.startswith("auto:") and
+                        self.trust.verify(self.qr_url, self.nonce, credential[5:]))
+            entered = credential[7:] if enroll else credential
+            valid = (len(entered) == 16 and time.monotonic() < self.expires
+                     and secrets.compare_digest(entered.encode(), self.code.encode()))
+            if self.sender or not (auto or valid):
                 if not self.sender:
                     self.pair_error = True
                     self.publish(None)
@@ -194,6 +205,14 @@ class Session:
             self.pad.reset()
             self.game.reset()
             self.sender = ws
+            self.standby = auto
+            self.nonce = secrets.token_hex(16)
+            if enroll:
+                try:
+                    key = self.trust.enroll()
+                except OSError:
+                    return await close(ws, 1011)
+                await ws.send_str("remembered:" + key)
             self.publish(None)
             await ws.send_str("ready")
             video_size = None
@@ -204,6 +223,12 @@ class Session:
                     break
                 if msg.type == WSMsgType.TEXT and msg.data == "ping":
                     await ws.send_str("pong")
+                    continue
+                if self.standby:
+                    if msg.type != WSMsgType.TEXT or msg.data != "start":
+                        return await close(ws, 1008)
+                    self.standby = False
+                    self.publish(None)
                     continue
                 if self.game.requested:
                     if msg.type != WSMsgType.BINARY or self.game.owner is None:
@@ -453,7 +478,7 @@ def app(session, origin, phone, assets=WEB):
     return site
 
 
-async def main(args):
+async def main(args, link=None):
     cable = Cable(args.usb_emulator) if args.usb else None
     if args.ephemeral:
         from identity import temporary_context
@@ -461,7 +486,8 @@ async def main(args):
             tls, pem = temporary_context(args.bind, usb=args.usb)
         except (ValueError, OSError) as exc:
             raise SystemExit(str(exc)) from exc
-        print("Native QR mode. Rescan after restart. Browsers require a trusted certificate.")
+        print("Pair once and enable automatic reconnect on Android." if link else
+              "Native QR mode. Rescan after restart. Browsers require a trusted certificate.")
     else:
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -489,6 +515,10 @@ async def main(args):
     session = Session(DeviceQueues(Outputs(args.camera, args.mic, args.cable, args.camera_device)), url, token, pointer,
                       args.files, args.display, gamepad)
     session.qr_url = pairing_url(url, pem)
+    if link:
+        session.transport = "tether"
+        session.trust = tether.Trust()
+        session.qr_url = session.qr_url.replace("/#pb1=", "/#pbt1=")
     if cable:
         session.transport = "usb"
         session.qr_url = session.qr_url.replace("/#pb1=", "/#usb1=")
@@ -508,7 +538,9 @@ async def main(args):
         if args.open_dashboard:
             import webbrowser
             await asyncio.to_thread(webbrowser.open, local)
-        if cable:
+        if link:
+            await tether.monitor(link, session, args.tether_interface)
+        elif cable:
             await cable.monitor()
         else:
             await asyncio.Event().wait()
@@ -523,6 +555,9 @@ async def main(args):
 def cli():
     parser = argparse.ArgumentParser(description=__doc__)
     transport = parser.add_mutually_exclusive_group(required=True)
+    transport.add_argument("--tether", action="store_true", help="wait for a Linux USB tether and reconnect without ADB")
+    transport.add_argument("--tether-interface", metavar="NAME", help="watch one specific Linux tether interface")
+    transport.add_argument("--forget-tether", action="store_true", help="forget the trusted phone while the receiver is stopped")
     transport.add_argument("--bind", type=ipaddress.IPv4Address)
     transport.add_argument("--usb", action="store_true", help="Android over authorized USB debugging, loopback only")
     transport.add_argument("--usb-emulator", action="store_true", help=argparse.SUPPRESS)
@@ -541,6 +576,15 @@ def cli():
     audio.add_argument("--cable", type=int, help="virtual cable playback device ID (sounddevice)")
     audio.add_argument("--mic", action="store_true", help="create a Linux Pulse-compatible source")
     args = parser.parse_args()
+    if args.tether or args.tether_interface or args.forget_tether:
+        if args.files or args.display or args.cert or args.key:
+            parser.error("Tether mode uses native Android pairing with a temporary certificate")
+        args.ephemeral = True
+        try:
+            asyncio.run(tether.serve(args, main))
+        except KeyboardInterrupt:
+            pass
+        return
     if args.usb or args.usb_emulator:
         args.usb = args.ephemeral = True
         args.bind = ipaddress.IPv4Address("127.0.0.1")

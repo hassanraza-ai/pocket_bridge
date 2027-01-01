@@ -9,12 +9,12 @@ import java.security.cert.X509Certificate
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
-class Peer private constructor(val address: String, private val fingerprint: ByteArray) {
+class Peer private constructor(val address: String, val tether: Boolean, private val fingerprint: ByteArray) {
     val usb get() = address == "127.0.0.1"
     val origin = "https://$address:8443"
 
     companion object {
-        private val format = Regex("""https://([0-9.]{7,15}):8443/#(pb1|usb1)=([a-f0-9]{64})""")
+        private val format = Regex("""https://([0-9.]{7,15}):8443/#(pb1|usb1|pbt1)=([a-f0-9]{64})""")
 
         fun scan(input: String): Peer? {
             val (ip, kind, hex) = format.matchEntire(input)?.destructured ?: return null
@@ -24,7 +24,7 @@ class Peer private constructor(val address: String, private val fingerprint: Byt
             if (kind == "usb1") {
                 if (ip != "127.0.0.1") return null
             } else if (!(a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168))) return null
-            return Peer(ip, ByteArray(32) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() })
+            return Peer(ip, kind == "pbt1", ByteArray(32) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() })
         }
     }
 

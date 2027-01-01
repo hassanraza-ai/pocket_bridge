@@ -27,7 +27,22 @@ class CableTest {
 
     @Test fun connectAndStream() {
         val args = InstrumentationRegistry.getArguments()
+        if (args.getString("resume") == "yes") {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                awaitStatus("Tether connected")
+                Thread.sleep(2000)
+                onView(withText("Battery and charging")).perform(scrollTo(), click())
+                onView(withText("Camera")).perform(scrollTo(), click())
+                onView(withText("Start sharing")).perform(click())
+                awaitStatus("Sharing with")
+                Thread.sleep(7000)
+                onView(withText("Stop sharing")).perform(click())
+                awaitStatus("Stopped")
+            }
+            return
+        }
         val url = requireNotNull(args.getString("pair"))
+        val tether = url.contains("#pbt1=")
         val usb = url.contains("#usb1=")
         val code = requireNotNull(args.getString("code"))
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -36,7 +51,8 @@ class CableTest {
             onView(withText("Enter QR address manually")).perform(scrollTo(), click())
             onView(isAssignableFrom(EditText::class.java)).perform(replaceText(url), closeSoftKeyboard())
             onView(withText("Use address")).perform(click())
-            awaitStatus(if (usb) "Direct USB" else "Local network")
+            awaitStatus(if (usb) "Direct USB" else if (tether) "USB tether" else "Local network")
+            if (tether) onView(withText("Reconnect to this PC automatically")).perform(scrollTo(), click())
             onView(withText("Camera")).perform(scrollTo(), click())
             val bad = (if (code.startsWith('0')) "1" else "0") + code.drop(1)
             onView(withContentDescription("Pairing code")).perform(scrollTo(), replaceText(bad), closeSoftKeyboard())

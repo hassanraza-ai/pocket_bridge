@@ -31,8 +31,8 @@ Description: Use phone peripherals on a computer over a trusted local connection
  Experimental receiver with a local browser dashboard.
 EOF
 if [[ "${PB_USB_TEST:-}" == 1 ]]; then
-  sed -i 's/^Package: pocketbridge$/Package: pocketbridge-usb-test/;s/^Version:.*/Version: 0.1.1~usbtest1/;s/^Recommends:.*/Conflicts: pocketbridge\nRecommends: adb, pulseaudio-utils/' work/deb/DEBIAN/control
-  sed -i 's/PocketBridge Alpha/PocketBridge USB Test/' work/deb/usr/share/applications/pocketbridge.desktop
+  sed -i 's/^Package: pocketbridge$/Package: pocketbridge-usb-test/;s/^Version:.*/Version: 0.1.1~usbtest2/;s/^Recommends:.*/Conflicts: pocketbridge\nRecommends: pulseaudio-utils/' work/deb/DEBIAN/control
+  sed -i 's/PocketBridge Alpha/PocketBridge USB Tether/;s/^Exec=pocketbridge$/Exec=pocketbridge --tether --open-dashboard/' work/deb/usr/share/applications/pocketbridge.desktop
 fi
 dpkg-deb --root-owner-group -Zxz --build work/deb "packages/$base.deb"
 sudo dpkg -i "packages/$base.deb"

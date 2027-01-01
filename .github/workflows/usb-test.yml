@@ -1,9 +1,9 @@
-name: Direct USB virtual test
+name: USB tether and cable virtual tests
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['usb_link.py', 'qa/usb_emulator.py', '.github/workflows/usb-test.yml', 'android/app/**', 'distribution/receiver.py', 'distribution/linux.sh', 'bridge.py', 'identity.py', 'web/desktop.*']
+    paths: ['tether.py', 'test_tether.py', 'usb_link.py', 'qa/usb_emulator.py', '.github/workflows/usb-test.yml', 'android/app/**', 'distribution/receiver.py', 'distribution/linux.sh', 'bridge.py', 'identity.py', 'web/desktop.*']
 permissions:
   contents: read
 jobs:
@@ -52,6 +52,8 @@ jobs:
             adb -e install -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             python qa/usb_emulator.py
             python qa/usb_emulator.py --network
+            sudo ip addr del 192.168.42.10/32 dev lo
+            python qa/usb_emulator.py --tether
       - name: Collect tested binaries only
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk packages/PocketBridge-USB-test-android.apk

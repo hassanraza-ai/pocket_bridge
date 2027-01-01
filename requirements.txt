@@ -2,3 +2,4 @@ aiohttp>=3.13.4,<4
 Pillow>=12.2,<14
 qrcode>=8.2,<9
 cryptography>=46,<51
+psutil>=7,<9

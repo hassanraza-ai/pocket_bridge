@@ -19,6 +19,8 @@ def addresses():
 
 def interactive():
     print("PocketBridge  USB preview  |  Android quick start\n")
+    if sys.platform.startswith("linux"):
+        print("  T. Automatic USB tethering  |  Android internet + peripherals. No debugging.")
     print("  U. Direct USB cable  |  Requires adb and USB debugging on a trusted PC.")
     print("  Or select a USB tether / Wi-Fi address below. No debugging needed.")
     print("Choose this computer's interface. Use only a network you trust.")
@@ -26,9 +28,12 @@ def interactive():
         choices = addresses()
         for n, (name, ip) in enumerate(choices, 1):
             print(f"  {n}. {name}  {ip}")
-        answer = input("U, number, Enter to refresh or Q to quit > ").strip()
+        answer = input("Letter, number, Enter to refresh or Q to quit > ").strip()
         if answer.lower() == "q":
             return
+        if answer.lower() == "t" and sys.platform.startswith("linux"):
+            args = ["--tether", "--open-dashboard"]
+            break
         if answer.lower() == "u":
             args = ["--usb", "--open-dashboard"]
             break

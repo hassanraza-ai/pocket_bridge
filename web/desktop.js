@@ -76,22 +76,30 @@ socket.onmessage = ({ data }) => {
     $("allow").hidden = allowed;
     $("deny").textContent = allowed ? "Revoke control" : "Deny";
     $("pair").hidden = !idle;
-    $("live").hidden = idle || !!event.display || !!event.game;
+    $("live").hidden = idle || event.standby || !!event.display || !!event.game;
     $("stop").hidden = idle;
+    const tether = event.transport === "tether";
+    $("stop").textContent = event.standby ? "Disconnect" : "Stop sharing";
     const wired = event.transport === "usb";
-    $("route").textContent = wired ? "DIRECT USB" : "LOCAL NETWORK";
-    $("medium").textContent = wired ? "ANDROID  /  USB CABLE" : "TETHERING  /  WI-FI";
-    $("scanTip").textContent = wired
+    $("route").textContent = tether ? "USB TETHER" : wired ? "DIRECT USB" : "LOCAL NETWORK";
+    $("medium").textContent = tether ? "ANDROID  /  USB TETHERING" : wired ? "ANDROID  /  USB CABLE" : "TETHERING  /  WI-FI";
+    $("scanTip").textContent = tether
+      ? "Scan with PocketBridge on Android. Enter the code and enable automatic reconnect to remember this PC."
+      : wired
       ? "Open PocketBridge USB Test on Android and tap Scan computer QR."
       : "Use Scan computer QR in the app, or open the address in a browser with trusted HTTPS.";
-    $("usbTip").hidden = !wired;
+    $("usbTip").hidden = !wired && !tether;
+    $("connectionTip").textContent = tether
+      ? "Leave USB tethering on for mobile internet. No USB debugging or ADB required."
+      : "Keep the cable connected. Choose devices on the phone and tap Start sharing.";
     $("status").classList.toggle("error", !!event.rejected && idle);
-    $("status").textContent = !idle ? "Phone connected" : event.rejected
+    $("status").textContent = event.standby ? "Phone connected · Choose what to share on Android" : !idle ? "Phone connected" : event.rejected
       ? "Phone reached this PC. Pairing failed. Enter the current code and retry."
+      : tether ? (event.remembered ? "Waiting for your trusted phone · Open PocketBridge" : "USB tether ready · Pair your phone")
       : wired ? "USB tunnel ready · Waiting for phone" : "Waiting for phone";
     $("url").hidden = wired;
     $("url").textContent = wired ? "" : event.url;
-    $("manual").hidden = !event.pairing?.match(/\/#(?:pb1|usb1)=/);
+    $("manual").hidden = !event.pairing?.match(/\/#(?:pb1|usb1|pbt1)=/);
     $("payload").value = event.pairing ?? "";
     if (!idle) $("manual").open = false;
     $("copy").textContent = "Copy pairing address";
