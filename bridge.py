@@ -13,6 +13,7 @@ import ssl
 import sys
 import time
 import tether
+import sensor_state
 
 from aiohttp import web, WSMsgType
 from PIL import Image
@@ -65,6 +66,8 @@ def decode(data):
             return "location", fix
     if kind == 6 and len(body) == 2 and body[0] <= 100 and body[1] <= 1:
         return "battery", [body[0], bool(body[1])]
+    if kind == 10:
+        return sensor_state.extension(body)
     raise ValueError("invalid packet")
 
 
@@ -84,6 +87,9 @@ class Session:
         self.viewers = set()
         self.preview_size = None
         self.speaker = None
+        self.readings = sensor_state.Readings()
+        self.location_token = None
+        self.location_clients = set()
         self.motion_clients = set()
         self.motion_token = motion_token
         self.pad = Touchpad(pointer)
@@ -125,18 +131,23 @@ class Session:
 
     async def subscribe(self, request):
         # Only local CLI clients. Keep the token out of URLs and browser pages.
-        if not self.motion_token:
+        location = request.path == "/api/v1/location"
+        clients = self.location_clients if location else self.motion_clients
+        token = self.location_token if location else self.motion_token
+        if not token:
             raise web.HTTPNotFound()
         if ("Origin" in request.headers or not secrets.compare_digest(
                 request.headers.get("Authorization", "").encode(),
-                ("Bearer " + self.motion_token).encode())):
+                ("Bearer " + token).encode())):
             raise web.HTTPForbidden()
         if not self.sender or self.sender.closed:
             raise web.HTTPConflict(text="Connect the phone first")
-        if len(self.motion_clients) >= 8:
+        if ("location" if location else "motion") in self.readings.disabled:
+            raise web.HTTPConflict(text="Sensor sharing stopped")
+        if len(clients) >= 8:
             raise web.HTTPServiceUnavailable()
         queue = asyncio.Queue(maxsize=1)
-        self.motion_clients.add(queue)
+        clients.add(queue)
         ws = web.WebSocketResponse(heartbeat=10, max_msg_size=128, compress=False)
 
         async def forward():
@@ -153,14 +164,15 @@ class Session:
             async for _ in ws:
                 await ws.close(code=1008)
         finally:
-            self.motion_clients.discard(queue)
+            clients.discard(queue)
             if task:
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
         return ws
 
-    def forward_motion(self, packet):
-        for queue in self.motion_clients:
+    @staticmethod
+    def forward_sensor(clients, packet):
+        for queue in clients:
             if queue.full():
                 queue.get_nowait()
             queue.put_nowait(packet)
@@ -180,6 +192,7 @@ class Session:
         self.connecting += 1
         ws = web.WebSocketResponse(max_msg_size=MAX_FRAME + 2, heartbeat=10, compress=False,
                                    timeout=2)
+        ws.headers["X-PocketBridge-Sensors"] = "1"
         try:
             await ws.prepare(request)
             try:
@@ -334,12 +347,22 @@ class Session:
                     peak = max(abs(int.from_bytes(value[i:i+2], "little", signed=True))
                                for i in range(0, len(value), 2))
                     self.publish(json.dumps(dict(peak=peak / 32768)))
-                elif kind == "motion":
-                    packet = json.dumps(dict(motion=value))
-                    self.publish(packet)
-                    self.forward_motion(packet)
-                elif kind in ("location", "battery"):
-                    self.publish(json.dumps({kind: value}))
+                elif kind == "off":
+                    self.readings.revoke(value)
+                    if value in ("motion", "location"):
+                        clients = self.location_clients if value == "location" else self.motion_clients
+                        self.forward_sensor(clients, None)
+                    self.publish(json.dumps(dict(sensorOff=value)))
+                elif kind in sensor_state.LIMITS:
+                    if not self.readings.put(kind, value):
+                        continue
+                    if kind in ("motion", "location", "battery"):
+                        packet = json.dumps({kind: value})
+                        self.publish(packet)
+                        if kind == "motion":
+                            self.forward_sensor(self.motion_clients, packet)
+                        elif kind == "location":
+                            self.forward_sensor(self.location_clients, packet)
                 else:
                     if video_size and video_size != value.size:
                         return await close(ws, 1007)
@@ -360,8 +383,10 @@ class Session:
                 relay, self.relay = self.relay, None
                 if relay:
                     await relay.stop()
-                self.forward_motion(None)
-                self.motion_clients.clear()
+                for clients in (self.motion_clients, self.location_clients):
+                    self.forward_sensor(clients, None)
+                    clients.clear()
+                self.readings.clear()
                 try:
                     await self.outputs.stop()
                 finally:
@@ -515,6 +540,7 @@ def app(session, origin, phone, assets=WEB):
 
         site.router.add_get("/address.png", address_qr)
         site.router.add_get("/api/v1/motion", session.subscribe)
+        site.router.add_get("/api/v1/location", session.subscribe)
     return site
 
 
@@ -561,6 +587,10 @@ async def main(args, link=None):
     gamepad = {"uinput": LinuxGamepad, "xbox": WindowsGamepad}.get(args.gamepad)
     session = Session(DeviceQueues(Outputs(args.camera, args.mic, args.cable, args.camera_device)), url, token, pointer,
                       args.files, args.display, gamepad)
+    location = os.environ.pop("POCKETBRIDGE_LOCATION_TOKEN", None)
+    if location and (len(location) < 32 or not location.isascii() or not location.isalnum() or location == token):
+        raise SystemExit("Use a separate random alphanumeric location token of at least 32 characters.")
+    session.location_token = location
     session.setup = setup
     session.qr_url = pairing_url(url, pem)
     if link:

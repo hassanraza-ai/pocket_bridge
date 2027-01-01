@@ -131,6 +131,9 @@ class Window(Gtk.ApplicationWindow):
         self.preview = put(live, Gtk.Image(), True)
         self.preview.get_accessible().set_name("Phone camera preview")
         self.placeholder = label(live, "Camera off", "heading", center=True, expand=True)
+        self.sensors = label(left, "", wrap=True)
+        self.sensors.set_no_show_all(True)
+        self.sensors.get_accessible().set_name("Shared phone readings")
         self.detail = label(left, "Looking for a USB connection…", wrap=True)
         side = put(row, style(box(gap=11), "card"))
         side.set_size_request(294, -1)
@@ -376,6 +379,9 @@ class Window(Gtk.ApplicationWindow):
         self.remembered = event["remembered"]
         self.protected = event.get("protected", False)
         self.rates.update(event)
+        lines = event.get("readings", [])
+        self.sensors.set_text("\n".join(lines))
+        self.sensors.set_visible(bool(lines))
         if changed:
             self.last_qr = self.profile = None
             self.qr.clear()
@@ -459,6 +465,13 @@ class Window(Gtk.ApplicationWindow):
             self.detail.set_text("Preview only for unavailable devices. Disconnect to run setup."
                                  if event["setup"] else "Select PocketBridge for the camera and microphone in your call.")
 
+        if lines and not self.preview.get_visible() and not self.input_kind:
+            self.title_text.set_text("Phone readings")
+            self.placeholder.set_text("Sensors active")
+            self.detail.set_text("Stale readings need a new sample. Stop individual sensors on your phone.")
+        elif not lines and self.placeholder.get_text() == "Sensors active":
+            self.placeholder.set_text("Camera off")
+            self.title_text.set_text("Live preview")
         if self.input_kind:
             name = {"touch": "touchpad", "game": "gamepad", "tablet": "drawing tablet"}[self.input_kind]
             needs_kernel = self.input_kind != "touch" or os.getenv("XDG_SESSION_TYPE") == "wayland"

@@ -60,6 +60,8 @@ class Panel:
         state.update(phase="standby" if s.standby else "live", peak=peak,
                      delivered=outputs.delivered, drops=outputs.drops,
                      failed=sorted(outputs.failed), at=time.monotonic())
+        if s.readings.last:
+            state["readings"] = s.readings.labels()
         if s.speaker and s.speaker.phase:
             state.update(speaker=s.speaker.phase, speakerTicket=s.speaker.ticket,
                          played=s.speaker.sent, skipped=s.speaker.dropped)

@@ -83,6 +83,9 @@ async def phone(event, output=False):
                 async for _ in ws:
                     pass
                 return
+            await ws.send_bytes(bytes([6, 81, 1]))
+            await ws.send_bytes(b'\x0a["light",123,240]')
+            await ws.send_bytes(b'\x05[12.345,1.123,1000]')
             async def media():
                 start = time.monotonic()
                 for i in range(1800):
@@ -151,12 +154,17 @@ def test():
                                      and win.preview.get_pixbuf() and win.meter.get_fraction() > 0))
         assert not errors, errors
         assert not win.code.get_text() and win.qr.get_pixbuf() is None
+        labels = win.sensors.get_text()
+        assert "81%" in labels and "240.0 lux" in labels and "±1000 m" in labels
+        assert "12.345" not in labels
+        print("Sensor summary and coordinate redaction passed", flush=True)
         assert win.stop.get_sensitive() and not win.install.get_sensitive()
         spin(lambda: win.rates.camera >= 28 and win.rates.mic >= 47)
         capture(win, "live")
         print("Verified QR, private channel, camera and audio", win.camera.get_text(), win.audio.get_text(), flush=True)
         win.stop.clicked()
         spin(lambda: win.phase == "pair" and not peer.is_alive())
+        assert not win.sensors.get_visible() and not win.sensors.get_text()
         assert win.meter.get_fraction() == 0 and win.preview.get_pixbuf() is None
         assert event["code"] != latest["code"]
         assert b"pocketbridge_" not in subprocess.check_output(["pactl", "list", "short", "sources"])

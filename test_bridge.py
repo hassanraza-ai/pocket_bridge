@@ -159,6 +159,36 @@ class Stream(unittest.IsolatedAsyncioTestCase):
                 await self.clients[origin].ws_connect(path, headers={"Host": headers(origin)["Host"], **extra})
             self.assertEqual(err.exception.status, status)
 
+    async def test_location_isolated_and_revoked(self):
+        phone = await self.connect(PHONE, self.session.code)
+        self.assertEqual(await phone.receive_str(timeout=2), "ready")
+        local = self.clients[LOCAL]
+        path = "/api/v1/location"
+        self.session.motion_token = "a" * 64
+        auth = {"Host": headers(LOCAL)["Host"], "Authorization": "Bearer " + "b" * 64}
+        self.assertEqual((await local.get(path, headers=auth)).status, 404)
+        self.session.location_token = "b" * 64
+        wrong = dict(auth, Authorization="Bearer " + self.session.motion_token)
+        for bad in (wrong, dict(auth, Origin=LOCAL)):
+            self.assertEqual((await local.get(path, headers=bad)).status, 403)
+        gps = await local.ws_connect(path, headers=auth)
+        imu = await local.ws_connect("/api/v1/motion", headers=wrong)
+        await phone.send_bytes(b'\x0a["light",0,3.75]')
+        await phone.send_bytes(b"\x03[50,0,0,9.81,null,null,null]")
+        await phone.send_bytes(b"\x05[10,20,1000]")
+        self.assertEqual(await gps.receive_json(timeout=2), {"location": [10,20,1000]})
+        self.assertEqual((await imu.receive_json(timeout=2))["motion"][0], 50)
+        await phone.send_bytes(b'\x0a["location",100,null]')
+        self.assertEqual((await gps.receive(timeout=2)).type, WSMsgType.CLOSE)
+        self.assertEqual((await local.get(path, headers=auth)).status, 409)
+        await phone.send_bytes(b"\x05[1,2,50]")
+        await phone.send_bytes(b"\x03[250,0,1,0,null,null,null]")
+        self.assertEqual((await imu.receive_json(timeout=2))["motion"][0], 250)
+        self.assertNotIn("location", self.session.readings.last)
+        await phone.close()
+        self.assertEqual((await imu.receive(timeout=2)).type, WSMsgType.CLOSE)
+        self.assertFalse(self.session.readings.last)
+
     async def test_motion_isolation(self):
         self.session.motion_token = "a" * 64
         phone = await self.connect(PHONE, self.session.code)

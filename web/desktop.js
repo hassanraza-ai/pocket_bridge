@@ -138,6 +138,11 @@ socket.onmessage = ({ data }) => {
     $("deviceStatus").hidden = !warnings.length;
   }
   if ("peak" in event) $("level").value = event.peak;
+  if (event.sensorOff === "location" || event.sensorOff === "battery") clearReading(event.sensorOff);
+  if (event.sensorOff === "motion") {
+    clearTraces();
+    $("acc").textContent = $("rot").textContent = "—";
+  }
   if (event.location) {
     const [lat, lon, accuracy] = event.location;
     showReading("location", lat.toFixed(5) + ", " + lon.toFixed(5) + " · ±" + Math.ceil(accuracy) + " m");
