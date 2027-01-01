@@ -38,7 +38,7 @@ jobs:
           sudo chown "$(id -u)" /dev/kvm
       - name: Add a private PC address on the disposable runner for network-mode testing
         run: sudo ip address add 192.168.42.10/32 dev lo
-      - name: Pair and stream on Android 14 over ADB reverse and then over private IP
+      - name: Pair, stream and reconnect on Android 14 with an IP change
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 34

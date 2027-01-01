@@ -114,12 +114,11 @@ def ip(*args):
 
 def simulate_tether():
     # Emulate the phone gateway on a disposable Linux VM. The emulator NAT needs
-    # a port redirect to deliver datagrams to the Android app's UDP listener.
+    # a test-only datagram relay to deliver datagrams to the Android app's UDP listener.
     before = default_route()
     ip("link", "add", "pbtest", "type", "veth", "peer", "name", "pbpeer")
     ip("link", "set", "pbpeer", "up")
     ip("link", "set", "pbtest", "up")
-    assert "KO" not in adb("emu", "redir", "add", "udp:38442:38441")
     proc = subprocess.Popen(["/usr/bin/pocketbridge", "--tether-interface", "pbtest"],
                             env=dict(os.environ, PATH="/nonexistent"))
     try:
@@ -139,7 +138,6 @@ def simulate_tether():
         proc.send_signal(signal.SIGINT)
         proc.wait(timeout=25)
         ip("link", "del", "pbtest")
-        adb("emu", "redir", "del", "udp:38442")
         assert "tcp:8443" not in adb("reverse", "--list")
         assert default_route() == before
 
@@ -150,13 +148,16 @@ async def virtual_phone(resume):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as gateway:
             gateway.bind(("192.168.42.1", 38441))
             gateway.setblocking(False)
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as forward:
-                while True:
-                    data, _ = await loop.sock_recvfrom(gateway, 512)
-                    assert data.startswith(b"pbt1|")
-                    if resume:
-                        print("Forwarding signed gateway announcement to emulator")
-                    forward.sendto(data, ("127.0.0.1", 38442))
+            guest = None
+            while True:
+                data, origin = await loop.sock_recvfrom(gateway, 512)
+                if data == b"virtual-gateway":
+                    guest = origin
+                elif guest and data.startswith(b"pbt1|"):
+                    assert origin[0] == "192.168.42.11"
+                    print("Forwarding authenticated gateway announcement across emulator NAT")
+                    await loop.sock_sendto(gateway, data, guest)
+                    return
 
     task = asyncio.create_task(relay())
     try:

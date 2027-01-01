@@ -1,6 +1,9 @@
 package ai.hassanraza.pocketbridge
 
 import android.widget.EditText
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.*
@@ -25,10 +28,36 @@ class CableTest {
         error("Missing status: $prefix")
     }
 
+    // The emulator is behind NAT, whereas a physical phone owns the gateway IP.
+    // Copy the actual gateway datagram into that guest, without passing the PC
+    // address, TLS pin, credentials or code to the test on the second invocation.
+    private fun deliverFromVirtualGateway() {
+        val prefs = InstrumentationRegistry.getInstrumentation().targetContext
+            .getSharedPreferences("usb_tether", 0)
+        val key = checkNotNull(prefs.getString("key", null)) { "Enrollment did not persist" }
+        DatagramSocket().use { socket ->
+            socket.soTimeout = 8000
+            val request = "virtual-gateway".toByteArray()
+            socket.send(DatagramPacket(request, request.size, InetAddress.getByName("192.168.42.1"), 38441))
+            val packet = DatagramPacket(ByteArray(384), 384)
+            socket.receive(packet)
+            val message = String(packet.data, 0, packet.length, Charsets.US_ASCII)
+            check(Tether(key).verify(message) != null) { "Gateway message failed verification" }
+            check(Tether(key).verify(message.replace("42.11", "42.12")) == null) { "Modified address accepted" }
+            val local = InetAddress.getByName("127.0.0.1")
+            repeat(3) {
+                socket.send(DatagramPacket(packet.data, packet.length, local, 38441))
+                Thread.sleep(350)
+            }
+        }
+    }
+
     @Test fun connectAndStream() {
         val args = InstrumentationRegistry.getArguments()
         if (args.getString("resume") == "yes") {
             ActivityScenario.launch(MainActivity::class.java).use {
+                awaitStatus("Waiting for your trusted PC")
+                deliverFromVirtualGateway()
                 awaitStatus("Tether connected")
                 Thread.sleep(2000)
                 onView(withText("Battery and charging")).perform(scrollTo(), click())
