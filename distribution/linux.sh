@@ -1,0 +1,52 @@
+#!/bin/bash
+set -euo pipefail
+base=PocketBridge-0.1.0-alpha-linux-x86_64
+root=work/AppDir
+mkdir -p "$root"/usr/{bin,lib,share/applications,share/icons/hicolor/scalable/apps}
+cp -a dist/PocketBridge "$root/usr/lib/pocketbridge"
+ln -s ../lib/pocketbridge/PocketBridge "$root/usr/bin/pocketbridge"
+cat > "$root/usr/share/applications/pocketbridge.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=PocketBridge Alpha
+Exec=pocketbridge
+Icon=pocketbridge
+Terminal=true
+Categories=AudioVideo;Utility;
+EOF
+cp distribution/pocketbridge.svg "$root/usr/share/icons/hicolor/scalable/apps/"
+mkdir -p work/deb/DEBIAN
+cp -a "$root/usr" work/deb/
+cat > work/deb/DEBIAN/control <<'EOF'
+Package: pocketbridge
+Architecture: amd64
+Version: 0.1.0~alpha1
+Maintainer: PocketBridge (github.com/hassanraza-ai/pocket_bridge)
+Section: video
+Priority: optional
+Depends: libc6 (>= 2.35)
+Recommends: pulseaudio-utils
+Description: Use phone peripherals on a computer over a trusted local connection
+ Experimental receiver with a local browser dashboard.
+EOF
+dpkg-deb --root-owner-group -Zxz --build work/deb "packages/$base.deb"
+sudo dpkg -i "packages/$base.deb"
+PYTHONPATH=. python distribution/check_bundle.py /usr/bin/pocketbridge
+sudo dpkg --remove pocketbridge
+test ! -e /usr/bin/pocketbridge
+cp "$root/usr/share/applications/pocketbridge.desktop" "$root/"
+cp distribution/pocketbridge.svg "$root/"
+ln -s pocketbridge.svg "$root/.DirIcon"
+cat > "$root/AppRun" <<'EOF'
+#!/bin/sh
+exec "$(dirname "$0")/usr/lib/pocketbridge/PocketBridge" "$@"
+EOF
+chmod +x "$root/AppRun"
+curl -fsSL --retry 3 -o work/runtime https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
+echo "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46  work/runtime" | sha256sum -c -
+mksquashfs "$root" work/fs.squashfs -all-root -noappend -no-progress -comp xz -b 1M
+cat work/runtime work/fs.squashfs > "packages/$base.AppImage"
+chmod +x "packages/$base.AppImage"
+"packages/$base.AppImage" --appimage-extract >/dev/null
+PYTHONPATH=. python distribution/check_bundle.py squashfs-root/AppRun
+"packages/$base.AppImage" --appimage-extract-and-run --help

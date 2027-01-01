@@ -496,7 +496,7 @@ async def main(args):
         await session.outputs.stop()
 
 
-if __name__ == "__main__":
+def cli():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bind", required=True, type=ipaddress.IPv4Address)
     parser.add_argument("--cert")
@@ -527,3 +527,7 @@ if __name__ == "__main__":
         asyncio.run(main(args))
     except KeyboardInterrupt:
         pass
+
+
+if __name__ == "__main__":
+    cli()
