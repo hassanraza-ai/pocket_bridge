@@ -8,6 +8,16 @@ import okhttp3.WebSocketListener
 import okio.ByteString.Companion.toByteString
 import java.util.concurrent.atomic.AtomicBoolean
 
+internal fun Peer.failureMessage(cause: Throwable): String = when {
+    cause is javax.net.ssl.SSLException ->
+        "Certificate check failed. Check both clocks and rescan the current QR."
+    usb -> "USB tunnel unavailable. Reconnect the data cable and restart the PC receiver in USB mode."
+    cause is java.net.ConnectException ->
+        "PC refused the connection. Check the receiver is running on $address:8443."
+    tether -> "PC unreachable. Check USB tethering and allow TCP 8443 on the PC’s tether interface."
+    else -> "PC unreachable. Check the selected address and local network."
+}
+
 /** One foreground session. UI callbacks are serialized on the main thread. */
 class Link(
     private val peer: Peer, private var code: String,
@@ -37,7 +47,7 @@ class Link(
         if (granted && !congested()) send(packet)
     }
 
-    private val deadline = Runnable { fail("No response from the computer") }
+    private val deadline = Runnable { fail("No response from ${peer.address}:8443. Check the PC receiver and firewall.") }
     private val ping = object : Runnable {
         override fun run() {
             if (ended.get()) return
@@ -96,10 +106,7 @@ class Link(
         fail(when {
             response?.code == 403 -> "Receiver address rejected. Scan its current QR again."
             response?.code == 503 -> "Receiver busy. Wait ten seconds and try again."
-            t is javax.net.ssl.SSLException -> "Certificate check failed. Check both clocks and rescan the current QR."
-            peer.usb -> "USB tunnel unavailable. Reconnect the data cable and restart the PC receiver in USB mode."
-            t is java.net.ConnectException -> "PC refused the connection. Check the receiver address and port 8443."
-            else -> "PC unreachable. Check tethering and the selected PC address, or try direct USB."
+            else -> peer.failureMessage(t)
         })
     }
 

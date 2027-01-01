@@ -1,6 +1,17 @@
 package ai.hassanraza.pocketbridge
 
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.widget.EditText
+import androidx.test.espresso.intent.Intents
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -52,6 +63,29 @@ class CableTest {
         }
     }
 
+    private fun scanDashboard(encoded: String, url: String) {
+        val png = Base64.decode(encoded, Base64.DEFAULT)
+        val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
+        val w = bitmap.width
+        val h = bitmap.height
+        val rgb = IntArray(w * h)
+        bitmap.getPixels(rgb, 0, w, 0, 0, w, h)
+        val result = QRCodeReader().decode(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(w, h, rgb))))
+        check(result.text == url) { "Dashboard QR differs from receiver address" }
+        // Replace only optical capture. Exercise the actual button and ScanContract callback.
+        Intents.init()
+        try {
+            val response = Intent().putExtra("SCAN_RESULT", result.text)
+                .putExtra("SCAN_RESULT_FORMAT", "QR_CODE")
+            Intents.intending(hasComponent("com.journeyapps.barcodescanner.CaptureActivity"))
+                .respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, response))
+            onView(withText("Scan computer QR")).perform(scrollTo(), click())
+            awaitStatus("USB tether")
+        } finally {
+            Intents.release()
+        }
+    }
+
     @Test fun connectAndStream() {
         val args = InstrumentationRegistry.getArguments()
         if (args.getString("resume") == "yes") {
@@ -77,11 +111,25 @@ class CableTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withText("Start sharing")).perform(click())
             awaitStatus("Scan the computer QR first")
-            onView(withText("Enter QR address manually")).perform(scrollTo(), click())
-            onView(isAssignableFrom(EditText::class.java)).perform(replaceText(url), closeSoftKeyboard())
-            onView(withText("Use address")).perform(click())
-            awaitStatus(if (usb) "Direct USB" else if (tether) "USB tether" else "Local network")
-            if (tether) onView(withText("Reconnect to this PC automatically")).perform(scrollTo(), click())
+            if (tether) {
+                scanDashboard(requireNotNull(args.getString("qr")), url)
+                awaitStatus("PC reachable")
+                onView(withText("Start sharing")).perform(click())
+                onView(withText("Enter the pairing code")).check(matches(isDisplayed()))
+                onView(withText("Cancel")).perform(click())
+                onView(withContentDescription("Pairing code")).perform(scrollTo(), replaceText(code), closeSoftKeyboard())
+                onView(withText("Start sharing")).perform(click())
+                onView(withText("Choose what to share")).check(matches(isDisplayed()))
+                onView(withText("Battery only for a connection test")).perform(click())
+                awaitStatus("Battery and charging selected")
+                onView(withText("Reconnect to this PC automatically")).perform(scrollTo(), click())
+            } else {
+                onView(withText("Enter QR address manually")).perform(scrollTo(), click())
+                onView(isAssignableFrom(EditText::class.java)).perform(replaceText(url), closeSoftKeyboard())
+                onView(withText("Use address")).perform(click())
+                awaitStatus(if (usb) "Direct USB" else "Local network")
+                awaitStatus("PC reachable")
+            }
             onView(withText("Camera")).perform(scrollTo(), click())
             val bad = (if (code.startsWith('0')) "1" else "0") + code.drop(1)
             onView(withContentDescription("Pairing code")).perform(scrollTo(), replaceText(bad), closeSoftKeyboard())

@@ -1,5 +1,6 @@
 """Exercise the installed test packages on a disposable, isolated Android emulator."""
 import asyncio
+import base64
 import json
 import signal
 import subprocess
@@ -40,6 +41,10 @@ async def exercise(usb, tether=False, resume=False):
             assert ("tcp:8443 tcp:8443" in adb("reverse", "--list")) == usb
             code = state["code"]
             inputs = ["-e", "resume", "yes"] if resume else ["-e", "pair", state["pairing"], "-e", "code", code]
+            if tether and not resume:
+                async with client.get(LOCAL + "/address.png") as response:
+                    assert response.status == 200
+                    inputs += ["-e", "qr", base64.b64encode(await response.read()).decode("ascii")]
             process = await asyncio.create_subprocess_exec(
                 *ADB, "shell", "am", "instrument", "-w", *inputs,
                 "ai.hassanraza.pocketbridge.dev.test/androidx.test.runner.AndroidJUnitRunner",
@@ -88,6 +93,8 @@ async def exercise(usb, tether=False, resume=False):
                         if any(tag in line for tag in ("Exception", "Error", "CableTest.kt", "Missing status", "INSTRUMENTATION_FAILED")):
                             print(line[:220].replace(code, "[code]").replace(state["pairing"], "[address]"))
                     raise RuntimeError("Android instrumentation failed")
+                if tether and not resume:
+                    print("Dashboard QR decoded, scanner result handled, reachability and missing input prompts verified")
                 await asyncio.wait_for(task, 8)
             finally:
                 task.cancel()

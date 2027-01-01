@@ -24,6 +24,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 
 class MainActivity : ComponentActivity() {
+    private var probe: okhttp3.Call? = null
     private var peer: Peer? = null
     private var capture: Capture? = null
     private var connection: Link? = null
@@ -52,14 +53,86 @@ class MainActivity : ComponentActivity() {
     private var pending: Selection? = null
 
     private fun description(p: Peer): String =
-        if (p.tether) "USB tether · PC selected" else if (p.usb) "Direct USB · PC selected" else "Local network · " + p.address
+        if (p.tether) "USB tether · " + p.address else if (p.usb) "Direct USB" else "Local network · " + p.address
 
     private fun showPeer(error: String) {
         remember.isChecked = false
         remember.visibility = if (peer?.tether == true) View.VISIBLE else View.GONE
         manual = peer != null
         status.setCompoundDrawablesWithIntrinsicBounds(if (peer?.usb == true || peer?.tether == true) R.drawable.ic_usb else 0, 0, 0, 0)
-        status.text = peer?.let(::description) ?: error
+        cancelProbe()
+        code.error = null
+        val target = peer
+        if (target == null) {
+            status.text = error
+            return
+        }
+        status.text = description(target) + "\nChecking PC connection…"
+        // Check the scanned address and leaf pin before asking for a code.
+        // No pairing request, code or device data is sent here.
+        val client = target.client()
+        val call = client.newCall(okhttp3.Request.Builder().url(target.origin + "/").head().build())
+        call.timeout().timeout(6, java.util.concurrent.TimeUnit.SECONDS)
+        probe = call
+        call.enqueue(object : okhttp3.Callback {
+            private fun report(message: String) {
+                client.connectionPool.evictAll()
+                client.dispatcher.executorService.shutdown()
+                runOnUiThread {
+                    if (probe === call && peer === target && connection == null) {
+                        probe = null
+                        status.text = description(target) + "\n" + message
+                    }
+                }
+            }
+
+            override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
+                report(target.failureMessage(e))
+            }
+
+            override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                response.use {
+                    report(if (it.isSuccessful) "PC reachable. Enter the separate code and select a device."
+                           else "PC returned HTTP ${it.code}. Restart the receiver and scan again.")
+                }
+            }
+        })
+    }
+
+    private fun cancelProbe() {
+        probe?.cancel()
+        probe = null
+    }
+
+    private fun promptCode() {
+        status.text = "Enter the separate 16-character code from the PC."
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Enter the pairing code")
+            .setMessage("The QR selects the PC. Copy all four groups beside the QR into the code field, then choose what to share.")
+            .setPositiveButton("Enter code") { _, _ ->
+                code.requestFocus()
+                code.post {
+                    getSystemService(InputMethodManager::class.java)?.showSoftInput(code, InputMethodManager.SHOW_IMPLICIT)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun promptDevice(video: Switch) {
+        status.text = "Select a device, then tap Start sharing."
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Choose what to share")
+            .setItems(arrayOf("Battery only for a connection test", "Camera", "Pick devices myself")) { _, item ->
+                if (item == 0) battery.isChecked = true
+                if (item == 1) video.isChecked = true
+                val target = if (item == 0) battery else video
+                target.post { target.requestRectangleOnScreen(android.graphics.Rect(0, 0, target.width, target.height)) }
+                status.text = if (item == 2) "Select a device, then tap Start sharing."
+                    else target.text.toString() + " selected. Tap Start sharing."
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private val scanner = registerForActivityResult(ScanContract()) { result ->
@@ -164,6 +237,7 @@ class MainActivity : ComponentActivity() {
             style(icon = R.drawable.ic_scan)
             text = "Scan computer QR"
             setOnClickListener {
+                cancelProbe()
                 manual = true
                 code.text.clear()
                 peer = null
@@ -175,6 +249,7 @@ class MainActivity : ComponentActivity() {
             style(icon = R.drawable.ic_keyboard)
             text = "Enter QR address manually"
             setOnClickListener {
+                cancelProbe()
                 manual = true
                 val address = EditText(this@MainActivity).apply {
                     hint = "Full address including fingerprint"
@@ -275,14 +350,15 @@ class MainActivity : ComponentActivity() {
             text = "Start sharing"
             setOnClickListener {
                 getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(code.windowToken, 0)
+                cancelProbe()
                 val selection = Selection(video.isChecked, front.isChecked, audio.isChecked, motion.isChecked, touch.isChecked,
                     geo.isChecked, precise.isChecked && geo.isChecked, battery.isChecked,
                     video.isChecked && hd.isChecked)
                 if (peer == null) status.text = "Scan the computer QR first"
-                else if (!selection.hasReadings && !selection.touch)
-                    status.text = "Select at least one device"
                 else if (!standby && !normalizedCode().matches(Regex("[a-f0-9]{16}")))
-                    status.text = "Enter the 16-character code"
+                    promptCode()
+                else if (!selection.hasReadings && !selection.touch)
+                    promptDevice(video)
                 else {
                     val needed = mutableListOf<String>()
                     if (selection.video) needed.add(Manifest.permission.CAMERA)
@@ -298,6 +374,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (needed.isEmpty()) connect(selection)
                     else {
+                        status.text = "Allow the requested permissions to start sharing."
                         pending = selection
                         permission.launch(needed.toTypedArray())
                     }
@@ -416,7 +493,10 @@ class MainActivity : ComponentActivity() {
 
     private fun connect(selection: Selection?, proof: String? = null) {
         val target = peer ?: return
-        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            status.text = "Return to PocketBridge and tap Start sharing again."
+            return
+        }
         if (standby && selection != null) {
             if (connection?.beginSharing() == true) share(selection)
             else finishSession("USB tether lost")
@@ -460,6 +540,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun finishSession(reason: String) {
+        cancelProbe()
         if (reason == "Stopped" || reason == "Computer stopped sharing") {
             paused = peer?.takeIf { it.tether && trusted.contains("key") }
         }
@@ -491,6 +572,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        cancelProbe()
         listener?.stop()
         listener = null
         paused = null
