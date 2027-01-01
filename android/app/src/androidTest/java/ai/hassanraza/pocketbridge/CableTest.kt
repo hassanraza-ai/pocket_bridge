@@ -90,6 +90,34 @@ class CableTest {
 
     @Test fun connectAndStream() {
         val args = InstrumentationRegistry.getArguments()
+        if (args.getString("remote") == "yes") {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                onView(withText("Enter QR address manually")).perform(scrollTo(), click())
+                onView(isAssignableFrom(EditText::class.java))
+                    .perform(replaceText(requireNotNull(args.getString("pair"))), closeSoftKeyboard())
+                onView(withText("Use address")).perform(click())
+                awaitStatus("PC reachable")
+                onView(withContentDescription("Pairing code")).perform(scrollTo(),
+                    replaceText(requireNotNull(args.getString("code"))), closeSoftKeyboard())
+                onView(withText("Call")).perform(scrollTo(), click())
+                onView(withText("Mouse & keyboard")).perform(scrollTo(), click())
+                onView(withText("Camera")).check(matches(isNotChecked()))
+                onView(withText("Microphone")).check(matches(isNotChecked()))
+                onView(withText("Touchpad")).check(matches(isChecked()))
+                onView(withText("Keyboard")).check(matches(isChecked()))
+                onView(withText("Start sharing")).perform(click())
+                awaitStatus("Mouse and keyboard enabled")
+                onView(withContentDescription("PC touchpad")).perform(scrollTo(), click())
+                onView(withContentDescription("Text for PC")).perform(scrollTo(), replaceText("Bridge 7!"), closeSoftKeyboard())
+                onView(withText("Send")).perform(scrollTo(), click())
+                awaitStatus("Text sent to PC")
+                onView(withText("Enter")).perform(scrollTo(), click())
+                awaitStatus("Key sent to PC")
+                onView(withText("Stop sharing")).perform(click())
+                awaitStatus("Stopped")
+            }
+            return
+        }
         if (args.getString("speaker") == "yes") {
             ActivityScenario.launch(MainActivity::class.java).use { app ->
                 onView(withText("Enter QR address manually")).perform(scrollTo(), click())

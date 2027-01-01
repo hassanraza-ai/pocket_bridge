@@ -58,7 +58,7 @@ class Link(
     private var controllerReady: (() -> Unit)? = null
 
     internal fun requestController(kind: String, ready: () -> Unit) {
-        if (!paired || ended.get() || mode != null || kind !in listOf("game", "tablet")) return
+        if (!paired || ended.get() || mode != null || kind !in listOf("game", "tablet", "keys", "remote")) return
         mode = kind
         controllerReady = ready
         if (socket?.send("$kind:request") != true) fail("Control request failed")
@@ -78,8 +78,24 @@ class Link(
         }
     }
 
+    var inputProtocol = false
+        private set
+    private var delivered: (() -> Unit)? = null
+    private val inputTimeout = Runnable { fail("Keyboard response lost. Check the PC before retrying.") }
+
     fun pointer(packet: ByteArray) {
-        if (granted && !congested()) send(packet)
+        if (!granted && !(approved && mode == "remote")) return
+        if (packet[1].toInt() == 5) {
+            if (socket?.send(packet.toByteString()) != true) fail("Unable to release the pointer")
+        } else if (!congested()) send(packet)
+    }
+
+    fun key(packet: ByteArray, done: () -> Unit): Boolean {
+        if (!approved || mode !in listOf("keys", "remote") || delivered != null || congested()) return false
+        if (socket?.send(packet.toByteString()) != true) return false
+        delivered = done
+        handler.postDelayed(inputTimeout, 3000)
+        return true
     }
 
     private val deadline = Runnable { fail("No response from ${peer.address}:8443. Check the PC receiver and firewall.") }
@@ -113,6 +129,7 @@ class Link(
 
     override fun onOpen(webSocket: WebSocket, response: Response) {
         handler.post {
+            inputProtocol = response.header("X-PocketBridge-Input") == "1"
             sensorProtocol = response.header("X-PocketBridge-Sensors") == "1"
             if (!ended.get()) webSocket.send(code)
             code = ""
@@ -134,6 +151,12 @@ class Link(
                     ready()
                 }
                 text == "pong" && paired -> arm()
+                text == "keys:sent" && delivered != null -> {
+                    handler.removeCallbacks(inputTimeout)
+                    val action = delivered
+                    delivered = null
+                    action?.invoke()
+                }
                 mode != null && text == "$mode:on" && !approved -> {
                     approved = true
                     controllerReady?.invoke()
@@ -156,7 +179,11 @@ class Link(
     }
 
     override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-        fail(if (code == 1008) "Check the current code on the computer" else "Computer stopped sharing")
+        fail(when {
+            delivered != null -> "Typing interrupted. Check the PC layout and Caps Lock before retrying."
+            code == 1008 && !paired -> "Check the current code on the computer"
+            else -> "Computer stopped sharing"
+        })
     }
 
     override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
@@ -185,6 +212,8 @@ class Link(
     fun stop() {
         if (!ended.compareAndSet(false, true)) return
         awaitingSpeaker = null
+        delivered = null
+        controllerReady = null
         playback?.stop()
         playback = null
         handler.removeCallbacksAndMessages(null)

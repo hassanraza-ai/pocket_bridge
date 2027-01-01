@@ -46,6 +46,12 @@ class MainActivity : ComponentActivity() {
     internal var phoneAudio: PhoneAudio? = null
         private set
     private lateinit var touch: Switch
+    private lateinit var keyboard: Switch
+    private lateinit var typingArea: LinearLayout
+    private lateinit var trackpad: TextView
+    private lateinit var pointerOptions: LinearLayout
+    private var typing: TypingPanel? = null
+    private var releasePointer: () -> Unit = {}
     private lateinit var geo: Switch
     private lateinit var precise: Switch
     private lateinit var motion: Switch
@@ -344,6 +350,9 @@ class MainActivity : ComponentActivity() {
         }
         settings.addView(forget)
         settings.addView(heading("02    CHOOSE WHAT TO SHARE"))
+        val presets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        settings.addView(presets)
+        settings.addView(heading("OR PICK DEVICES"))
         fun toggle(label: String, icon: Int) = Switch(this).apply {
             row()
             text = label
@@ -386,20 +395,42 @@ class MainActivity : ComponentActivity() {
             if (!selected) precise.isChecked = false
         }
         battery = toggle("Battery and charging", R.drawable.ic_battery)
+        settings.addView(heading("CONTROL YOUR PC"))
         touch = toggle("Touchpad", R.drawable.ic_pointer)
+        keyboard = toggle("Keyboard", R.drawable.ic_keyboard)
         speaker = toggle("Use phone as speaker", R.drawable.ic_speaker)
         game = toggle("Gamepad", R.drawable.ic_gamepad)
         tablet = toggle("Drawing tablet", R.drawable.ic_pen)
         val exclusive = listOf(speaker, game, tablet)
         for (choice in exclusive) {
             choice.setOnCheckedChangeListener { _, selected ->
-                for (item in listOf(video, audio, motion, geo, touch, battery, light, proximity)) {
+                for (item in listOf(video, audio, motion, geo, touch, keyboard, battery, light, proximity)) {
                     if (selected) item.isChecked = false
                     item.isEnabled = !selected
                 }
                 exclusive.forEach { it.isEnabled = !selected || it == choice }
             }
         }
+        fun preset(label: String, choose: () -> Unit) {
+            val option = Button(this).apply {
+                style()
+                text = label
+                minWidth = 0
+                textSize = 14f
+                setOnClickListener {
+                    exclusive.forEach { it.isChecked = false }
+                    listOf(video, audio, motion, geo, touch, keyboard, battery, light, proximity)
+                        .forEach { it.isChecked = false }
+                    choose()
+                    status.text = "$label selected · Review devices and tap Start sharing"
+                }
+            }
+            presets.addView(option, LinearLayout.LayoutParams(0, -2, if (label == "Mouse & keyboard") 2f else 1f)
+                .apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
+        }
+        preset("Call") { video.isChecked = true; audio.isChecked = true }
+        preset("Mouse & keyboard") { touch.isChecked = true; keyboard.isChecked = true }
+        preset("Speaker") { speaker.isChecked = true }
         val start = Button(this).apply {
             style(primary = true)
             text = "Start sharing"
@@ -410,11 +441,11 @@ class MainActivity : ComponentActivity() {
                     geo.isChecked, precise.isChecked && geo.isChecked, battery.isChecked,
                     video.isChecked && hd.isChecked, speaker.isChecked,
                     when { game.isChecked -> "game"; tablet.isChecked -> "tablet"; else -> null },
-                    light.isChecked, proximity.isChecked)
+                    light.isChecked, proximity.isChecked, keyboard.isChecked)
                 if (peer == null) status.text = "Scan the computer QR first"
                 else if (!standby && !normalizedCode().matches(Regex("[a-f0-9]{16}")))
                     promptCode()
-                else if (!selection.hasReadings && !selection.touch && !selection.speaker && selection.controller == null)
+                else if (!selection.hasReadings && !selection.touch && !selection.keyboard && !selection.speaker && selection.controller == null)
                     promptDevice(video)
                 else {
                     val needed = mutableListOf<String>()
@@ -475,6 +506,8 @@ class MainActivity : ComponentActivity() {
         }
         playbackPanel.addView(sound)
         padStatus = TextView(this).apply { visibility = View.GONE }
+        padStatus.setTextColor(mint)
+        padStatus.setPadding(0, dp(8), 0, dp(10))
         content.addView(padStatus)
         pad = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -488,59 +521,122 @@ class MainActivity : ComponentActivity() {
         var lastScroll = 0L
         var px = 0f
         var py = 0f
-        val surface = TextView(this).apply {
-            text = "One finger to move · Two to scroll"
+        var originX = 0f
+        var originY = 0f
+        var moved = false
+        var multi = false
+        var dragging = false
+        var secondX = 0f
+        var secondY = 0f
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop.toFloat()
+        val hint = "Tap to click  ·  Hold to drag\nTwo fingers to scroll or right-click"
+        val repeatDrag = object : Runnable {
+            override fun run() {
+                if (!dragging) return
+                connection?.pointer(Pad.renew())
+                trackpad.postDelayed(this, 120)
+            }
+        }
+        val beginDrag = Runnable {
+            if (!moved && !multi && connection?.inputProtocol == true && pad.isShown) {
+                dragging = true
+                trackpad.text = "Dragging · Lift to release"
+                trackpad.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                connection?.pointer(Pad.drag())
+                trackpad.postDelayed(repeatDrag, 120)
+            }
+        }
+        releasePointer = {
+            trackpad.removeCallbacks(beginDrag)
+            trackpad.removeCallbacks(repeatDrag)
+            if (dragging) connection?.pointer(Pad.release())
+            dragging = false
+            trackpad.text = if (connection?.inputProtocol == true) hint else
+                "Tap to click · Two fingers to scroll or right-click"
+        }
+        trackpad = TextView(this).apply {
+            text = hint
+            contentDescription = "PC touchpad"
+            setTextColor(Color.rgb(184, 226, 224))
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(33, 55, 71))
+            background = card(Color.rgb(33, 55, 71))
             setOnTouchListener { view, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         view.parent.requestDisallowInterceptTouchEvent(true)
+                        releasePointer()
+                        originX = event.x
+                        originY = event.y
                         px = event.x
                         py = event.y
                         scrolling = false
+                        multi = false
+                        moved = false
+                        view.postDelayed(beginDrag, android.view.ViewConfiguration.getLongPressTimeout().toLong())
                     }
                     MotionEvent.ACTION_POINTER_DOWN -> {
+                        if (dragging || event.pointerCount > 2) moved = true
+                        releasePointer()
                         scrolling = true
-                        scrollY = (event.getY(0) + event.getY(1)) / 2
+                        multi = true
+                        secondX = event.getX(1)
+                        secondY = event.getY(1)
+                        scrollY = (event.getY(0) + secondY) / 2
                     }
                     MotionEvent.ACTION_MOVE -> {
+                        if (!moved && (kotlin.math.abs(event.x - originX) > slop ||
+                            kotlin.math.abs(event.y - originY) > slop || (multi && event.pointerCount > 1 &&
+                            (kotlin.math.abs(event.getX(1) - secondX) > slop ||
+                             kotlin.math.abs(event.getY(1) - secondY) > slop)))) {
+                            moved = true
+                            view.removeCallbacks(beginDrag)
+                        }
                         if (scrolling && event.pointerCount == 2) {
                             val currentY = (event.getY(0) + event.getY(1)) / 2
-                            if (kotlin.math.abs(currentY - scrollY) >= dp(24) && event.eventTime - lastScroll >= 90) {
+                            if (kotlin.math.abs(currentY - scrollY) >= dp(20) && event.eventTime - lastScroll >= 90) {
                                 connection?.pointer(Pad.scroll(currentY < scrollY))
                                 lastScroll = event.eventTime
                                 scrollY = currentY
                             }
-                        } else if (!scrolling && event.pointerCount == 1) {
+                        } else if (!scrolling && (dragging || moved) && event.pointerCount == 1) {
                             val dx = ((event.x - px) * speed / density).roundToInt()
                             val dy = ((event.y - py) * speed / density).roundToInt()
                             if (dx != 0 || dy != 0) connection?.pointer(Pad.move(dx, dy))
+                            px = event.x
+                            py = event.y
                         }
-                        px = event.x
-                        py = event.y
                     }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        if (event.actionMasked == MotionEvent.ACTION_UP && !dragging && !moved &&
+                            event.eventTime - event.downTime < 400L) connection?.pointer(Pad.click(multi))
+                        releasePointer()
                         view.parent.requestDisallowInterceptTouchEvent(false)
+                    }
                 }
                 true
             }
         }
-        pad.addView(surface, LinearLayout.LayoutParams(-1, gap * 10))
-        fun row(first: String, second: String, action: (Boolean) -> ByteArray) {
+        pad.addView(trackpad, LinearLayout.LayoutParams(-1, dp(186)))
+        fun row(parent: LinearLayout, first: String, second: String, action: (Boolean) -> ByteArray) {
             val buttons = LinearLayout(this)
             listOf(first, second).forEachIndexed { index, label ->
                 buttons.addView(Button(this).apply {
+                    isAllCaps = false
                     text = label
                     setOnClickListener { connection?.pointer(action(index == 1)) }
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             }
-            pad.addView(buttons)
+            parent.addView(buttons)
         }
-        row("Left click", "Right click", Pad::click)
-        row("Scroll up", "Scroll down") { down -> Pad.scroll(!down) }
-        pad.addView(heading("POINTER SPEED"))
-        pad.addView(SeekBar(this).apply {
+        row(pad, "Left click", "Right click", Pad::click)
+        content.addView(pad)
+        typingArea = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(typingArea)
+        pointerOptions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        content.addView(pointerOptions)
+        row(pointerOptions, "Scroll up", "Scroll down") { down -> Pad.scroll(!down) }
+        pointerOptions.addView(heading("POINTER SPEED"))
+        pointerOptions.addView(SeekBar(this).apply {
             contentDescription = "Pointer speed"
             max = 10
             progress = 4
@@ -552,7 +648,6 @@ class MainActivity : ComponentActivity() {
                 override fun onStopTrackingTouch(bar: SeekBar) {}
             })
         })
-        content.addView(pad)
         preview = PreviewView(this).apply { visibility = View.GONE }
         content.addView(preview, LinearLayout.LayoutParams(-1, gap * 12))
         content.addView(TextView(this).apply {
@@ -627,7 +722,8 @@ class MainActivity : ComponentActivity() {
         val prefix = if (target.usb) "Sharing over USB" else "Sharing with " + target.address
         val media = listOfNotNull(
             (if (selection.hd) "Camera 720p" else "Camera 480p").takeIf { selection.video },
-            "Microphone".takeIf { selection.mic }, "Touchpad".takeIf { selection.touch })
+            "Microphone".takeIf { selection.mic }, "Touchpad".takeIf { selection.touch },
+            "Keyboard".takeIf { selection.keyboard })
         val names = linkedMapOf<String, String>()
         if (selection.motion) names["motion"] = "motion"
         if (selection.geo) names["location"] = if (selection.precise &&
@@ -650,6 +746,26 @@ class MainActivity : ComponentActivity() {
             controls[kind] = button
             sensorsPanel.addView(button)
         }
+        if (selection.keyboard) {
+            if (!active.inputProtocol) {
+                finishSession("Keyboard needs the matching Linux desktop app. Update the PC and reconnect.")
+                return
+            }
+            val name = if (selection.touch) "Mouse and keyboard" else "Keyboard"
+            padStatus.visibility = View.VISIBLE
+            padStatus.text = "$name · Waiting for approval on your PC"
+            active.requestController(if (selection.touch) "remote" else "keys") {
+                padStatus.text = "$name enabled"
+                if (selection.touch) {
+                    releasePointer()
+                    pad.visibility = View.VISIBLE
+                    pointerOptions.visibility = View.VISIBLE
+                }
+                typing = TypingPanel(this, active).also { typingArea.addView(it) }
+                padStatus.post { padStatus.requestRectangleOnScreen(
+                    android.graphics.Rect(0, 0, padStatus.width, padStatus.height)) }
+            }
+        }
         if (selection.video) preview.visibility = View.VISIBLE
         if (selection.hasReadings) {
             capture = Capture(this, preview, active) { kind, byUser ->
@@ -662,7 +778,7 @@ class MainActivity : ComponentActivity() {
                 if (!byUser) Toast.makeText(this, "$label unavailable", Toast.LENGTH_SHORT).show()
             }.also { it.start(selection) }
         }
-        if (selection.touch) {
+        if (selection.touch && !selection.keyboard) {
             padStatus.visibility = View.VISIBLE
             padStatus.text = "Allow touchpad access on the computer"
             active.requestPointer()
@@ -728,7 +844,9 @@ class MainActivity : ComponentActivity() {
                 remember.isChecked = false
                 listen()
             }) { granted ->
+                releasePointer()
                 pad.visibility = if (granted) View.VISIBLE else View.GONE
+                pointerOptions.visibility = pad.visibility
                 padStatus.text = if (granted) "Pointer control enabled" else "Pointer control unavailable"
                 if (!granted && selection?.hasReadings != true)
                     finishSession("Touchpad disabled, denied or revoked")
@@ -753,6 +871,10 @@ class MainActivity : ComponentActivity() {
         automatic = false
         sharing = false
         pairing.visibility = View.VISIBLE
+        releasePointer()
+        typing?.clearDraft()
+        typing = null
+        typingArea.removeAllViews()
         connection?.stop()
         connection = null
         capture?.stop()
@@ -760,6 +882,7 @@ class MainActivity : ComponentActivity() {
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         preview.visibility = View.GONE
         pad.visibility = View.GONE
+        pointerOptions.visibility = View.GONE
         padStatus.visibility = View.GONE
         phoneAudio = null
         playbackPanel.visibility = View.GONE
@@ -768,6 +891,7 @@ class MainActivity : ComponentActivity() {
         tablet.isChecked = false
         speaker.isChecked = false
         touch.isChecked = false
+        keyboard.isChecked = false
         geo.isChecked = false
         sensorsPanel.removeAllViews()
         motion.isChecked = false

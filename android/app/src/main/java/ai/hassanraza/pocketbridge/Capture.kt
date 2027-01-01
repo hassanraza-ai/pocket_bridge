@@ -34,7 +34,8 @@ import kotlin.math.min
 
 data class Selection(val video: Boolean, val front: Boolean, val mic: Boolean, val motion: Boolean, val touch: Boolean,
                      val geo: Boolean, val precise: Boolean, val battery: Boolean, val hd: Boolean, val speaker: Boolean = false,
-                     val controller: String? = null, val light: Boolean = false, val proximity: Boolean = false) {
+                     val controller: String? = null, val light: Boolean = false, val proximity: Boolean = false,
+                     val keyboard: Boolean = false) {
     val hasReadings get() = video || mic || motion || geo || battery || light || proximity
 }
 

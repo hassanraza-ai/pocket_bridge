@@ -8,4 +8,17 @@ object Pad {
     fun scroll(up: Boolean) = byteArrayOf(4, 1, 0, if (up) 1 else -1)
 
     fun click(right: Boolean) = byteArrayOf(4, if (right) 3 else 2, 0, 0)
+    fun drag() = byteArrayOf(4, 4, 0, 0)
+    fun release() = byteArrayOf(4, 5, 0, 0)
+    fun renew() = byteArrayOf(4, 6, 0, 0)
+
+    fun text(line: String): ByteArray? {
+        if (line.length !in 1..96 || line.any { it.code !in 32..126 }) return null
+        return byteArrayOf(11, 0) + line.toByteArray(Charsets.US_ASCII)
+    }
+
+    fun key(op: Int): ByteArray {
+        require(op in 1..13 || op in 32..37)
+        return byteArrayOf(11, op.toByte())
+    }
 }

@@ -1,4 +1,4 @@
-"""Send synthetic stereo PCM from the installed Linux receiver to the Android APK."""
+"""Test phone playback and approved mouse and keyboard in an isolated Linux VM."""
 import asyncio
 import base64
 import json
@@ -39,7 +39,7 @@ async def stream():
         await proc.wait()
 
 
-async def exercise():
+async def exercise(window=None):
     local, child = socket.socketpair()
     try:
         proc = await asyncio.create_subprocess_exec("/usr/bin/pocketbridge", "--tether-interface",
@@ -65,10 +65,36 @@ async def exercise():
         pair = subprocess.check_output(["zbarimg", "--quiet", "--raw", "-"], input=png).decode().strip()
         assert pair.startswith(data["address"] + "/#pbt1=")
         run = await asyncio.create_subprocess_exec(*ADB, "shell", "am", "instrument", "-w",
-            "-e", "speaker", "yes", "-e", "pair", pair, "-e", "code", data["code"],
+            "-e", "remote" if window is not None else "speaker", "yes", "-e", "pair", pair, "-e", "code", data["code"],
             "ai.hassanraza.pocketbridge.dev.test/androidx.test.runner.AndroidJUnitRunner",
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
         result = asyncio.create_task(run.communicate())
+        if window is not None:
+            async def authorize():
+                while True:
+                    event = await state()
+                    if event.get("input") == "remote":
+                        assert len(event["permission"]) == 24
+                        writer.write(b"allow-input remote " + event["permission"].encode() + b"\n")
+                        await writer.drain()
+                        break
+            permit = asyncio.create_task(authorize())
+            async with asyncio.timeout(85):
+                while not result.done():
+                    window.update()
+                    await asyncio.sleep(.02)
+            window.update()
+            if not permit.done():
+                permit.cancel()
+                raise AssertionError("No combined input request from Android")
+            permit.result()
+            out, _ = result.result()
+            if b"OK (2 tests)" not in out:
+                for line in out.decode(errors="replace").splitlines():
+                    if "CableTest.kt:" in line or "TypingPanel.kt:" in line:
+                        print(line[:160].replace(data["code"], "[code]").replace(pair, "[address]"))
+                raise AssertionError("Android input check failed")
+            return
         async def approve():
             while True:
                 message = await state()
@@ -127,6 +153,25 @@ def main():
                 pulse("load-module", "module-null-sink", "sink_name=speaker_guard")
                 pulse("set-default-sink", "speaker_guard")
                 asyncio.run(exercise())
+                import tkinter as tk
+                window = tk.Tk()
+                window.geometry("500x200+100+100")
+                entry = tk.Entry(window)
+                entry.pack(fill="both", expand=True)
+                clicks, submitted = [], []
+                entry.bind("<Button-1>", lambda _: clicks.append(True))
+                entry.bind("<Return>", lambda _: submitted.append(entry.get() == "Bridge 7!"))
+                window.update()
+                entry.focus_force()
+                entry.event_generate("<Motion>", warp=True, x=120, y=50)
+                window.update()
+                try:
+                    asyncio.run(exercise(window))
+                    assert clicks == [True], "Tap did not click the test entry exactly once"
+                    assert submitted == [True], "Text or explicit Enter did not reach the test entry"
+                    print("Android tap, draft and explicit Enter received in independent Linux app", flush=True)
+                finally:
+                    window.destroy()
             finally:
                 subprocess.run(["pulseaudio", "--kill"], check=False)
     finally:
