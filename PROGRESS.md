@@ -2,7 +2,37 @@
 
 Source preview for supervised testing. Physical phone, USB cable, carrier internet, battery and long-call checks remain open. [Alpha packages and setup](docs/README.md) are for supervised testing only.
 
-## Mouse and keyboard preview · Android and Linux
+## Pairing, call checks, phone radios and document camera
+
+[Matched APK and DEB test ZIP](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53150230782/artifacts/18406122317) · [Source 2c5ba28](https://github.com/hassanraza-ai/pocket_bridge/commit/2c5ba28281b171f0b41a0be5c2a065ecbb061ab7cd49a0ff13d668920670708b) · [Android and Linux job](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53150230782/job/164587538433)
+
+Sign in to GitHub. This test ZIP expires January 15, 2027. A new temporary key can require uninstalling the old test APK, which removes saved pairing. The Linux x86-64 DEB still uses the desktop2 test version. If already installed, close the receiver and use APT's `--reinstall` option for the matching file.
+
+```
+7d5f7b689f8e20712dfb466336f06180d62c0aa81f96741c802e4b4ac81a5724  PocketBridge-Linux-AV-preview.zip
+53917589d38c1bc251558c01e358bdf11ffccf6ca53e89728a86f3e1b4fd2251  PocketBridge-USB-test-linux-x86_64.deb
+4dfa44dff78376c7297ea13b09a70602d8f4648535465ff65d993cc26d5bacbd  PocketBridge-USB-test-android.apk
+```
+
+Follow the [native desktop instructions](DESKTOP.md) with matched test packages. These changes are separate from the public alpha. [Development plan](PLAN.md) · [Bluetooth and hotspot limits](RADIOS.md)
+
+| Revision | Automated evidence |
+|---|---|
+| [b93112b](https://github.com/hassanraza-ai/pocket_bridge/commit/b93112bec947714f189ea13e268c4f3bb8fd6ca57faf3f7feb5daf98a5dfa441) | The [Android 14 emulator](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53148637691/job/164582542079) decoded the native QR through the scanner callback. The private desktop channel approved the request. A separate input grant allowed a tap and a typed draft with Enter to reach an isolated Linux application. The speaker test used manual fallback. |
+| [87db95f](https://github.com/hassanraza-ai/pocket_bridge/commit/87db95f32fcae3f624f460bec9ef5669fd1901c0f3b651f9bd39ced65fcf7505) | The [installed desktop](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53149062057/job/164583866700) checked automatic call health and cancellation with a mock child process. The [separate browser probe](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53149062077/job/164583867030) read both virtual devices. |
+| [56e338b](https://github.com/hassanraza-ai/pocket_bridge/commit/56e338b1f6f1366ec88a53899c88d8f6af622f5f5f2f7241a7bf71f2ae3b0b56) | The [GTK window](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53149605044/job/164585570965) requested a BLE scan from a simulated phone, selected a fixture, displayed its battery and a hotspot state, then removed the session data. |
+| [a63303a](https://github.com/hassanraza-ai/pocket_bridge/commit/a63303a9da2b7aca0d5acbefcaeace0615e147980d19292005ee43df4605cce1) | The [Android 14 emulator](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53149947396/job/164586638086) declined BLE discovery. The PC saw the denial, unknown hotspot status and no call media. With no Bluetooth output available, playback stayed muted. Regular audio playback then worked. |
+| [2c5ba28](https://github.com/hassanraza-ai/pocket_bridge/commit/2c5ba28281b171f0b41a0be5c2a065ecbb061ab7cd49a0ff13d668920670708b) | [103 receiver tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53150230739/job/164587538381) passed, including invitation expiry, manual fallback, replay, competing requests, early data, enrollment, call recovery and invalid Bluetooth commands. [Android unit tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53150230744/job/164587538272) include bounded accessory reports and page freeze, rotation and crop controls. |
+
+The [installed desktop](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53150230718/job/164587538073) and [emulator](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53150230782/job/164587538433) repeated pairing, input, radio and audio checks at 2c5ba28. Android exercised rotate and crop, then froze and resumed the page. The receiver verified 1280 × 720 images, identical repeated JPEGs during freeze and continued audio arrivals. This checks stream continuity. Visual alignment and page legibility remain manual.
+
+The [PulseAudio](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53150230712/job/164587538051) and [PipeWire-Pulse](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53150230712/job/164587538275) Chrome runs on 2c5ba28 measured 29.94 and 30.04 distinct fps at 1280 × 720 over 20 seconds, respectively. Both saw audio in 200 of 200 samples, with zero steady output drops. The simulated gateway served 188 and 158 requests during capture. Firefox opened both inputs on PulseAudio. These measurements used generated motion and tones.
+
+The packaged DEB receiver then passed the [PulseAudio rerun](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53150230782/job/164590249212) at 30.03 fps with 200/200 audible samples and 197 upstream requests. The [PipeWire-Pulse rerun](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53150230782/job/164590249269) reached 29.99 fps with 199/199 audible samples and 211 requests. Both ran at 720p with zero steady device drops.
+
+Physical checks still include optical QR scanning, cable and carrier data behavior, prolonged camera speed, thermal behavior, lip sync, supported BLE services, Bluetooth audio latency and disconnect, Android 16 hotspot state while tethering, torch and center autofocus. No virtual result certifies real device performance.
+
+## Earlier mouse and keyboard preview · Android and Linux
 
 [Matched test ZIP](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53144099757/artifacts/18403018937) · [Runtime 6e9d4e3](https://github.com/hassanraza-ai/pocket_bridge/commit/6e9d4e3437a6c3a2f4f0a3758606d9944eeca69f4c7c5fd3be98dd9ea1ee8474) · [Gestures and typing](PERIPHERALS.md#mouse-and-keyboard)
 

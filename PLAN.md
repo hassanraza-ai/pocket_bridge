@@ -4,6 +4,10 @@
 
 Connect a phone, keep the existing internet route and use a chosen peripheral in a real desktop application. A returning phone should reconnect idle. A new phone should pair with one QR scan and visible consent on the PC. If a call fails, the desktop should say which step to fix. [Evidence](PROGRESS.md) records completed tests. [Hardware checks](HARDWARE.md) stay pending until Hassan runs them. This plan extends the [platform roadmap](ROADMAP.md).
 
+## Current checkpoint
+
+The [matched development build](PROGRESS.md) covers one-scan pairing, call diagnostics, selected Bluetooth operations, hotspot status and the first document camera controls. Hardware validation is open. Keep the phone on USB for these tests. A transparent Bluetooth controller and generic Wi-Fi adapter remain unsupported on stock Android. The next platform milestone is an isolated second Linux monitor. Native transfers, presentation controls, desk mode and trusted Wi-Fi selection remain open.
+
 ## Rules shared by every phase
 
 - Keep the Linux window unprivileged. Ask for approval before driver setup. Never change network settings, install a driver on the owner's PC, change system login, publish builds or replace public links as part of development.
@@ -14,7 +18,7 @@ Connect a phone, keep the existing internet route and use a chosen peripheral in
 
 ## 1 · Pair with one scan
 
-**Build first.** The Linux app generates a short-lived, single-use invitation beside a pinned private endpoint. Use a structured QR payload and keep the invitation out of the URL. Android validates the payload and pin, hides the code field, lets the owner review device choices and requests a connection on Start sharing. The PC and phone show the same short comparison number. Approve or decline locally. Never ask the user to type this number. Saving a PC remains optional with its own local confirmation. Input privileges need a separate grant.
+**Implemented in the native test pair.** The Linux app generates a short-lived, single-use invitation beside a pinned private endpoint. Use a structured QR payload and keep the invitation out of the URL. Android validates the payload and pin, hides the code field, lets the owner review device choices and requests a connection on Start sharing. The PC and phone show the same short comparison number. Approve or decline locally. Never ask the user to type this number. Saving a PC remains optional with its own local confirmation. Input privileges need a separate grant.
 
 The desktop permits one pending request. Bind the approval to that request and discard stale window actions. Invalidate competing scans, denials, expiry and disconnects. Never reuse a canceled invitation or accept queued media while waiting. Keep a manual pairing mode for older apps. Do not publish the native invitation through the browser dashboard.
 
@@ -22,7 +26,7 @@ The desktop permits one pending request. Bind the approval to that request and d
 
 ## 2 · Automatic call diagnostics
 
-**Build second.** Observe call health from phone session, camera and microphone creation, delivery rate, audio activity, frame drops and stale data. Distinguish a missing driver from a missing permission, idle phone, busy device, stalled capture and quiet microphone. Do not flag an intentional single-device session as a failure. Do not open a camera or microphone just because a user paired.
+**Implemented in the native test pair.** Observe call health from phone session, camera and microphone creation, delivery rate, audio activity, frame drops and stale data. Distinguish a missing driver from a missing permission, idle phone, busy device, stalled capture and quiet microphone. Do not flag an intentional single-device session as a failure. Do not open a camera or microphone just because a user paired.
 
 Offer an explicit **Test my call** action for an independent consumer test. Select PocketBridge devices by name, never fall back to unrelated devices, bound the sample, show results and release both tracks. Explain when browser permissions, missing browsers or unsupported APIs prevent a conclusion. Keep checks local. Avoid claiming that a preview or device write proves website capture. Do not store recordings.
 

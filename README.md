@@ -23,6 +23,8 @@ The [Android and Linux peripheral preview](PERIPHERALS.md) adds **Call**, **Mous
 
 The browser sender in the latest source also offers **Pointer speed**, two-finger scrolling and a configurable gamepad stick dead zone. Touchpad and gamepad control require desktop consent for each session. During a PC-to-phone audio session, **Phone volume** appears on browsers that support programmatic volume changes. Playback starts muted until you tap **Enable sound**.
 
+See the [phone radio guide](RADIOS.md) for Bluetooth accessory battery reads, headset output and Wi-Fi hotspot status. The [document camera](DESKTOP.md#document-camera) uses the rear camera and keeps audio running while a page is frozen.
+
 ## Linux call preview · development branch
 
 [Set up the camera and microphone for websites and desktop apps](LINUX_AV.md). The Android preview targets 720p at 30 fps with a 480p option. On Linux, `--tether --system-devices` looks for a dedicated PocketBridge webcam and a working PulseAudio or PipeWire-Pulse session. The phone can still supply internet over USB. A desktop preview works even if the virtual devices are unavailable. See [measurements and limits](PROGRESS.md).
