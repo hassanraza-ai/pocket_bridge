@@ -2,7 +2,39 @@
 
 Source preview for supervised testing. Physical phone, USB cable, carrier internet, battery and long-call checks remain open. [Alpha packages and setup](docs/README.md) are for supervised testing only.
 
-## Linux call preview · v0.2 and v0.3 work in progress
+## Linux desktop and trusted device preview
+
+[Install, pair and manage the app](DESKTOP.md) · [Desktop test package workflow](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53122931919) · [Runtime revision bd58587](https://github.com/hassanraza-ai/pocket_bridge/commit/bd5858788255133fad5d4d7273e665c22a6e599e6e6dd206cea6af44d8c53c6c)
+
+The native GTK desktop is in the development DEB. Public v0.1.1-alpha downloads still use the earlier receiver. The desktop runs as a regular user and communicates with its own receiver through an inherited Unix socket. It supports camera and microphone setup, separate login and camera startup choices, pairing, device output rates, stop and forget controls. Use the CLI for manual interface overrides and other peripherals.
+
+| Check | Evidence |
+|---|---|
+| [Installed app](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53122813572/job/164501686212) | The GTK window opened under Xvfb on Ubuntu 24.04. A synthetic phone decoded the QR, checked the TLS fingerprint, entered the separate code and sent video plus audio. The window reported 29.9 camera writes/s and 48.8 microphone blocks/s in a short sample. The test checked preview, meter, device availability, code rotation, microphone cleanup, window exit and absence of an HTTP dashboard listener on port 8765. |
+| Setup and removal | The UI test exercised cancellation, a simulated polkit refusal, retry and the login toggle. Removing the DEB disabled the optional boot unit and preserved the currently loaded driver. [Screenshots](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53122813572#artifacts) show offline and live states with a synthetic color field. |
+| [Driver helper](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53122199956/job/164499795248) | Installed missing audio utilities, loaded an available module, enabled and disabled the boot unit, ran the unit after a simulated next boot, and left a previously loaded unrelated camera unchanged. An actual desktop approval prompt, Secure Boot signing and a real reboot still need hardware tests. |
+| [Missing module](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53122199956/job/164499794890) | The runner can ship a kernel module. The test forced only the initial module lookup to report absence, then used APT and DKMS to install v4l2loopback 0.12.7 for the running kernel and verified a PocketBridge camera. |
+| [Linux credential protection](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53122813572/job/164501686212) | Real temporary GNOME keyring migration, readback, replacement and deletion passed. Tests also simulated lock and failed readback, preserving the prior credential. |
+| [Receiver and reconnect](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53122931922) | Linux, macOS and Windows receiver jobs passed. Ten simulated reconnects used changed addresses, pins and one-use challenges. Earlier proofs were rejected. The receiver tests use simulated sessions and the Android test uses a separate emulator. |
+| [Android app and desktop package](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53122931919/job/164502058648) | Android 14 passed Keystore migration, replacement, forgetting and unreadable-state recovery. The first simulated tether session sent 17 frames and 352 microphone blocks together. After an IP change the app reconnected to standby and later delivered 20 frames with the microphone off. Both sessions completed an HTTPS request and left the host route unchanged. These counts demonstrate integration only. They do not establish a physical phone frame rate. |
+
+### Browser capture from the desktop DEB
+
+The automated benchmark uses the same receiver executable as GTK and starts the CLI diagnostics interface to drive its synthetic network. A separate Chrome origin opens both real Linux devices with getUserMedia. Each server has its own disposable VM. The sender supplies numbered JPEGs and alternating tones while concurrent requests traverse the simulated phone gateway. See the procedure below.
+
+| Audio server | 720p distinct fps | p95 gap | Audio probes | Device skips | Requests |
+|---|---:|---:|---:|---:|---:|
+| [PulseAudio](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53122931919/job/164503961448) | 30.03 | 36.7 ms | 200/200 | 0 video, 0 audio | 154 |
+| [PipeWire-Pulse](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53122931919/job/164503961439) | 30.00 | 36.7 ms | 200/200 | 0 video, 0 audio | 201 |
+
+The APK and DEB are temporary test artifacts. GitHub requires sign-in and the test archive expires on 15 January 2027. The archive SHA-256 is `c8318734ac89fd5c6afd7fdd6105a804cb2f4ccf6079d153230085ab8dacaaf7`. Verify both files with SHA256SUMS after extraction. **A physical Android phone, actual USB tethering with mobile data, sustained capture speed, lip sync, desktop permission prompts and 30-minute thermal tests remain open.**
+
+### Browser peripheral updates after the desktop build
+
+The [browser regression suite](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53123327635/job/164503299217) verified the new browser controls against generated media and simulated input backends. Coverage includes two-finger scroll, pointer speed, gesture cancellation, controller dead zone and return to center, and volume adjustment without unmuting. These changes are in browser source after the test package revision. They do not add a phone speaker device or tablet driver to the Linux desktop yet.
+
+
+## Earlier Linux call preview · v0.2 and v0.3 benchmarks
 
 [Setup, hardware test and rollback](LINUX_AV.md) · [Development plan](ROADMAP.md) · [Runtime revision](https://github.com/hassanraza-ai/pocket_bridge/commit/a1f932375fb63c65a37516b742b18b4dc34a5407f8f6915b010ddd9e3c41a5b0)
 

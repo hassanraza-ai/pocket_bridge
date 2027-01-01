@@ -11,6 +11,12 @@ Use a phone's camera, microphone and motion sensors on a computer over an existi
 
 Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting and removal](OPERATIONS.md). The phone feature matrix is in [development status](PROGRESS.md).
 
+## Linux desktop · development preview
+
+[Install and use the native GTK app](DESKTOP.md). Its setup window can prepare the camera driver and audio utilities on Ubuntu and Debian after administrator approval. Pair with the QR and separate code, monitor video and microphone output, and stop sharing from one window. The desktop has its own private receiver connection.
+
+The browser sender in the latest source also offers **Pointer speed**, two-finger scrolling and a configurable gamepad stick dead zone. Touchpad and gamepad control require desktop consent for each session. During a PC-to-phone audio session, **Phone volume** appears on browsers that support programmatic volume changes. Playback starts muted until you tap **Enable sound**.
+
 ## Linux call preview · development branch
 
 [Set up the camera and microphone for websites and desktop apps](LINUX_AV.md). The Android preview targets 720p at 30 fps with a 480p option. On Linux, `--tether --system-devices` looks for a dedicated PocketBridge webcam and a working PulseAudio or PipeWire-Pulse session. The phone can still supply internet over USB. A desktop preview works even if the virtual devices are unavailable. See [measurements and limits](PROGRESS.md).

@@ -1,5 +1,7 @@
 # Linux call preview · Android over USB tethering
 
+> Prefer the native app? See [Linux desktop and automatic device setup](DESKTOP.md). This page covers the separate CLI, manual provisioning, performance checks and hardware acceptance.
+
 **Goal** — Select PocketBridge as both camera and microphone on a call website while Linux uses the same cable for mobile internet. Keep Android and the receiver open. No ADB, Android root access, USB debugging or browser extension is needed. The PC needs a virtual camera driver and a compatible desktop audio service.
 
 This guide covers the development APK and DEB. [The published alpha](TETHER.md) has older capture and launcher behavior. [Measurements](PROGRESS.md) separate the Linux device benchmark from Android emulator tests. A real phone and a mobile network still need testing.
@@ -18,7 +20,7 @@ receiver="$PWD/av-preview/usr/lib/pocketbridge/PocketBridge"
 
 Transfer the verified `PocketBridge-USB-test-android.apk` using a trusted method and install **PocketBridge USB Test**. Turn off any temporary permission to install unknown apps afterwards. The debug package ends in `.dev`. A different temporary signing key may require removing the earlier **USB Test** app first. That erases its pairing. Keep the previous matched pair if you want to roll back.
 
-The test DEB conflicts with the earlier installed `pocketbridge` package. If you already installed the development DEB, use `receiver=/usr/bin/pocketbridge` or its **PocketBridge USB Tether** desktop launcher. Run the receiver as your ordinary desktop user.
+The test DEB conflicts with the earlier installed `pocketbridge` package. If you already installed the development DEB, use `receiver=/usr/bin/pocketbridge` for this CLI guide. Quit the native window before launching the CLI. Run the receiver as your ordinary desktop user.
 
 ## 2. Prepare the PC
 

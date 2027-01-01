@@ -46,6 +46,8 @@ This is a development sequence. A version advances after its exit tests pass. [P
 
 ## v0.4 · Desktop control center and installer
 
+**Development status** — The [native GTK preview](DESKTOP.md) and DEB support camera and microphone setup, pairing, diagnostics, preview, optional startup, stopping and forgetting. [Automated results](PROGRESS.md) cover a disposable Linux VM. Wayland, signed kernel enrollment, a real reboot, assistive technology review, upgrades on a user system and physical calls still need validation.
+
 **Dependencies** — Stable Linux adapter state and diagnostics from v0.3.
 
 - Build a small native desktop shell over a local, access-controlled receiver interface. Include connection state, current devices, camera profile, audio meter, preview, drops and clear stop/forget controls. Keep command-line and headless paths.
@@ -56,6 +58,8 @@ This is a development sequence. A version advances after its exit tests pass. [P
 
 ## v0.5 · Reliable reconnect and trusted devices
 
+**Development status** — Android Keystore protection and opt-in Linux Secret Service migration are implemented. Simulated challenge rotation and emulator reconnection are covered. Physical replug, suspend and permission-loss tests remain open.
+
 **Dependencies** — User-facing consent and status surfaces. Preserve the existing one-phone tether pairing while migrating.
 
 - Test duplicate cables, delayed DHCP, gateway changes, VPNs, lock, sleep, permission revocation and transport loss. Back off retries and pause after deliberate disconnect. Never fall back to another network silently.
@@ -65,6 +69,8 @@ This is a development sequence. A version advances after its exit tests pass. [P
 **Exit** — Ten successful replug cycles with fresh session challenges. A forgotten peer, stale proof or replaced certificate cannot restart a session. Capture always needs a fresh user action.
 
 ## v0.6 · Speaker and input peripherals
+
+**Development status** — Browser touchpad sensitivity, two-finger scrolling, stick calibration and muted playback controls are in source. The Android native client and Linux desktop still need dedicated speaker and input integration. A separate phone playback device and tablet mode remain planned.
 
 **Dependencies** — Separate permissions and channel budgets from v0.5.
 

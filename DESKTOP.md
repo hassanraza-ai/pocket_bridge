@@ -1,0 +1,57 @@
+# PocketBridge for Linux · Desktop preview
+
+Use an Android camera and microphone in a Linux call while the same USB cable carries internet. The native window supports pairing, preview, system output, reconnect and driver setup. The command-line receiver and browser dashboard remain available separately. **This is a test build.** The public v0.1.1-alpha downloads predate this window.
+
+## Install the matched pair
+
+1. On an x86-64 Ubuntu or Debian desktop with Python 3.10+, GTK 3 and glibc 2.35+, sign in to GitHub. Open a successful [USB tether and cable virtual tests run](https://github.com/hassanraza-ai/pocket_bridge/actions/workflows/usb-test.yml) on main. Choose the verified desktop test run linked from [the evidence log](PROGRESS.md). Extract **PocketBridge-Linux-AV-preview** to its own folder. These artifacts expire after 14 days.
+2. Stop the old receiver. Verify the two files in the extracted folder. The new test package conflicts with the original `pocketbridge` package. Review APT's proposed changes before proceeding. Cancel if you want to keep the old package installed.
+
+   ```sh
+   sha256sum -c SHA256SUMS
+   sudo apt install ./PocketBridge-USB-test-linux-x86_64.deb
+   ```
+
+   To keep an existing installation in place, [extract the DEB and run the CLI](LINUX_AV.md) instead. The administrator helper is available only from the installed package.
+3. Install the matching verified **PocketBridge USB Test** APK on Android 8+. The debug app ID ends in `.dev`. A temporary signature can require removing the previous USB Test app, which clears its pairing. Revoke any temporary permission to install APKs when finished.
+4. Open **PocketBridge** from your Linux applications menu, or run `pocketbridge-desktop` in a desktop session. Run it as your own account. The app checks the desktop prerequisites even before a phone is attached.
+
+## Set up devices
+
+Choose **Set up devices**. The window explains missing packages and offers **Prepare the camera on future boots**. Leave that off for a temporary load. Choose **Apply setup** to request approval through your desktop's [polkit agent](https://polkit.pages.freedesktop.org/polkit/pkexec.1.html). Cancel the review or authentication prompt to skip setup.
+
+- The helper checks the running kernel and installed module. When needed it asks APT for matching kernel headers, `v4l2loopback-dkms`, `pulseaudio-utils` and their dependencies. It uses configured package repositories and refuses package removal. An existing PulseAudio or PipeWire-Pulse user session is required.
+- The helper loads a [v4l2loopback camera](https://github.com/v4l2loopback/v4l2loopback#options) labeled **PocketBridge** with exclusive capture. Linux assigns the device number. The helper leaves a loaded loopback module in place, including unrelated cameras. It does not grant broad video permissions, modify Secure Boot or install an audio server.
+- Optional boot setup enables one systemd unit. It runs only when the loopback module is absent. **Device settings → Disable at boot** removes the startup setting. This keeps the currently loaded driver available until reboot. **Open at login** starts only the user interface and is independent of driver setup.
+- Device checks run again after setup. For a failed package operation, check internet access, package lists, DKMS and the matching headers. APT may already have installed some packages. For a signing failure follow your distribution's Secure Boot enrollment process. With a competing loopback driver, [use an explicit dedicated node](LINUX_AV.md#troubleshooting). Close old producers before retrying. Choose **Recheck devices** after fixing the problem.
+
+## Join a call
+
+1. Connect a data cable and enable **USB tethering** in Android settings. Keep the app visible on the phone. USB debugging and ADB are unnecessary. Confirm Linux can browse. `ip route get 1.1.1.1` identifies the interface Linux would use.
+2. Scan the QR **in the native window**. Enter the four groups of the separate 16-character code on the phone. Keep the QR and code private. **Reconnect to this PC automatically** is optional and should be used only on a personal PC.
+3. Turn on **Camera** and **Microphone** on Android. Leave HD enabled for 720p. Tap **Start sharing**, grant the Android permissions, and look for the live picture and meter on Linux.
+4. Grant camera and microphone access to your call site and select **PocketBridge** for both inputs. If the app listed devices before sharing started, reopen its device menu. Keep desktop playback on headphones or speakers. Choose **Stop sharing** to release the outputs. Closing the desktop app also shuts down its receiver.
+
+The camera counter measures writes to the virtual device. The desktop preview refreshes at up to eight frames per second to reduce CPU work. The separate call stream targets 30 fps. The microphone meter measures incoming audio. Approximately 50 blocks/s means the receiver is writing 20 ms blocks. The [optional Chrome check](LINUX_AV.md#optional-website-check-on-the-pc) measures what a website actually receives.
+
+## Pairing and removal
+
+Reconnect starts in standby. Android stores the remembered credential using Android Keystore protection. On Linux, after disconnecting from a remembered phone, choose **Protect pairing** to move the credential to the login keyring. This requires a running Secret Service. The button disappears after migration. On the command line, stop the receiver before running `pocketbridge --protect-tether` or `pocketbridge --forget-tether`. See [storage and recovery details](SECURITY.md).
+
+Before uninstalling, turn off **Open at login** and optionally choose **Forget phone**. Also choose **Forget trusted PC** on Android. Quit the desktop and remove the package if desired.
+
+```sh
+sudo apt remove pocketbridge-usb-test
+```
+
+Package removal disables PocketBridge's boot unit. It leaves user settings, shared drivers and audio utilities in place. A temporary driver load normally clears on reboot. If you left login startup enabled, remove only your own PocketBridge entry from Startup Applications. The entry uses TryExec, so it stays inactive while the launcher is absent. Forget a protected pairing before downgrading to an older release that cannot read the keyring reference.
+
+## Troubleshooting
+
+| Symptom | What to try |
+|---|---|
+| No USB connection | Use a data cable, check Android tethering, and verify a private IPv4 address with an on-link gateway. For ambiguous adapters use the [CLI interface override](LINUX_AV.md#troubleshooting). |
+| Receiver stopped | Close other instances. Check port 8443, user permissions on the pairing file, and whether the desktop keyring is unlocked. Choose **Recheck devices**. |
+| Preview works but a website sees nothing | Confirm device status, browser permissions and site input selection. The camera appears after the first video frames and the microphone appears after audio starts. |
+| No approval prompt | Confirm you installed the desktop DEB and have a working polkit agent in the logged-in session. The desktop never collects your administrator password. |
+| Need touchpad or specialist controls | Quit the native window first. Use the existing [CLI and dashboard](README.md) for features outside this call-focused desktop preview. |
