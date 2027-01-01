@@ -64,7 +64,7 @@ def decode(data):
 
 
 class Session:
-    def __init__(self, outputs, phone_url, motion_token=None, pointer=None, files=False):
+    def __init__(self, outputs, phone_url, motion_token=None, pointer=None, files=False, display=False):
         self.outputs = outputs
         self.phone_url = phone_url
         self.qr_url = phone_url
@@ -73,6 +73,10 @@ class Session:
         self.motion_clients = set()
         self.motion_token = motion_token
         self.pad = Touchpad(pointer)
+        self.display_enabled = display
+        self.display_id = None
+        self.presenter = None
+        self.answered = False
         self.files = files
         self.relay = None
         self.rotate()
@@ -85,6 +89,7 @@ class Session:
         if not self.sender and time.monotonic() >= self.expires:
             self.rotate()
         return json.dumps(dict(url=self.phone_url, code=None if self.sender else self.code,
+                               display=self.display_id,
                                fileToken=self.relay.tokens.get(False) if self.relay else None,
                                touch=self.pad.status(), pairing=self.qr_url if not self.sender else None))
 
@@ -160,6 +165,7 @@ class Session:
             self.sender = ws
             self.publish(None)
             await ws.send_str("ready")
+            first_payload = True
             while True:
                 msg = await ws.receive(timeout=15)
                 if msg.type in (WSMsgType.CLOSE, WSMsgType.CLOSED, WSMsgType.ERROR):
@@ -167,6 +173,22 @@ class Session:
                 if msg.type == WSMsgType.TEXT and msg.data == "ping":
                     await ws.send_str("pong")
                     continue
+                if self.display_id:
+                    if (msg.type == WSMsgType.TEXT and msg.data.startswith("display:answer:v=0")
+                            and self.presenter is not None and not self.answered and len(msg.data) < 65536):
+                        self.answered = True
+                        await self.presenter.send_json({"answer": msg.data.removeprefix("display:answer:"),
+                                                        "displayId": self.display_id})
+                        continue
+                    return await close(ws, 1008)
+                if msg.type == WSMsgType.TEXT and msg.data == "display:request":
+                    if not self.display_enabled or not first_payload:
+                        await ws.send_str("display:off")
+                        return await close(ws, 1008)
+                    self.display_id = secrets.token_hex(16)
+                    self.publish(None)
+                    continue
+                first_payload = False
                 if msg.type == WSMsgType.TEXT and msg.data == "files:request":
                     if self.files and not self.pad.requested and self.relay is None:
                         self.relay = Relay()
@@ -217,6 +239,8 @@ class Session:
             return await close(ws, 1007)
         finally:
             if self.sender is ws:
+                self.display_id = self.presenter = None
+                self.answered = False
                 self.pad.revoke()
                 relay, self.relay = self.relay, None
                 if relay:
@@ -234,7 +258,7 @@ class Session:
     async def watch(self, request):
         if len(self.viewers) >= 4:
             raise web.HTTPServiceUnavailable()
-        ws = web.WebSocketResponse(heartbeat=10, compress=False, max_msg_size=64)
+        ws = web.WebSocketResponse(heartbeat=10, compress=False, max_msg_size=65536)
         await ws.prepare(request)
         queue = asyncio.Queue(maxsize=16)
         self.viewers.add(queue)
@@ -265,6 +289,14 @@ class Session:
                     continue
                 if msg.data == "stop":
                     await self.sender.close()
+                elif msg.data.startswith("display:offer:"):
+                    token, _, sdp = msg.data.removeprefix("display:offer:").partition(":")
+                    if (token != self.display_id or self.presenter is not None
+                            or not sdp.startswith("v=0")):
+                        await ws.send_json({"displayError": True})
+                        continue
+                    self.presenter = ws
+                    await self.sender.send_str("display:offer:" + sdp)
                 elif msg.data == "touch:deny" and self.pad.status():
                     await self.revoke_pad()
                 elif msg.data.startswith("touch:allow:"):
@@ -279,6 +311,8 @@ class Session:
                         await self.sender.send_str("touch:on")
         finally:
             self.viewers.discard(queue)
+            if self.presenter is ws and self.sender:
+                await self.sender.close()
             if self.pad.owner is queue:
                 await self.revoke_pad()
             task.cancel()
@@ -317,7 +351,7 @@ def app(session, origin, phone, assets=WEB):
                             content_type={"html": "text/html", "css": "text/css",
                                           "js": "text/javascript"}[name.split(".")[-1]])
 
-    for path in ["/", "/style.css", "/files.js", "/" + side + ".js"] + (["/pcm.js"] if phone else []):
+    for path in ["/", "/style.css", "/files.js", "/display.js", "/" + side + ".js"] + (["/pcm.js"] if phone else []):
         site.router.add_get(path, asset)
     site.router.add_get("/ws", session.receive if phone else session.watch)
 
@@ -369,7 +403,7 @@ async def main(args):
         raise SystemExit("Use a random alphanumeric motion token of at least 32 characters.")
     from touchpad import Pointer, LinuxPointer
     pointer = {"desktop": Pointer, "uinput": LinuxPointer}.get(args.touchpad)
-    session = Session(Outputs(args.camera, args.mic, args.cable), url, token, pointer, args.files)
+    session = Session(Outputs(args.camera, args.mic, args.cable), url, token, pointer, args.files, args.display)
     session.qr_url = pairing_url(url, pem)
     runners = []
     try:
@@ -399,6 +433,7 @@ if __name__ == "__main__":
     parser.add_argument("--ephemeral", action="store_true", help="temporary certificate for native QR pairing")
     parser.add_argument("--check", action="store_true", help="check setup and exit before serving")
     parser.add_argument("--open-dashboard", action="store_true", help="open the local dashboard on startup")
+    parser.add_argument("--display", action="store_true", help="allow phone requests for PC display or audio")
     parser.add_argument("--files", action="store_true", help="allow browser file offers")
     parser.add_argument("--touchpad", choices=["desktop", "uinput"], help="allow local touchpad requests")
     parser.add_argument("--camera", action="store_true", help="feed an installed virtual camera")

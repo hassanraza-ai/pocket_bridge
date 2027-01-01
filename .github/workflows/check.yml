@@ -27,6 +27,7 @@ jobs:
       - run: node --check web/desktop.js
       - run: node --check web/pcm.js
       - run: node --check web/files.js
+      - run: node --check web/display.js
   browser:
     runs-on: ubuntu-24.04
     container:

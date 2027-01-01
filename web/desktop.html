@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PocketBridge · Desktop</title>
   <link rel="stylesheet" href="/style.css">
+  <script defer src="/display.js"></script>
   <script defer src="/files.js"></script>
   <script defer src="/desktop.js"></script>
 </head>
@@ -27,6 +28,17 @@
       <small>Single use · Changes every five minutes</small>
     </section>
     <button id="stop" hidden>Stop sharing</button>
+    <section id="present" hidden>
+      <strong>Share with your paired phone</strong>
+      <p id="displayStatus" role="status">Only choose content you want the phone to see or hear.</p>
+      <select id="displayMode" aria-label="Content to share">
+        <option value="video">Screen only</option>
+        <option value="both">Screen and sound</option>
+        <option value="audio">Sound only</option>
+      </select>
+      <button id="chooseDisplay">Choose a tab, window or screen</button>
+      <small>Audio depends on the browser and source. For sound, select a tab and enable its audio in the chooser.</small>
+    </section>
     <section id="consent" hidden>
       <strong id="prompt"></strong>
       <p>This lets the paired phone move, scroll and click anywhere on this computer.</p>

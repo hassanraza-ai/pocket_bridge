@@ -60,6 +60,7 @@ socket.onmessage = ({ data }) => {
   if ("code" in event) {
     const idle = !!event.code;
     filePanel.connect(event.fileToken);
+    mirror.present(socket, event.display);
     const allowed = event.touch === "active";
     request = allowed ? null : event.touch;
     $("consent").hidden = !event.touch;
@@ -67,7 +68,8 @@ socket.onmessage = ({ data }) => {
     $("allow").hidden = allowed;
     $("deny").textContent = allowed ? "Revoke control" : "Deny";
     $("pair").hidden = !idle;
-    $("live").hidden = $("stop").hidden = idle;
+    $("live").hidden = idle || !!event.display;
+    $("stop").hidden = idle;
     $("status").textContent = idle ? "Waiting for phone" : "Phone connected";
     $("url").textContent = event.url;
     $("manual").hidden = !event.pairing?.includes("/#pb1=");
@@ -79,6 +81,8 @@ socket.onmessage = ({ data }) => {
     $("fps").textContent = $("rate").textContent = $("hz").textContent = "—";
     if (idle) clearPreview();
   }
+  if (event.answer) mirror.answer(event.displayId, event.answer);
+  if (event.displayError) mirror.close();
   if ("peak" in event) $("level").value = event.peak;
   if (event.location) {
     const [lat, lon, accuracy] = event.location;
@@ -98,8 +102,9 @@ socket.onmessage = ({ data }) => {
   }
 };
 
-$("stop").onclick = () => socket.send("stop");
+$("stop").onclick = () => { mirror.close(); socket.send("stop"); };
 socket.onclose = () => {
+  mirror.close();
   filePanel.close();
   clearPreview();
   $("consent").hidden = true;

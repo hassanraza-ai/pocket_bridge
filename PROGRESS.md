@@ -80,3 +80,7 @@ The SwiftUI source and project specification cover foreground video, microphone 
 Opt-in, two-way file relay for one desktop tab and one phone browser. Twenty-eight in-memory tests passed on Linux. Tests cover both directions, cross-role token rejection, user refusal, size and filename rules, exact chunk boundaries, and disconnect cleanup. A browser smoke test checks a synthetic 65,792-byte file against the saved bytes.
 
 The [motion graph browser test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53074232464/job/164348646909) passed.
+
+## Screen and audio from the PC
+
+Opt-in, dedicated WebRTC sessions for browser screen mirroring and audio playback. The desktop controls source selection, the phone controls unmuting and the receiver routes one offer and answer per session. Thirty-two in-memory tests passed on Linux, including disabled mode, stale and repeated offers, isolation from other features and disconnect behavior. Real device audio routing and browser capture permissions remain unverified. Display mirroring does not provide an independent extended monitor.

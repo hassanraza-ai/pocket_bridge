@@ -112,3 +112,13 @@ Use a trusted single-user PC and add `--files` to the receiver command. In the p
 3. Select **Save** to keep the received file before disconnecting. Closing the file channel or stopping clears unsaved data. Pair again after closing the channel.
 
 The service forwards one acknowledged 64 KiB block at a time over a separate, session-bound connection. The relay does not save files. The recipient browser manages the temporary blob and saved copy. Hidden names, control characters and path separators are rejected. Pointer control and file sharing require separate sessions so a phone cannot use its pointer grant to accept a file. Remove `--files` to disable the feature. Browser clients only.
+
+## View the PC screen or use the phone as a speaker
+
+Start the receiver with `--display` and normal browser-trusted TLS, then select **Receive PC screen or audio** in the phone browser before pairing. The PC user chooses **Screen only**, **Screen and sound** or **Sound only**, then selects a source in the browser's own sharing prompt. For audio, try a Chromium tab with audio sharing checked. The phone starts muted. Tap **Enable sound** on the phone to listen.
+
+- Use one desktop dashboard tab. Select only content you intend to share. The PC can decline by stopping the session. Stopping on either side, closing the presenting dashboard, or ending the source track ends sharing.
+- Sound-only mode still uses the browser's display picker. It stops and removes the video track before negotiating a connection. Available audio sources depend on the browser and operating system.
+- This mirrors an existing window, screen or tab. It does not create an extra OS monitor or replace your default audio output. Display sessions are separate from file transfer, input and phone capture.
+- Media uses direct WebRTC without configured external STUN or TURN services. Local UDP and peer discovery must work between the devices. The selected route can use a different network interface from the pairing socket. No internet relay fallback is configured. Use a trusted local network and keep the phone page visible.
+- Remove `--display` to disable the extension. The feature is browser-only.

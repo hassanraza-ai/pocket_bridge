@@ -2,6 +2,8 @@ const $ = id => document.getElementById(id);
 const statusText = text => { $("status").textContent = text; };
 const preview = $("preview");
 let current;
+$("display").checked = false;
+$("display").onchange = () => { $("peripherals").hidden = $("display").checked; };
 $("files").checked = false;
 $("files").onchange = () => {
   $("chooseEarly").hidden = !$("files").checked;
@@ -20,6 +22,8 @@ function stop(reason) {
   const s = current;
   if (!s) return;
   current = null;
+  mirror.close();
+  $("display").checked = $("peripherals").hidden = false;
   filePanel.close();
   $("files").checked = false;
   $("chooseEarly").hidden = true;
@@ -137,16 +141,18 @@ async function capture(s, video, audio, motion) {
 
 $("start").onclick = async () => {
   const code = $("code").value.replace(/\s/g, "").toLowerCase();
-  const video = $("camera").checked, audio = $("mic").checked, motion = $("motion").checked;
+  const display = $("display").checked;
+  const selected = id => !display && $(id).checked;
+  const video = selected("camera"), audio = selected("mic"), motion = selected("motion");
   if (!/^[a-f0-9]{16}$/.test(code)) return statusText("Enter all 16 characters of the code.");
-  const files = $("files").checked;
-  const touch = $("touch").checked, geo = $("geo").checked, battery = $("battery").checked;
+  const files = selected("files");
+  const touch = selected("touch"), geo = selected("geo"), battery = selected("battery");
   if (files && touch) return statusText("Use separate sessions for file transfer and pointer control.");
-  if (!video && !audio && !motion && !touch && !geo && !battery && !files) return statusText("Choose at least one item.");
+  if (!video && !audio && !motion && !touch && !geo && !battery && !files && !display) return statusText("Choose at least one item.");
   const precise = geo && $("precise").checked;
   const s = current = { touch };
   $("settings").hidden = $("start").hidden = true;
-  $("active").textContent = [video && "Camera", audio && "Microphone", motion && "Motion", touch && "Touchpad",
+  $("active").textContent = [display && "Receive from PC", video && "Camera", audio && "Microphone", motion && "Motion", touch && "Touchpad",
     geo && (precise ? "Precise location requested" : "Approximate location"), battery && "Battery", files && "Files"]
     .filter(Boolean).join(" · ");
   $("active").hidden = false;
@@ -170,6 +176,13 @@ $("start").onclick = async () => {
     ws.onopen = () => { if (current === s) ws.send(code); };
     ws.onmessage = async e => {
       if (s !== current) return;
+      if (display && typeof e.data === "string" && e.data.startsWith("display:")) {
+        if (e.data === "display:off") return stop("Enable --display on the receiver first.");
+        if (e.data.startsWith("display:offer:")) {
+          await mirror.receive(ws, e.data.slice(14), statusText, stop);
+        }
+        return;
+      }
       if (files && typeof e.data === "string" && e.data.startsWith("files:")) {
         if (e.data === "files:off") {
           filePanel.unavailable("File transfers are disabled on this PC.");
@@ -195,6 +208,11 @@ $("start").onclick = async () => {
         if (ws.readyState === WebSocket.OPEN) ws.send("ping");
       }, 5000);
       try {
+        if (display) {
+          statusText("Choose what to share on the computer.");
+          ws.send("display:request");
+          return;
+        }
         await capture(s, video, audio, motion);
         if (files && s === current) ws.send("files:request");
         if (geo && s === current) {

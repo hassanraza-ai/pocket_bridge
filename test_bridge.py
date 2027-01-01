@@ -380,3 +380,50 @@ class Stream(unittest.IsolatedAsyncioTestCase):
         for size in [True, 1.5, 0, -3, 32 * 1024 * 1024 + 1]:
             with self.assertRaises(ValueError):
                 offer(json.dumps({"name": "example", "size": size}))
+
+    async def test_display_disabled(self):
+        phone = await self.connect(PHONE, self.session.code)
+        await phone.receive_str(timeout=2)
+        await phone.send_str("display:request")
+        self.assertEqual(await phone.receive_str(timeout=2), "display:off")
+        self.assertEqual((await phone.receive(timeout=2)).data, 1008)
+
+    async def test_display_handshake(self):
+        self.session.display_enabled = True
+        desktop = await self.connect(LOCAL)
+        phone = await self.connect(PHONE, (await desktop.receive_json(timeout=2))["code"])
+        await phone.receive_str(timeout=2)
+        await desktop.receive_json(timeout=2)
+        await phone.send_str("display:request")
+        session_id = (await desktop.receive_json(timeout=2))["display"]
+        self.assertTrue(session_id)
+        await desktop.send_str("display:offer:old:v=0")
+        self.assertEqual(await desktop.receive_json(timeout=2), {"displayError": True})
+        offer = "display:offer:" + session_id + ":v=0"
+        await desktop.send_str(offer)
+        self.assertEqual(await phone.receive_str(timeout=2), "display:offer:v=0")
+        await desktop.send_str(offer)
+        self.assertEqual(await desktop.receive_json(timeout=2), {"displayError": True})
+        await phone.send_str("display:answer:v=0")
+        self.assertEqual(await desktop.receive_json(timeout=2), {"answer": "v=0", "displayId": session_id})
+        await desktop.close()
+        self.assertEqual((await phone.receive(timeout=2)).type, WSMsgType.CLOSE)
+
+    async def test_display_conflicts(self):
+        self.session.display_enabled = True
+        self.session.files = True
+        phone = await self.connect(PHONE, self.session.code)
+        await phone.receive_str(timeout=2)
+        await phone.send_str("display:request")
+        await phone.send_str("files:request")
+        self.assertEqual((await phone.receive(timeout=2)).data, 1008)
+        self.assertIsNone(self.session.relay)
+
+    async def test_display_requires_fresh_pair(self):
+        self.session.display_enabled = True
+        phone = await self.connect(PHONE, self.session.code)
+        await phone.receive_str(timeout=2)
+        await phone.send_bytes(b"\x03[0,0,0,0,null,null,null]")
+        await phone.send_str("display:request")
+        self.assertEqual(await phone.receive_str(timeout=2), "display:off")
+        self.assertEqual((await phone.receive(timeout=2)).data, 1008)

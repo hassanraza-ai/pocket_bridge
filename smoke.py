@@ -23,7 +23,7 @@ async def run():
     phone = "https://127.0.0.1:8443"
     local = "http://127.0.0.1:8765"
     pointer = Mock()
-    session = Session(Outputs(), phone, pointer=lambda: pointer, files=True)
+    session = Session(Outputs(), phone, pointer=lambda: pointer, files=True, display=True)
     session.qr_url = pairing_url(phone, Path(sys.argv[1]).read_text())
     runners = []
     audio = tempfile.TemporaryDirectory()
@@ -151,6 +151,8 @@ async def run():
             await expect(sender.locator("#start")).to_be_visible()
             await expect(desktop.locator("#pair")).to_be_visible()
             await sender.fill("#code", await desktop.inner_text("#code"))
+            await check_screen(desktop, sender)
+            await sender.fill("#code", await desktop.inner_text("#code"))
             await sender.check("#camera")
             await sender.select_option("#quality", "low")
             await sender.tap("#start")
@@ -172,6 +174,56 @@ async def run():
         audio.cleanup()
         for runner in runners:
             await runner.cleanup()
+
+
+async def check_screen(desktop, sender):
+    # Only generated content. Never open the runner's actual screen picker.
+    await desktop.evaluate("""() => {
+      navigator.mediaDevices.getDisplayMedia = async () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 320;
+        canvas.height = 240;
+        const ctx = canvas.getContext('2d');
+        window.paintTimer = setInterval(() => {
+          ctx.fillStyle = '#27a785';
+          ctx.fillRect(0, 0, 320, 240);
+          ctx.fillStyle = '#eeeeee';
+          ctx.fillRect(Date.now() % 300, 40, 8, 16);
+        }, 50);
+        const stream = canvas.captureStream(15);
+        window.audioTest = new AudioContext();
+        const sink = audioTest.createMediaStreamDestination();
+        const tone = audioTest.createOscillator();
+        tone.connect(sink);
+        tone.start();
+        stream.addTrack(sink.stream.getAudioTracks()[0]);
+        window.testTracks = stream.getTracks();
+        return stream;
+      };
+    }""")
+    for mode in ["both", "audio"]:
+        await sender.fill("#code", await desktop.inner_text("#code"))
+        await sender.check("#display")
+        await sender.tap("#start")
+        await expect(desktop.locator("#chooseDisplay")).to_be_visible()
+        await expect(sender.locator("#watch")).to_be_hidden()
+        await desktop.select_option("#displayMode", mode)
+        await desktop.click("#chooseDisplay")
+        await expect(sender.locator("#sound")).to_be_visible(timeout=15000)
+        await expect(sender.locator("#remote")).to_have_js_property("muted", True)
+        if mode == "both":
+            await expect(sender.locator("#remote")).to_have_js_property("videoWidth", 320, timeout=15000)
+        else:
+            await expect(sender.locator("#remote")).to_be_hidden()
+            assert await desktop.evaluate("testTracks.find(t => t.kind === 'video').readyState === 'ended'")
+            assert await sender.evaluate("document.querySelector('#remote').srcObject.getVideoTracks().length === 0")
+        await sender.tap("#sound")
+        await expect(sender.locator("#remote")).to_have_js_property("muted", False)
+        await sender.tap("#stop")
+        await expect(desktop.locator("#pair")).to_be_visible()
+        assert await desktop.evaluate("testTracks.every(t => t.readyState === 'ended')")
+        await desktop.evaluate("clearInterval(paintTimer)")
+        await desktop.evaluate("audioTest.close()")
 
 
 async def check_webkit(pw, desktop, phone):

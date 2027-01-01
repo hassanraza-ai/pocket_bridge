@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PocketBridge · Phone</title>
   <link rel="stylesheet" href="/style.css">
+  <script defer src="/display.js"></script>
   <script defer src="/files.js"></script>
   <script defer src="/phone.js"></script>
 </head>
@@ -14,8 +15,15 @@
     <p id="status" role="status">Choose what to share</p>
     <button id="stop" hidden>Stop sharing</button>
     <p id="active" hidden></p>
+    <section id="watch" hidden>
+      <video id="remote" autoplay muted playsinline></video>
+      <button id="sound" hidden>Enable sound</button>
+      <button id="expand" hidden>Full screen</button>
+    </section>
     <fieldset id="settings">
       <label>Pairing code<input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="From your computer"></label>
+      <label><input type="checkbox" id="display" autocomplete="off"> Receive PC screen or audio</label>
+      <div id="peripherals">
       <label><input type="checkbox" id="camera" checked> Camera</label>
       <select aria-label="Camera lens" id="lens">
         <option value="environment">Rear camera</option>
@@ -40,6 +48,7 @@
       <label id="chooseEarly" hidden>Optional file to offer after pairing
         <input type="file" id="earlyPicker">
       </label>
+      </div>
     </fieldset>
     <button id="start">Start sharing</button>
     <p id="controlStatus" role="status" hidden></p>

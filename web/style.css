@@ -50,3 +50,6 @@ footer { text-align: center; padding: 18px }
 #transfer progress { width: 100%; accent-color: #72e6c3; margin: 16px auto }
 #cancelFile, #decline { color: #ecf3ff; background: #2b435a }
 [hidden] { display: none !important }
+#present, #watch { margin: 16px 0 }
+#remote { max-height: 65vh }
+#present small { display: block; margin-top: 12px }
