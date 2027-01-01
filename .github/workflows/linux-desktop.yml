@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['phone_speaker.py', 'tablet.py', 'gamepad.py', 'touchpad.py', 'desktop/**', 'desktop_link.py', 'pairing_store.py', 'test_pairing_store.py', 'sensor_state.py', 'bridge.py', 'linux_av.py', 'qa/desktop_window.py', 'distribution/*.sh', '.github/workflows/linux-desktop.yml']
+    paths: ['phone_speaker.py', 'tablet.py', 'gamepad.py', 'touchpad.py', 'desktop/**', 'desktop_link.py', 'pairing_store.py', 'test_pairing_store.py', 'sensor_state.py', 'bridge.py', 'linux_av.py', 'qa/desktop_window.py', 'qa/desktop_upgrade.sh', 'distribution/*.sh', '.github/workflows/linux-desktop.yml']
 permissions:
   contents: read
 jobs:
@@ -28,6 +28,8 @@ jobs:
           sudo /usr/lib/pocketbridge/ui/setup_devices.py install-boot
           sudo udevadm settle
           sudo chown "$(id -u)" "/dev/$(basename "$(dirname "$(grep -lx PocketBridge /sys/devices/virtual/video4linux/video*/name)")")"
+      - name: Exercise a package downgrade and upgrade in the VM
+        run: bash qa/desktop_upgrade.sh
       - name: Test keyring conversion and deletion in a temporary login session
         run: |
           sudo apt-get install -y --no-install-recommends gnome-keyring
