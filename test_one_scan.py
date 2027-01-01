@@ -70,6 +70,7 @@ class OneScan(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.session.readings.last)
         self.invite.deadline = 0
         await self.rejected(await self.send("scan:" + self.invite.token))
+        self.invite.now = lambda: 0  # Coarse clock preceding the timer callback.
         self.invite.wait_seconds = .1
         await self.rejected(await self.scan())
         self.assertEqual(self.invite.reason, "expired")

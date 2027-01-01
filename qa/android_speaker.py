@@ -39,7 +39,7 @@ async def stream():
         await proc.wait()
 
 
-async def exercise(window=None, radios=False, document=False):
+async def exercise(window=None, radios=False, document=False, parcel=None):
     local, child = socket.socketpair()
     try:
         proc = await asyncio.create_subprocess_exec("/usr/bin/pocketbridge", "--tether-interface",
@@ -57,7 +57,7 @@ async def exercise(window=None, radios=False, document=False):
         while data["phase"] == "waiting":
             data = await state()
         assert data["phase"] == "pair"
-        if window is None and not radios and not document:
+        if window is None and not radios and not document and not parcel:
             writer.write(b"pair-manual\n")
             await writer.drain()
             while not data.get("code"):
@@ -71,12 +71,66 @@ async def exercise(window=None, radios=False, document=False):
         kind = "document" if document else "radios" if radios else "remote"
         inputs = (["-e", kind, "yes", "-e", "qr", data["qr"]] if document or radios or window is not None else
                   ["-e", "speaker", "yes", "-e", "pair", pair, "-e", "code", data["code"]])
+        if parcel:
+            inputs = ["-e", "parcel", parcel, "-e", "qr", data["qr"]]
         assert pair.startswith(data["address"] + "/#pbt1=")
         run = await asyncio.create_subprocess_exec(*ADB, "shell", "am", "instrument", "-w",
             *inputs,
             "ai.hassanraza.pocketbridge.dev.test/androidx.test.runner.AndroidJUnitRunner",
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
         result = asyncio.create_task(run.communicate())
+        if parcel:
+            from pathlib import Path
+            payload = bytes(i % 251 for i in range(131089))
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "selected.bin"
+                if parcel == "download":
+                    path.write_bytes(payload)
+
+                async def exchange():
+                    acted = False
+                    while True:
+                        event = await state()
+                        if event.get("ticket"):
+                            writer.write(b"pair-accept " + event["ticket"].encode() + b"\n")
+                            await writer.drain()
+                        info = event.get("parcel")
+                        if not info:
+                            continue
+                        if info["phase"] == "done":
+                            if parcel == "upload":
+                                assert path.read_bytes() == payload
+                            return
+                        if acted:
+                            continue
+                        if parcel == "upload":
+                            if info["phase"] != "review":
+                                continue
+                            assert info["item"]["size"] == len(payload) and not path.exists()
+                            action, value = "accept", str(path)
+                        elif parcel == "download":
+                            action, value = "file", str(path)
+                        else:
+                            action, value = "text", "Selected text only"
+                        request = dict(ticket=info["ticket"], action=action, value=value)
+                        writer.write(b"parcel " + json.dumps(request).encode() + b"\n")
+                        await writer.drain()
+                        acted = True
+
+                checker = asyncio.create_task(exchange())
+                try:
+                    out, _ = await asyncio.wait_for(result, 70)
+                    if b"OK (2 tests)" not in out:
+                        for line in out.decode(errors="replace").splitlines():
+                            if "CableTest.kt:" in line or "FileExchange.kt:" in line:
+                                print(line[:120])
+                        raise AssertionError("Android transfer failed " + parcel)
+                    await asyncio.wait_for(checker, 5)
+                    print("Approved transfer verified", parcel, flush=True)
+                    return
+                finally:
+                    checker.cancel()
+                    await asyncio.gather(checker, return_exceptions=True)
         if document:
             async def document_check():
                 frames = []
@@ -234,6 +288,8 @@ def main():
                 asyncio.run(exercise())
                 asyncio.run(exercise(radios=True))
                 asyncio.run(exercise(document=True))
+                for action in ("upload", "download", "text"):
+                    asyncio.run(exercise(parcel=action))
                 import tkinter as tk
                 window = tk.Tk()
                 window.geometry("500x200+100+100")

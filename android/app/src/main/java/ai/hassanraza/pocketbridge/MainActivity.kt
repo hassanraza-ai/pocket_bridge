@@ -41,6 +41,78 @@ class MainActivity : ComponentActivity() {
     private lateinit var controller: ControllerPanel
     private lateinit var speaker: Switch
     private lateinit var screenMode: Switch
+    private lateinit var fileMode: Switch
+    private lateinit var chooseFile: Button
+    private var chosenFile: ChosenFile? = null
+    private var savingFile: java.io.RandomAccessFile? = null
+    private var choosing = false
+
+    private val selectDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null || uri.scheme != "content") {
+            choosing = false
+            return@registerForActivityResult
+        }
+        Thread {
+            val result = runCatching {
+                val columns = arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE)
+                requireNotNull(contentResolver.query(uri, columns, null, null, null)).use { cursor ->
+                    check(cursor.moveToFirst())
+                    val size = cursor.getColumnIndexOrThrow(columns[1])
+                    check(!cursor.isNull(size))
+                    ChosenFile(SharedItem("file", cursor.getString(cursor.getColumnIndexOrThrow(columns[0])),
+                        cursor.getLong(size)), uri)
+                }
+            }.getOrNull()
+            runOnUiThread {
+                choosing = false
+                if (!isDestroyed && !isFinishing && connection == null) {
+                    fileMode.isChecked = true
+                    chosenFile = result
+                    chooseFile.text = result?.item?.name ?: "Choose file for PC"
+                    status.text = if (result == null) "Choose a named file with a known size up to 32 MiB"
+                        else "Selected · ${result.item.size} bytes. Start sharing to review."
+                    listen()
+                }
+            }
+        }.start()
+    }
+
+    private val saveDocument = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val handle = savingFile ?: return@registerForActivityResult
+        savingFile = null
+        if (uri == null || uri.scheme != "content") {
+            handle.close()
+            status.text = "Save cancelled. Temporary copy discarded."
+            return@registerForActivityResult
+        }
+        Thread {
+            val ok = runCatching {
+                handle.use { file ->
+                    file.seek(0)
+                    requireNotNull(contentResolver.openOutputStream(uri, "w")).use { out ->
+                        val data = ByteArray(65536)
+                        while (true) {
+                            val n = file.read(data)
+                            if (n < 0) break
+                            out.write(data, 0, n)
+                        }
+                    }
+                }
+            }.isSuccess
+            runOnUiThread {
+                if (!isDestroyed && connection == null)
+                    status.text = if (ok) "File saved" else "Could not finish saving. Check the selected destination."
+            }
+        }.start()
+    }
+
+    override fun onDestroy() {
+        savingFile?.close()
+        savingFile = null
+        super.onDestroy()
+    }
     private var monitor: MonitorView? = null
     private lateinit var radioMode: Switch
     private var radios: PhoneRadios? = null
@@ -423,9 +495,33 @@ class MainActivity : ComponentActivity() {
         tablet = toggle("Drawing tablet", R.drawable.ic_pen)
         radioMode = toggle("Phone radios · Bluetooth and hotspot", R.drawable.ic_radio)
         screenMode = toggle("Extended display · Sway", R.drawable.ic_monitor)
-        val exclusive = listOf(speaker, game, tablet, radioMode, screenMode)
+        fileMode = toggle("Files and text", R.drawable.ic_transfer)
+        chooseFile = Button(this).apply {
+            style()
+            text = "Choose file for PC"
+            visibility = View.GONE
+            isSaveEnabled = false
+            setOnClickListener {
+                if (!choosing) {
+                    choosing = true
+                    runCatching { selectDocument.launch(arrayOf("*/*")) }.onFailure {
+                        choosing = false
+                        status.text = "Android document picker unavailable"
+                    }
+                }
+            }
+        }
+        settings.addView(chooseFile)
+        val exclusive = listOf(speaker, game, tablet, radioMode, screenMode, fileMode)
         for (choice in exclusive) {
             choice.setOnCheckedChangeListener { _, selected ->
+                if (choice == fileMode) {
+                    chooseFile.visibility = if (selected) View.VISIBLE else View.GONE
+                    if (!selected) {
+                        chosenFile = null
+                        chooseFile.text = "Choose file for PC"
+                    }
+                }
                 for (item in listOf(video, audio, motion, geo, touch, keyboard, battery, light, proximity)) {
                     if (selected) item.isChecked = false
                     item.isEnabled = !selected
@@ -464,11 +560,12 @@ class MainActivity : ComponentActivity() {
                     video.isChecked && hd.isChecked, speaker.isChecked,
                     when { game.isChecked -> "game"; tablet.isChecked -> "tablet"; else -> null },
                     light.isChecked, proximity.isChecked, keyboard.isChecked, radioMode.isChecked, video.isChecked && document.isChecked,
-                    screenMode.isChecked)
-                if (peer == null) status.text = "Scan the computer QR first"
+                    screenMode.isChecked, fileMode.isChecked)
+                if (choosing) status.text = "Wait for file selection to finish"
+                else if (peer == null) status.text = "Scan the computer QR first"
                 else if (!standby && peer?.invitation == null && !normalizedCode().matches(Regex("[a-f0-9]{16}")))
                     promptCode()
-                else if (!selection.display && !selection.radios && !selection.hasReadings && !selection.touch && !selection.keyboard && !selection.speaker && selection.controller == null)
+                else if (!selection.exchange && !selection.display && !selection.radios && !selection.hasReadings && !selection.touch && !selection.keyboard && !selection.speaker && selection.controller == null)
                     promptDevice(video)
                 else {
                     val needed = mutableListOf<String>()
@@ -712,7 +809,7 @@ class MainActivity : ComponentActivity() {
         listener = discovery
         discovery.listen { target, proof ->
             runOnUiThread {
-                if (listener === discovery && connection == null && pending == null && !manual &&
+                if (listener === discovery && !choosing && savingFile == null && connection == null && pending == null && !manual &&
                     paused?.sameReceiver(target) != true &&
                     lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                     paused = null
@@ -738,6 +835,22 @@ class MainActivity : ComponentActivity() {
         settings.visibility = View.GONE
         startButton.visibility = View.GONE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (selection.exchange) {
+            val session = FileExchange(this, sensorsPanel, active, chosenFile, { status.text = it }) { name, handle ->
+                savingFile = handle
+                finishSession("Choose a new destination")
+                runCatching { saveDocument.launch(name) }.onFailure {
+                    handle.close()
+                    savingFile = null
+                    status.text = "Save unavailable. Temporary copy discarded."
+                }
+            }
+            if (!active.startExchange(session)) {
+                session.stop()
+                finishSession("Files and text needs a matching Linux app.")
+            }
+            return
+        }
         if (selection.display) {
             val viewer = MonitorView(this) { finishSession("Stopped") }
             monitor = viewer
@@ -1014,6 +1127,7 @@ class MainActivity : ComponentActivity() {
         monitor?.close()
         monitor = null
         screenMode.isChecked = false
+        fileMode.isChecked = false
         radios?.stop()
         radios = null
         radioMode.isChecked = false

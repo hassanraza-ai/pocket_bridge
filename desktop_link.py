@@ -70,6 +70,8 @@ class Panel:
                      phase="standby" if s.standby else "live", peak=peak,
                      delivered=outputs.delivered, drops=outputs.drops,
                      failed=sorted(outputs.failed), at=time.monotonic())
+        if s.parcel:
+            state["parcel"] = s.parcel.report()
         if s.extension:
             ext = s.extension
             state.update(screen=ext.phase, screenTicket=ext.ticket, frames=ext.sent,
@@ -116,6 +118,16 @@ class Panel:
                 if s and not s.sender:
                     verb, _, ticket = message.strip().partition(b" ")
                     s.invitations.decide(ticket.decode("ascii"), verb == b"pair-accept")
+                continue
+            if message.startswith(b"parcel "):
+                s = self.session
+                if s and s.parcel and s.sender and not s.sender.closed:
+                    parcel = s.parcel
+                    try:
+                        await parcel.local(json.loads(message[7:]))
+                    except (ValueError, OSError, TypeError):
+                        if not parcel.ws.closed:
+                            await parcel.ws.close(code=1011)
                 continue
             if message.startswith(b"allow-screen "):
                 s = self.session
@@ -171,7 +183,7 @@ async def run(args, main):
     if channel.family != socket.AF_UNIX or channel.type != socket.SOCK_STREAM:
         channel.close()
         raise ValueError("Expected the desktop socket")
-    reader, writer = await asyncio.open_connection(sock=channel, limit=128)
+    reader, writer = await asyncio.open_connection(sock=channel, limit=65536)
     args.panel = panel = Panel()
     tasks = [asyncio.create_task(fn) for fn in
              (tether.serve(args, main), panel.commands(reader), panel.write(writer))]

@@ -61,6 +61,10 @@ class Invitations:
             incoming = asyncio.create_task(ws.receive())
             done, _ = await asyncio.wait((request, incoming),
                 timeout=max(0, self.deadline - self.now()), return_when=asyncio.FIRST_COMPLETED)
+            # An empty result is the event loop's timeout. On a coarse Windows
+            # clock this may arrive a tick before the next monotonic reading.
+            if not done and self.pending is request:
+                self.reason = "expired"
             if incoming not in done:
                 incoming.cancel()
             await asyncio.gather(incoming, return_exceptions=True)

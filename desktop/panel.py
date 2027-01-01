@@ -144,6 +144,19 @@ class Window(Gtk.ApplicationWindow):
         self.preview = put(live, Gtk.Image(), True)
         self.preview.get_accessible().set_name("Phone camera preview")
         self.placeholder = label(live, "Camera off", "heading", center=True, expand=True)
+        transfer = style(box(), "scene")
+        self.stack.add_named(transfer, "parcel")
+        self.offer = None
+        self.transfer_dialog = None
+        self.transfer_label = label(transfer, "", "heading", wrap=True, center=True)
+        self.transfer_bar = put(transfer, Gtk.ProgressBar())
+        self.file_send = button(transfer, "Send a _file…", lambda: self.transfer_action("file"))
+        self.text_send = button(transfer, "Send selected _text…", lambda: self.transfer_action("text"))
+        self.receive = button(transfer, "_Accept", lambda: self.transfer_action("accept"), "primary")
+        self.decline = button(transfer, "_Decline", lambda: self.transfer_action("decline"))
+        self.pause_transfer = button(transfer, "Pause", lambda: self.transfer_action(
+            "resume" if self.offer and self.offer["paused"] else "pause"))
+        self.copy_received = button(transfer, "Preview received text…", lambda: self.transfer_action("copy"))
         radio = style(box(), "scene")
         self.stack.add_named(radio, "radios")
         self.hotspot = label(radio, "", "heading", center=True)
@@ -504,6 +517,123 @@ class Window(Gtk.ApplicationWindow):
                 self.message("Browser test timed out. Check your browser installation.")
         return True
 
+    def transfer_action(self, action):
+        if not self.offer or self.transfer_dialog:
+            return
+        offer = self.offer
+        ticket = offer["ticket"]
+        item = offer["item"]
+        value = ""
+        dialog = None
+        if action in ("file", "accept") and (action == "file" or item["kind"] == "file"):
+            send = action == "file"
+            dialog = Gtk.FileChooserDialog(title="Select file for this phone" if send else "Choose a new file",
+                transient_for=self, modal=True, action=Gtk.FileChooserAction.OPEN if send else Gtk.FileChooserAction.SAVE)
+            dialog.set_local_only(True)
+            if not send:
+                dialog.set_current_name(item["name"])
+            dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+            dialog.add_button("Review" if send else "Accept and save", Gtk.ResponseType.OK)
+        elif action in ("text", "copy"):
+            outgoing = action == "text"
+            dialog = Gtk.Dialog(title="Text for this phone" if outgoing else "Text from phone",
+                                transient_for=self, modal=True)
+            dialog.set_default_size(430, 240)
+            view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, editable=outgoing)
+            view.get_buffer().set_text("" if outgoing else offer["text"])
+            scroll = Gtk.ScrolledWindow()
+            scroll.add(view)
+            dialog.get_content_area().pack_start(scroll, True, True, 8)
+            dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+            dialog.add_button("Send to phone" if outgoing else "Copy to clipboard", Gtk.ResponseType.OK)
+        if dialog:
+            self.transfer_dialog = dialog
+            try:
+                dialog.show_all()
+                if dialog.run() != Gtk.ResponseType.OK or not self.same_offer(offer):
+                    return
+                if action in ("file", "accept"):
+                    value = dialog.get_filename()
+                    if not value or len(os.fsencode(value)) > 4096:
+                        self.message("Choose a local path.")
+                        return
+                    if action == "accept" and os.path.lexists(value):
+                        self.message("That name already exists. Choose another name.")
+                        return
+                else:
+                    buf = view.get_buffer()
+                    value = buf.get_text(*buf.get_bounds(), True)
+                    if action == "copy":
+                        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(value, -1)
+                        self.message("Copied the selected text. Clipboard history may retain it.")
+                        return
+                    if not 0 < len(value.encode()) <= 4096:
+                        self.message("Choose between 1 and 4096 bytes of UTF-8 text.")
+                        return
+            finally:
+                dialog.destroy()
+                self.transfer_dialog = None
+        if action == "file":
+            try:
+                size = os.stat(value, follow_symlinks=False).st_size
+            except OSError:
+                self.message("File unavailable. Check permissions and try again.")
+                return
+            if not os.path.isfile(value) or os.path.islink(value) or size > 32 * 1024 * 1024:
+                self.message("Choose a regular file up to 32 MiB.")
+                return
+            dialog = Gtk.MessageDialog(transient_for=self, modal=True, text="Send to the paired phone?")
+            dialog.format_secondary_text(f"{Path(value).name} · {size:,} bytes")
+            dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+            dialog.add_button("Send offer", Gtk.ResponseType.OK)
+            self.transfer_dialog = dialog
+            try:
+                if dialog.run() != Gtk.ResponseType.OK or not self.same_offer(offer):
+                    return
+            finally:
+                dialog.destroy()
+                self.transfer_dialog = None
+        self.receiver.parcel(ticket, action, value)
+
+    def same_offer(self, previous):
+        return (self.offer is not None and self.offer["ticket"] == previous["ticket"]
+                and self.offer["phase"] == previous["phase"])
+
+    def render_transfer(self, offer):
+        self.stack.set_visible_child_name("parcel")
+        self.title_text.set_text("Files and text")
+        self.detail.set_text("No automatic clipboard access. Stop sharing to cancel and clear this session.")
+        self.health.set_text("One transfer at a time. Start a fresh session to send another item.")
+        self.camera.set_text("Off")
+        self.audio.set_text("Off")
+        phase, item = offer["phase"], offer["item"]
+        label_text = {
+            "idle": "Send one item or wait for your phone",
+            "review": "Accept from phone?",
+            "offered": "Waiting for the phone to accept",
+            "receiving": "Receiving from phone",
+            "sending": "Sending to phone",
+            "verifying": "Checking the received data…",
+            "done": "Transfer verified",
+            "declined": "Transfer declined",
+        }.get(phase, "Stopped")
+        if item:
+            label_text += f"\n{item['name']} · {item['size']:,} bytes"
+        self.transfer_label.set_text(label_text)
+        active = phase in ("receiving", "sending")
+        self.transfer_bar.set_visible(active)
+        if active:
+            self.transfer_bar.set_fraction(offer["offset"] / max(1, item["size"]))
+        self.file_send.set_visible(phase == "idle")
+        self.text_send.set_visible(phase == "idle")
+        self.receive.set_visible(phase == "review")
+        self.decline.set_visible(phase == "review")
+        self.pause_transfer.set_visible(active)
+        self.pause_transfer.set_label("Resume" if offer["paused"] else "Pause")
+        self.copy_received.set_visible(bool(offer["text"]))
+        if phase == "review":
+            self.receive.set_label("Choose destination…" if item["kind"] == "file" else "Accept text for preview")
+
     def render_radios(self, data):
         self.stack.set_visible_child_name("radios")
         self.title_text.set_text("Phone radios")
@@ -547,6 +677,12 @@ class Window(Gtk.ApplicationWindow):
         self.accept_pair.set_visible(bool(self.pair_ticket))
         self.decline_pair.set_visible(bool(self.pair_ticket))
         self.switch_pair.set_visible(not self.pair_ticket)
+        previous_offer = self.offer
+        self.offer = event.get("parcel")
+        if previous_offer and not self.same_offer(previous_offer):
+            if self.transfer_dialog:
+                self.transfer_dialog.response(Gtk.ResponseType.CANCEL)
+            self.transfer_label.set_text("")
         self.screen_ticket = event.get("screenTicket")
         if event.get("displayWarning") and changed:
             self.message("Could not verify monitor cleanup. Check outputs in Sway before reconnecting.")
@@ -636,6 +772,8 @@ class Window(Gtk.ApplicationWindow):
             }.get(event.get("issue"), "Incorrect code. Check all four groups." if code and event["rejected"]
                   else "Scan the QR and enter the code on the phone." if code
                   else "Scan in PocketBridge, choose devices and tap Start sharing."))
+        elif self.offer:
+            self.render_transfer(self.offer)
         elif event.get("screen"):
             mode = event["screen"]
             self.title_text.set_text("Extended display")

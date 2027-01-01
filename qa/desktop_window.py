@@ -62,7 +62,7 @@ def respond(response):
     return True
 
 
-async def phone(event, output=False, keyboard=None, radios=False):
+async def phone(event, output=False, keyboard=None, radios=False, parcel=False):
     url = event["address"]
     # The test peer verifies the certificate pin from the actual on-screen QR.
     import base64
@@ -82,6 +82,19 @@ async def phone(event, output=False, keyboard=None, radios=False):
             assert reply.startswith("compare:")
             event["number"] = reply[8:]
             assert await ws.receive_str() == "ready"
+            if parcel:
+                import hashlib
+                await ws.send_str("parcel:open")
+                assert await ws.receive_str() == "parcel:ready"
+                await ws.send_str('parcel:offer:{"name":"Text","kind":"text","size":5}')
+                assert await ws.receive_str(timeout=5) == "parcel:next"
+                await ws.send_bytes(b"\x0dhello")
+                assert await ws.receive_str() == "parcel:next"
+                await ws.send_str("parcel:digest:" + hashlib.sha256(b"hello").hexdigest())
+                assert await ws.receive_str() == "parcel:done"
+                async for _ in ws:
+                    pass
+                return
             if radios:
                 await ws.send_str("radios:start")
                 await ws.send_str("radios:hotspot:on")
@@ -241,6 +254,26 @@ def test():
         assert not errors and b"pb_phone_" not in subprocess.check_output(["pactl", "list", "short", "sinks"])
         subprocess.check_call(["pactl", "unload-module", guard])
         print("Native speaker approval and removal passed", flush=True)
+        event = latest.copy()
+        def parcel_peer():
+            try:
+                asyncio.run(phone(event, parcel=True))
+            except Exception as exc:
+                errors.append(type(exc).__name__)
+        offer = threading.Thread(target=parcel_peer, daemon=True)
+        offer.start()
+        approve_scan()
+        spin(lambda: win.stack.get_visible_child_name() == "parcel" and win.receive.get_visible())
+        assert "hello" not in win.transfer_label.get_text() and not win.copy_received.get_visible()
+        win.receive.clicked()
+        spin(lambda: win.copy_received.get_visible())
+        assert win.offer["text"] == "hello"
+        GLib.timeout_add(100, respond, Gtk.ResponseType.CANCEL)
+        win.copy_received.clicked()
+        win.stop.clicked()
+        spin(lambda: win.phase == "pair" and not offer.is_alive())
+        assert not errors and win.offer is None and not win.transfer_label.get_text()
+        print("Native transfer preview, copy cancellation and cleanup passed", flush=True)
         event = latest.copy()
         def radio_peer():
             try:

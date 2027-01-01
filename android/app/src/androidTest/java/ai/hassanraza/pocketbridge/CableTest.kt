@@ -90,6 +90,62 @@ class CableTest {
 
     @Test fun connectAndStream() {
         val args = InstrumentationRegistry.getArguments()
+        val transfer = args.getString("parcel")
+        if (transfer != null) {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val resolver = context.contentResolver
+            val bytes = ByteArray(131089) { (it % 251).toByte() }
+            val file = requireNotNull(resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "pb-fixture.bin")
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
+                }))
+            try {
+                fun picker(action: String, label: String) {
+                    Intents.init()
+                    try {
+                        val response = Intent().setData(file)
+                        Intents.intending(androidx.test.espresso.intent.matcher.IntentMatchers.hasAction(action))
+                            .respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, response))
+                        onView(withText(label)).perform(scrollTo(), click())
+                    } finally { Intents.release() }
+                }
+                ActivityScenario.launch(MainActivity::class.java).use {
+                    scanDashboard(requireNotNull(args.getString("qr")), null)
+                    awaitStatus("PC reachable")
+                    onView(withText("Files and text")).perform(scrollTo(), click())
+                    if (transfer == "upload") {
+                        requireNotNull(resolver.openOutputStream(file)).use { it.write(bytes) }
+                        picker(Intent.ACTION_OPEN_DOCUMENT, "Choose file for PC")
+                        awaitStatus("131089 bytes. Start sharing")
+                    }
+                    onView(withText("Start sharing")).perform(click())
+                    if (transfer == "upload") {
+                        awaitStatus("Select one item")
+                        onView(withText("Offer file to PC")).perform(scrollTo(), click())
+                        awaitStatus("PC verified the transfer")
+                    } else {
+                        awaitStatus("Accept from your PC?")
+                        onView(withText("Accept for review")).perform(scrollTo(), click())
+                        awaitStatus("Transfer verified")
+                        if (transfer == "download") {
+                            picker(Intent.ACTION_CREATE_DOCUMENT, "Stop and save file…")
+                            awaitStatus("File saved")
+                            val saved = requireNotNull(resolver.openInputStream(file)).use { it.readBytes() }
+                            check(bytes.contentEquals(saved))
+                            return
+                        }
+                        onView(withText("Selected text only")).check(matches(isDisplayed()))
+                    }
+                    Thread.sleep(450)
+                    onView(withText("Stop sharing")).perform(click())
+                    awaitStatus("Stopped")
+                }
+            } finally {
+                resolver.delete(file, null, null)
+            }
+            return
+        }
         if (args.getString("display") == "yes") {
             ActivityScenario.launch(MainActivity::class.java).use {
                 scanDashboard(requireNotNull(args.getString("qr")), null)

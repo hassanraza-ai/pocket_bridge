@@ -34,6 +34,23 @@ class Link(
     private val scanning = code.removePrefix("enroll:").startsWith("scan:")
     private var compared = false
     private var paired = false
+    private var parcelProtocol = false
+    @Volatile private var exchange: FileExchange? = null
+
+    internal fun startExchange(session: FileExchange): Boolean {
+        if (!paired || !parcelProtocol || ended.get()) return false
+        exchange = session
+        return socket?.send("parcel:open") == true
+    }
+
+    internal fun parcel(message: String) {
+        if (!ended.get() && socket?.send("parcel:$message") != true) fail("Transfer interrupted")
+    }
+
+    internal fun parcelBytes(block: ByteArray) {
+        if (!ended.get() && socket?.send(block.toByteString()) != true) fail("Transfer interrupted")
+    }
+
     private var displayProtocol = false
     @Volatile private var display: MonitorView? = null
     private val drawing = AtomicBoolean(false)
@@ -60,6 +77,12 @@ class Link(
 
     override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) {
         if (ended.get()) return
+        val sharing = exchange
+        if (sharing != null) {
+            if (bytes.size !in 2..65537 || bytes[0].toInt() != 13) return fail("Invalid transfer block")
+            sharing.block(bytes.toByteArray())
+            return
+        }
         val monitor = display
         if (monitor != null) {
             if (!drawing.compareAndSet(false, true)) return fail("Too many display frames")
@@ -191,6 +214,7 @@ class Link(
     override fun onOpen(webSocket: WebSocket, response: Response) {
         handler.post {
             inputProtocol = response.header("X-PocketBridge-Input") == "1"
+            parcelProtocol = response.header("X-PocketBridge-Parcel") == "1"
             displayProtocol = response.header("X-PocketBridge-Screen") == "1"
             radioProtocol = response.header("X-PocketBridge-Radios") == "1"
             documents = response.header("X-PocketBridge-Document") == "1"
@@ -223,6 +247,8 @@ class Link(
                     ready()
                 }
                 text == "pong" && paired -> arm()
+                paired && exchange != null && text.startsWith("parcel:") && text.length <= 2055 ->
+                    exchange?.command(text.substring(7))
                 paired && display != null && text == "screen:unsupported" ->
                     fail("Extended display needs Sway 1.8+ and grim on Linux.")
                 paired && display != null && text == "screen:expired" ->
@@ -261,6 +287,7 @@ class Link(
     override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
         fail(when {
             delivered != null -> "Typing interrupted. Check the PC layout and Caps Lock before retrying."
+            exchange != null && code !in listOf(1000, 1001) -> "Transfer stopped. Check the file or destination."
             code == 4001 -> "Pairing cancelled or expired. Scan the new QR on your PC."
             code == 1008 && !paired -> "Check the current code on the computer"
             else -> "Computer stopped sharing"
@@ -293,6 +320,8 @@ class Link(
     fun stop() {
         if (!ended.compareAndSet(false, true)) return
         awaitingSpeaker = null
+        exchange?.stop()
+        exchange = null
         display = null
         radioCommand = null
         delivered = null

@@ -36,7 +36,7 @@ data class Selection(val video: Boolean, val front: Boolean, val mic: Boolean, v
                      val geo: Boolean, val precise: Boolean, val battery: Boolean, val hd: Boolean, val speaker: Boolean = false,
                      val controller: String? = null, val light: Boolean = false, val proximity: Boolean = false,
                      val keyboard: Boolean = false, val radios: Boolean = false, val document: Boolean = false,
-                     val display: Boolean = false) {
+                     val display: Boolean = false, val exchange: Boolean = false) {
     val hasReadings get() = video || mic || motion || geo || battery || light || proximity
 }
 

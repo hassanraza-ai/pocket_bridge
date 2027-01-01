@@ -132,6 +132,15 @@ class Receiver:
             except OSError:
                 pass
 
+    def parcel(self, ticket, action, value=""):
+        if not self.sock or not ticket:
+            return
+        data = json.dumps(dict(ticket=ticket, action=action, value=value))
+        try:
+            self.sock.sendall(b"parcel " + data.encode("ascii") + b"\n")
+        except OSError:
+            pass
+
     def approve_screen(self, ticket, mode):
         if (self.sock and ticket and len(ticket) == 32
                 and mode in ("wide", "compact", "portrait")):
