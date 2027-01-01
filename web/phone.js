@@ -82,9 +82,14 @@ async function capture(s, video, audio, motion) {
     if (audio && current === s) {
       await s.context.audioWorklet.addModule("/pcm.js");
       if (s !== current) return;
-      const pcm = new AudioWorkletNode(s.context, "pcm", { numberOfOutputs: 0 });
+      const pcm = new AudioWorkletNode(s.context, "pcm");
+      // Keep the processing graph active without monitoring the microphone.
+      const silent = s.context.createGain();
+      silent.gain.value = 0;
+      pcm.connect(silent).connect(s.context.destination);
       pcm.port.onmessage = e => send(s, 2, e.data);
-      s.context.createMediaStreamSource(stream).connect(pcm);
+      s.source = s.context.createMediaStreamSource(stream);
+      s.source.connect(pcm);
       s.pcm = pcm;
     }
   }

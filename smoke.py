@@ -2,6 +2,11 @@
 import asyncio
 import ssl
 import sys
+import math
+import struct
+import tempfile
+import wave
+from pathlib import Path
 
 from aiohttp import web
 from playwright.async_api import async_playwright, expect
@@ -17,6 +22,12 @@ async def run():
     local = "http://127.0.0.1:8765"
     session = Session(Outputs(), phone)
     runners = []
+    audio = tempfile.TemporaryDirectory()
+    tone = Path(audio.name) / "input.wav"
+    with wave.open(str(tone), "wb") as wav:
+        wav.setparams((1, 2, 48000, 0, "NONE", ""))
+        wav.writeframes(b"".join(struct.pack("<h", round(9000 * math.sin(i * math.tau / 120)))
+                                 for i in range(48000)))
     try:
         for origin, port, ctx in [(phone, 8443, tls), (local, 8765, None)]:
             runner = web.AppRunner(app(session, origin, ctx is not None))
@@ -25,7 +36,8 @@ async def run():
             await web.TCPSite(runner, "127.0.0.1", port, ssl_context=ctx).start()
         async with async_playwright() as pw:
             browser = await pw.chromium.launch(args=["--use-fake-device-for-media-stream",
-                                                     "--use-fake-ui-for-media-stream"])
+                                                     "--use-fake-ui-for-media-stream",
+                                                     f"--use-file-for-fake-audio-capture={tone}"])
             # Test-only certificate for this loopback server.
             desktop = await browser.new_page()
             sender = await browser.new_page(ignore_https_errors=True)
@@ -59,6 +71,7 @@ async def run():
             await expect(desktop.locator("#pair")).to_be_visible()
             await browser.close()
     finally:
+        audio.cleanup()
         for runner in runners:
             await runner.cleanup()
 
