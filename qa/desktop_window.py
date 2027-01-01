@@ -68,6 +68,8 @@ async def phone(event, output=False, keyboard=None):
     import base64
     pairing = subprocess.check_output(["zbarimg", "--quiet", "--raw", "-"],
                                       input=base64.b64decode(event["qr"])).decode().strip()
+    version, token, pairing = pairing.splitlines()
+    assert version == "PBSCAN1" and len(token) == 32
     assert pairing.startswith(url + "/#pbt1=")
     cert = bytes.fromhex(pairing.split("#pbt1=")[1])
     frame = io.BytesIO()
@@ -75,7 +77,10 @@ async def phone(event, output=False, keyboard=None):
     tone = b"".join(struct.pack("<h", int(9000 * math.sin(i * math.tau / 96))) for i in range(960))
     async with aiohttp.ClientSession() as client:
         async with client.ws_connect(url + "/ws", origin=url, ssl=aiohttp.Fingerprint(cert)) as ws:
-            await ws.send_str(event["code"])
+            await ws.send_str("scan:" + token)
+            reply = await ws.receive_str(timeout=5)
+            assert reply.startswith("compare:")
+            event["number"] = reply[8:]
             assert await ws.receive_str() == "ready"
             if keyboard is not None:
                 await ws.send_str("remote:request")
@@ -126,9 +131,19 @@ def test():
         latest.update(event)
         original(event)
     win.render = record
+    def approve_scan():
+        spin(lambda: latest.get("compare") and event.get("number") and win.accept_pair.get_visible())
+        assert latest["compare"] == win.code.get_text() == event["number"]
+        assert win.qr.get_pixbuf() is None
+        win.accept_pair.clicked()
     try:
         spin(lambda: win.phase == "pair" and win.qr.get_pixbuf() is not None)
+        assert not win.code.get_text()
+        win.switch_pair.clicked()
+        spin(lambda: bool(latest.get("code")))
         assert len(win.code.get_text().split()) == 4
+        win.switch_pair.clicked()
+        spin(lambda: latest.get("qr") and not latest.get("code"))
         assert win.install.get_sensitive()
         assert not win.stop.get_visible()
         assert win.devices[0] and not win.devices[2], win.devices[:3]
@@ -161,6 +176,7 @@ def test():
                 errors.append(type(exc).__name__)
         peer = threading.Thread(target=simulate, daemon=True)
         peer.start()
+        approve_scan()
         spin(lambda: bool(errors) or (win.phase == "live" and win.rates.camera and win.rates.mic
                                      and win.preview.get_pixbuf() and win.meter.get_fraction() > 0))
         assert not errors, errors
@@ -177,7 +193,7 @@ def test():
         spin(lambda: win.phase == "pair" and not peer.is_alive())
         assert not win.sensors.get_visible() and not win.sensors.get_text()
         assert win.meter.get_fraction() == 0 and win.preview.get_pixbuf() is None
-        assert event["code"] != latest["code"]
+        assert event["qr"] != latest["qr"]
         assert b"pocketbridge_" not in subprocess.check_output(["pactl", "list", "short", "sources"])
         # Route approval through the real private desktop connection.
         guard = subprocess.check_output(["pactl", "load-module", "module-null-sink",
@@ -191,6 +207,7 @@ def test():
                 errors.append(type(exc).__name__)
         playback = threading.Thread(target=play, daemon=True)
         playback.start()
+        approve_scan()
         spin(lambda: win.grant.get_visible())
         assert b"pb_phone_" not in subprocess.check_output(["pactl", "list", "short", "sinks"])
         win.grant.clicked()
@@ -211,6 +228,7 @@ def test():
                 errors.append(type(exc).__name__)
         typing = threading.Thread(target=keyboard_peer, daemon=True)
         typing.start()
+        approve_scan()
         spin(lambda: win.allow_input.get_visible() or errors)
         assert not errors, errors
         assert win.allow_input.get_label() == "Allow mouse and keyboard"
@@ -238,6 +256,7 @@ def test():
         event = latest.copy()
         peer = threading.Thread(target=simulate, daemon=True)
         peer.start()
+        approve_scan()
         spin(lambda: win.phase == "live" and win.preview.get_pixbuf() is not None)
         # The disposable dbus-run-session has no screensaver. Simulate the
         # documented signal without invoking any lock or sleep method.
@@ -260,7 +279,7 @@ def test():
         assert win.paused and receiver.child is None and not errors, errors
         win.retry.clicked()
         spin(lambda: not win.paused and win.phase == "pair" and not win.busy)
-        assert event["code"] != latest["code"]
+        assert event["qr"] != latest["qr"]
         win.session_event(None, None, None, None, "PrepareForSleep", GLib.Variant("(b)", (True,)), None)
         spin(lambda: win.paused and receiver.child is None and not win.busy)
         print("Simulated lock and sleep cleared sharing, explicit restart rotated pairing", flush=True)

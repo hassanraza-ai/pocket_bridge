@@ -125,7 +125,15 @@ class Window(Gtk.ApplicationWindow):
         self.qr.get_accessible().set_name("Scan this code with PocketBridge on Android")
         self.code = label(pair, "", "code", center=True)
         self.code.set_selectable(True)
-        label(pair, "Enter all four groups on your phone.", "heading", center=True)
+        self.pair_tip = label(pair, "", "heading", center=True)
+        self.pair_ticket = None
+        self.manual_pair = False
+        self.switch_pair = button(pair, "Use manual code",
+            lambda: self.receiver.pairing("scan" if self.manual_pair else "manual"))
+        self.accept_pair = button(pair, "Numbers match · _Approve",
+            lambda: self.receiver.pairing("accept", self.pair_ticket))
+        self.decline_pair = button(pair, "_Decline",
+            lambda: self.receiver.pairing("decline", self.pair_ticket))
         live = style(box(), "scene")
         self.stack.add_named(live, "live")
         self.preview = put(live, Gtk.Image(), True)
@@ -238,8 +246,8 @@ class Window(Gtk.ApplicationWindow):
         self.stop.set_visible(paired)
         self.stop.set_sensitive(self.ready and not self.busy)
         self.stop.set_label("_Disconnect" if self.phase == "standby" else "_Stop sharing")
-        self.retry.set_sensitive(not self.busy and not paired)
-        self.install.set_sensitive(bool(self.devices and self.devices[3]) and not paired and not self.busy and not self.paused)
+        self.retry.set_sensitive(not self.busy and not paired and not self.pair_ticket)
+        self.install.set_sensitive(bool(self.devices and self.devices[3]) and not paired and not self.busy and not self.paused and not self.pair_ticket)
         self.protect.set_visible(self.remembered and not paired and not self.protected)
         self.protect.set_sensitive(self.ready and not self.busy)
         self.forget.set_sensitive(self.remembered and not self.busy)
@@ -422,6 +430,10 @@ class Window(Gtk.ApplicationWindow):
         changed = phase != self.phase
         previous = self.phase
         self.phase = phase
+        self.pair_ticket = event.get("ticket") if phase == "pair" else None
+        self.accept_pair.set_visible(bool(self.pair_ticket))
+        self.decline_pair.set_visible(bool(self.pair_ticket))
+        self.switch_pair.set_visible(not self.pair_ticket)
         self.speaker_ticket = event.get("speakerTicket")
         self.input_kind, self.permission = event.get("input"), event.get("permission")
         self.remembered = event["remembered"]
@@ -465,14 +477,33 @@ class Window(Gtk.ApplicationWindow):
         if phase == "waiting":
             self.detail.set_text("Waiting for the USB network. No USB debugging needed.")
         elif phase == "pair":
+            code = event.get("code")
+            self.manual_pair = bool(code)
+            self.qr.set_visible(not self.pair_ticket)
+            self.code.set_visible(bool(code or self.pair_ticket))
+            if self.pair_ticket:
+                self.qr.clear()
+                self.last_qr = None
+                self.code.set_text(event["compare"])
+                self.pair_tip.set_text("Compare this number with your phone.")
+                self.title_text.set_text("Remember this phone?" if event["saving"] else "Pair this phone?")
+                self.detail.set_text("Approve only if both screens match. This request expires in 30 seconds.")
+                return
+            self.title_text.set_text("Manual pairing" if code else "Scan to pair")
+            self.switch_pair.set_label("Use one scan" if code else "Use manual code")
             if self.last_qr != event["qr"]:
                 display(self.qr, event["qr"], 280, 280, "png")
                 self.last_qr = event["qr"]
-            code = event["code"]
-            self.code.set_text(" ".join(code[i:i+4] for i in range(0, 16, 4)))
-            self.detail.set_text("Incorrect code. Enter the current four groups." if event["rejected"] else
-                                 "Open PocketBridge to reconnect, or scan here to pair again." if self.remembered
-                                 else "Scan the QR, enter the code and select Camera and Microphone.")
+            self.code.set_text(" ".join(code[i:i+4] for i in range(0, 16, 4)) if code else "")
+            self.pair_tip.set_text("Enter all four groups on your phone." if code else "No code to type")
+            self.detail.set_text({
+                "conflict": "Two phones tried to pair. Scan again with one phone.",
+                "expired": "Approval timed out. Scan the new QR.",
+                "declined": "Pairing declined. Scan again when ready.",
+                "cancelled": "Pairing stopped. Scan the new QR."
+            }.get(event.get("issue"), "Incorrect code. Check all four groups." if code and event["rejected"]
+                  else "Scan the QR and enter the code on the phone." if code
+                  else "Scan in PocketBridge, choose devices and tap Start sharing."))
         elif event.get("speaker"):
             mode = event["speaker"]
             self.title_text.set_text("Phone speaker")

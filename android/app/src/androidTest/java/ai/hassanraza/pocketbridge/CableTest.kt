@@ -65,7 +65,7 @@ class CableTest {
         }
     }
 
-    private fun scanDashboard(encoded: String, url: String) {
+    private fun scanDashboard(encoded: String, url: String?) {
         val png = Base64.decode(encoded, Base64.DEFAULT)
         val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
         val w = bitmap.width
@@ -73,7 +73,7 @@ class CableTest {
         val rgb = IntArray(w * h)
         bitmap.getPixels(rgb, 0, w, 0, 0, w, h)
         val result = QRCodeReader().decode(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(w, h, rgb))))
-        check(result.text == url) { "Dashboard QR differs from receiver address" }
+        check(if (url == null) result.text.startsWith("PBSCAN1\n") else result.text == url) { "Dashboard QR differs from receiver address" }
         // Replace only optical capture. Exercise the actual button and ScanContract callback.
         Intents.init()
         try {
@@ -92,13 +92,8 @@ class CableTest {
         val args = InstrumentationRegistry.getArguments()
         if (args.getString("remote") == "yes") {
             ActivityScenario.launch(MainActivity::class.java).use {
-                onView(withText("Enter QR address manually")).perform(scrollTo(), click())
-                onView(isAssignableFrom(EditText::class.java))
-                    .perform(replaceText(requireNotNull(args.getString("pair"))), closeSoftKeyboard())
-                onView(withText("Use address")).perform(click())
+                scanDashboard(requireNotNull(args.getString("qr")), null)
                 awaitStatus("PC reachable")
-                onView(withContentDescription("Pairing code")).perform(scrollTo(),
-                    replaceText(requireNotNull(args.getString("code"))), closeSoftKeyboard())
                 onView(withText("Call")).perform(scrollTo(), click())
                 onView(withText("Mouse & keyboard")).perform(scrollTo(), click())
                 onView(withText("Camera")).check(matches(isNotChecked()))

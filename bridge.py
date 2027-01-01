@@ -14,6 +14,7 @@ import sys
 import time
 import tether
 import sensor_state
+from one_scan import Invitations
 
 from aiohttp import web, WSMsgType
 from PIL import Image
@@ -103,9 +104,12 @@ class Session:
         self.answered = False
         self.files = files
         self.relay = None
+        self.invitations = None
         self.rotate()
 
     def rotate(self):
+        if self.invitations:
+            self.invitations.reset()
         self.nonce = secrets.token_hex(16)
         self.standby = False
         self.pair_error = False
@@ -113,7 +117,8 @@ class Session:
         self.expires = time.monotonic() + 300
 
     def state(self):
-        if not self.sender and time.monotonic() >= self.expires:
+        if (not self.sender and time.monotonic() >= self.expires
+                and (not self.invitations or not self.invitations.pending)):
             self.rotate()
         return json.dumps(dict(url=self.phone_url, code=None if self.sender else self.code,
                                setup=self.setup, transport=self.transport, rejected=self.pair_error, standby=self.standby,
@@ -220,6 +225,16 @@ class Session:
             entered = credential[7:] if enroll else credential
             valid = (len(entered) == 16 and time.monotonic() < self.expires
                      and secrets.compare_digest(entered.encode(), self.code.encode()))
+            invites = self.invitations
+            if invites:
+                if self.sender:
+                    return await close(ws, 1008)
+                if entered.startswith("scan:"):
+                    if not await invites.confirm(entered[5:], ws, enroll):
+                        return await close(ws, 4001)
+                    valid = True
+                elif invites.pending or (not auto and not invites.manual):
+                    return await close(ws, 4001)
             if self.sender or not (auto or valid):
                 if not self.sender:
                     self.pair_error = True
@@ -633,6 +648,7 @@ async def main(args, link=None):
     if panel:
         from phone_speaker import Speaker
         session.speaker = Speaker()
+        session.invitations = Invitations()
         # No input backend opens until the GTK user approves its fresh nonce.
         session.pad.factory = LinuxPointer if (os.getenv("XDG_SESSION_TYPE") == "wayland"
                                               or not os.getenv("DISPLAY")) else Pointer

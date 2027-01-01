@@ -30,6 +30,9 @@ class Link(
     private val client = peer.client()
     @Volatile private var socket: WebSocket? = null
     private var enrolling = peer.tether && code.startsWith("enroll:")
+    var compare: ((String) -> Unit)? = null
+    private val scanning = code.removePrefix("enroll:").startsWith("scan:")
+    private var compared = false
     private var paired = false
     @Volatile private var playback: PhoneAudio? = null
     private var awaitingSpeaker: (() -> PhoneAudio)? = null
@@ -140,6 +143,13 @@ class Link(
         handler.post {
             if (ended.get()) return@post
             when {
+                scanning && !paired && !compared && text.matches(Regex("compare:[0-9]{6}")) -> {
+                    compared = true
+                    handler.removeCallbacks(deadline)
+                    handler.postDelayed(deadline, 35000)
+                    compare?.invoke(text.substringAfter(':'))
+                }
+                scanning && !compared -> fail("Scan the current pairing QR and try again.")
                 enrolling && !paired && text.matches(Regex("remembered:[a-f0-9]{64}")) -> {
                     enrolling = false
                     remembered(text.substringAfter(':'))
@@ -181,6 +191,7 @@ class Link(
     override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
         fail(when {
             delivered != null -> "Typing interrupted. Check the PC layout and Caps Lock before retrying."
+            code == 4001 -> "Pairing cancelled or expired. Scan the new QR on your PC."
             code == 1008 && !paired -> "Check the current code on the computer"
             else -> "Computer stopped sharing"
         })

@@ -57,15 +57,22 @@ async def exercise(window=None):
         while data["phase"] == "waiting":
             data = await state()
         assert data["phase"] == "pair"
-        # Use this session's pinned address. QR decoding is covered separately.
+        if window is None:
+            writer.write(b"pair-manual\n")
+            await writer.drain()
+            while not data.get("code"):
+                data = await state()
         from PIL import Image
         import io
         png = base64.b64decode(data["qr"])
         assert Image.open(io.BytesIO(png)).width > 100
         pair = subprocess.check_output(["zbarimg", "--quiet", "--raw", "-"], input=png).decode().strip()
+        pair = pair.splitlines()[-1]
+        inputs = (["-e", "remote", "yes", "-e", "qr", data["qr"]] if window is not None else
+                  ["-e", "speaker", "yes", "-e", "pair", pair, "-e", "code", data["code"]])
         assert pair.startswith(data["address"] + "/#pbt1=")
         run = await asyncio.create_subprocess_exec(*ADB, "shell", "am", "instrument", "-w",
-            "-e", "remote" if window is not None else "speaker", "yes", "-e", "pair", pair, "-e", "code", data["code"],
+            *inputs,
             "ai.hassanraza.pocketbridge.dev.test/androidx.test.runner.AndroidJUnitRunner",
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
         result = asyncio.create_task(run.communicate())
@@ -73,6 +80,10 @@ async def exercise(window=None):
             async def authorize():
                 while True:
                     event = await state()
+                    if event.get("ticket"):
+                        assert len(event["compare"]) == 6 and not event.get("code")
+                        writer.write(b"pair-accept " + event["ticket"].encode() + b"\n")
+                        await writer.drain()
                     if event.get("input") == "remote":
                         assert len(event["permission"]) == 24
                         writer.write(b"allow-input remote " + event["permission"].encode() + b"\n")
@@ -92,7 +103,7 @@ async def exercise(window=None):
             if b"OK (2 tests)" not in out:
                 for line in out.decode(errors="replace").splitlines():
                     if "CableTest.kt:" in line or "TypingPanel.kt:" in line:
-                        print(line[:160].replace(data["code"], "[code]").replace(pair, "[address]"))
+                        print(line[:160].replace(data["qr"], "[qr]").replace(pair, "[address]"))
                 raise AssertionError("Android input check failed")
             return
         async def approve():

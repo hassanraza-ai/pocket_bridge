@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
         status.setCompoundDrawablesWithIntrinsicBounds(if (peer?.usb == true || peer?.tether == true) R.drawable.ic_usb else 0, 0, 0, 0)
         cancelProbe()
         code.error = null
+        code.visibility = if (peer?.invitation == null) View.VISIBLE else View.GONE
         val target = peer
         if (target == null) {
             status.text = error
@@ -115,7 +116,9 @@ class MainActivity : ComponentActivity() {
 
             override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
                 response.use {
-                    report(if (it.isSuccessful) "PC reachable. Enter the separate code and select a device."
+                    report(if (it.isSuccessful && target.invitation != null)
+                               "PC reachable. Choose devices, tap Start sharing and compare the numbers."
+                           else if (it.isSuccessful) "PC reachable. Enter the separate code and select a device."
                            else "PC returned HTTP ${it.code}. Restart the receiver and scan again.")
                 }
             }
@@ -443,7 +446,7 @@ class MainActivity : ComponentActivity() {
                     when { game.isChecked -> "game"; tablet.isChecked -> "tablet"; else -> null },
                     light.isChecked, proximity.isChecked, keyboard.isChecked)
                 if (peer == null) status.text = "Scan the computer QR first"
-                else if (!standby && !normalizedCode().matches(Regex("[a-f0-9]{16}")))
+                else if (!standby && peer?.invitation == null && !normalizedCode().matches(Regex("[a-f0-9]{16}")))
                     promptCode()
                 else if (!selection.hasReadings && !selection.touch && !selection.keyboard && !selection.speaker && selection.controller == null)
                     promptDevice(video)
@@ -824,7 +827,8 @@ class MainActivity : ComponentActivity() {
         stopButton.text = if (automatic) "Disconnect" else "Stop sharing"
         status.text = if (target.usb) "Checking USB connection…" else "Connecting to " + target.address
         val enroll = proof == null && target.tether && remember.isChecked
-        val credential = proof ?: (if (enroll) "enroll:" else "") + normalizedCode()
+        val credential = proof ?: (if (enroll) "enroll:" else "") +
+            (target.invitation?.let { "scan:$it" } ?: normalizedCode())
         try {
             val link = Link(target, credential, {
                 if (selection == null) {
@@ -853,6 +857,10 @@ class MainActivity : ComponentActivity() {
             }
             connection = link
             code.text.clear()
+            pairing.visibility = View.GONE
+            link.compare = { number ->
+                status.text = "Match on PC  ·  $number\nApprove on your PC only if both numbers match."
+            }
             link.connect()
         } catch (_: Exception) { finishSession("Unable to start the secure connection") }
     }
@@ -862,7 +870,7 @@ class MainActivity : ComponentActivity() {
         if (reason == "Stopped" || reason == "Computer stopped sharing") {
             paused = peer?.takeIf { it.tether && trusted.saved }
         }
-        if (automatic || (sharing && peer?.tether == true && trusted.saved)) {
+        if (peer?.invitation != null || automatic || (sharing && peer?.tether == true && trusted.saved)) {
             manual = false
             peer = null
             remember.visibility = View.GONE
@@ -871,6 +879,7 @@ class MainActivity : ComponentActivity() {
         automatic = false
         sharing = false
         pairing.visibility = View.VISIBLE
+        code.visibility = View.VISIBLE
         releasePointer()
         typing?.clearDraft()
         typing = null

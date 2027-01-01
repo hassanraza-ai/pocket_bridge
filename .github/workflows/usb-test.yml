@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tablet.py', 'gamepad.py', 'touchpad.py', 'remote_input.py', 'phone_speaker.py', 'qa/android_speaker.py', 'desktop/**', 'desktop_link.py', 'pairing_store.py', 'distribution/install-desktop.sh', 'linux_av.py', 'outputs.py', 'tether.py', 'test_tether.py', 'test_reconnect.py', 'test_pairing_store.py', 'usb_link.py', 'qa/usb_emulator.py', '.github/workflows/usb-test.yml', 'android/app/**', 'distribution/receiver.py', 'distribution/test_manifest.py', 'distribution/linux.sh', 'sensor_state.py', 'bridge.py', 'identity.py', 'web/desktop.*']
+    paths: ['one_scan.py', 'test_one_scan.py', 'tablet.py', 'gamepad.py', 'touchpad.py', 'remote_input.py', 'phone_speaker.py', 'qa/android_speaker.py', 'desktop/**', 'desktop_link.py', 'pairing_store.py', 'distribution/install-desktop.sh', 'linux_av.py', 'outputs.py', 'tether.py', 'test_tether.py', 'test_reconnect.py', 'test_pairing_store.py', 'usb_link.py', 'qa/usb_emulator.py', '.github/workflows/usb-test.yml', 'android/app/**', 'distribution/receiver.py', 'distribution/test_manifest.py', 'distribution/linux.sh', 'sensor_state.py', 'bridge.py', 'identity.py', 'web/desktop.*']
 permissions:
   contents: read
 jobs:

@@ -103,6 +103,20 @@ class Receiver:
         finally:
             channel.close()
 
+    def pairing(self, action, ticket=None):
+        if not self.sock:
+            return
+        if action in ("manual", "scan"):
+            command = "pair-" + action
+        elif action in ("accept", "decline") and ticket and len(ticket) == 32:
+            command = "pair-" + action + " " + ticket
+        else:
+            return
+        try:
+            self.sock.sendall((command + "\n").encode("ascii"))
+        except OSError:
+            pass
+
     def approve_input(self, kind, token):
         if self.sock and kind in ("touch", "game", "tablet", "keys", "remote") and token and len(token) == 24:
             try:

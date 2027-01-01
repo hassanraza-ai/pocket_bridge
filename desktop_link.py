@@ -17,17 +17,19 @@ def encode(data):
 
 class Panel:
     def __init__(self):
-        self.session = self.qr = None
+        self.session = self.qr = self.payload = None
         self.events = asyncio.Queue(16)
         self.attach(None)
 
     def attach(self, session):
         if self.session:
+            if self.session.invitations:
+                self.session.invitations.reset()
             self.session.viewers.discard(self.events)
         while not self.events.empty():
             self.events.get_nowait()
         self.session = session
-        self.qr = None
+        self.qr = self.payload = None
         if session:
             session.viewers.add(self.events)
         else:
@@ -43,11 +45,18 @@ class Panel:
                      protected=bool(s.trust and s.trust.store.item),
                      rejected=s.pair_error, address=s.phone_url)
         if status["code"]:
-            if not self.qr:
+            invite = s.invitations
+            if invite.pending:
+                self.qr = self.payload = None
+                return dict(state, compare=invite.number, ticket=invite.ticket, saving=invite.save)
+            payload = invite.payload(s.qr_url)
+            if payload != self.payload:
                 png = io.BytesIO()
-                qrcode.make(s.qr_url, box_size=5, border=4).save(png, format="PNG")
-                self.qr = encode(png.getvalue())
-            return dict(state, code=status["code"], qr=self.qr)
+                qrcode.make(payload, box_size=5, border=4).save(png, format="PNG")
+                self.qr, self.payload = encode(png.getvalue()), payload
+            return dict(state, code=status["code"] if invite.manual else None,
+                        issue=invite.reason, qr=self.qr)
+        self.qr = self.payload = None
         frame = None
         peak = 0
         while not self.events.empty():
@@ -89,6 +98,18 @@ class Panel:
     async def commands(self, reader):
         while True:
             message = await reader.readline()
+            if message in (b"pair-manual\n", b"pair-scan\n"):
+                s = self.session
+                if s and not s.sender and not s.invitations.pending:
+                    s.rotate()
+                    s.invitations.reset(manual=message == b"pair-manual\n")
+                continue
+            if message.startswith((b"pair-accept ", b"pair-decline ")):
+                s = self.session
+                if s and not s.sender:
+                    verb, _, ticket = message.strip().partition(b" ")
+                    s.invitations.decide(ticket.decode("ascii"), verb == b"pair-accept")
+                continue
             if message.startswith(b"allow-input "):
                 s = self.session
                 if s and s.sender and not s.sender.closed:
