@@ -1,0 +1,18 @@
+# PocketBridge Android source
+
+Experimental foreground sender for Android 8 and newer. Kotlin, CameraX, AudioRecord, SensorManager and a pinned OkHttp WebSocket. No installer is included.
+
+## Development checks
+
+Use JDK 17, Gradle 8.9 and Android SDK 35. From this directory run `gradle :app:testDebugUnitTest` for JVM tests. The CI job only requests the unit test task. It does not invoke packaging, signing or release tasks.
+
+## Connection
+
+1. Run the desktop receiver with a certificate whose IP subject alternative name matches its private IPv4 address. A private CA does not have to be installed on Android for this client.
+2. Scan the QR directly from the local dashboard on a computer you trust. Never scan a forwarded image. The scanner uses the camera locally. It does not enable camera streaming.
+3. Check the computer address, type the current one-use code and select devices. Android permissions are requested for selected capture features. The computer receives no media until it accepts the code.
+4. Keep the app visible. Stop on either device, lock the phone or leave the app to end sharing. A new session always needs a fresh code.
+
+The QR encodes `https://<private IPv4>:8443/#pb1=<lowercase SHA-256 of leaf certificate DER>`. Only RFC 1918 addresses are accepted. The client verifies the scanned leaf fingerprint, date and hostname. Redirects and system proxies are disabled for this connection. The scan is trusted only in memory. Rescan after certificate rotation or process restart. No long-term pairing credential is stored.
+
+The native sender targets 640 × 480 JPEG, mono 48 kHz PCM and motion up to 50 Hz. The browser remains available. Physical tests and signed distribution are deferred.

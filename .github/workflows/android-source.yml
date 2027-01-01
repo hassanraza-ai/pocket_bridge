@@ -1,0 +1,27 @@
+name: Android source
+on:
+  push:
+    paths: ['android/**', '.github/workflows/android-source.yml']
+  pull_request:
+    paths: ['android/**', '.github/workflows/android-source.yml']
+permissions:
+  contents: read
+jobs:
+  jvm-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Run Android JVM unit tests only
+        working-directory: android
+        run: gradle --no-daemon :app:testDebugUnitTest

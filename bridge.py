@@ -1,5 +1,6 @@
 """PocketBridge local receiver. The phone and the dashboard use separate listeners."""
 import argparse
+import hashlib
 import asyncio
 import io
 import ipaddress
@@ -19,6 +20,14 @@ from outputs import Outputs
 WEB = Path(__file__).parent / "web"
 MAX_FRAME = 512 * 1024
 PCM_BYTES = 1920  # 20 ms, mono signed 16-bit little endian at 48 kHz
+
+
+def pairing_url(url, pem):
+    # Use the first certificate (the leaf), even for a PEM chain.
+    marker = "-----END CERTIFICATE-----"
+    first = pem.split("-----BEGIN CERTIFICATE-----", 1)[1].split(marker, 1)[0]
+    der = ssl.PEM_cert_to_DER_cert("-----BEGIN CERTIFICATE-----" + first + marker)
+    return url + "/#pb1=" + hashlib.sha256(der).hexdigest()
 
 
 def decode(data):
@@ -47,6 +56,7 @@ class Session:
     def __init__(self, outputs, phone_url, motion_token=None):
         self.outputs = outputs
         self.phone_url = phone_url
+        self.qr_url = phone_url
         self.sender = None
         self.viewers = set()
         self.motion_clients = set()
@@ -235,10 +245,10 @@ def app(session, origin, phone, assets=WEB):
     site.router.add_get("/ws", session.receive if phone else session.watch)
     if not phone:
         async def address_qr(request):
-            # Encode the public address only. Never embed the pairing credential.
+            # Encode only the address and public certificate fingerprint. Never embed the pairing credential.
             import qrcode
             output = io.BytesIO()
-            qrcode.make(session.phone_url, box_size=6, border=4).save(output, format="PNG")
+            qrcode.make(session.qr_url, box_size=6, border=4).save(output, format="PNG")
             return web.Response(body=output.getvalue(), content_type="image/png", headers={
                 "Cache-Control": "no-store", "Cross-Origin-Resource-Policy": "same-origin"})
 
@@ -265,6 +275,7 @@ async def main(args):
     if token and (len(token) < 32 or not token.isascii() or not token.isalnum()):
         raise SystemExit("Use a random alphanumeric motion token of at least 32 characters.")
     session = Session(Outputs(args.camera, args.mic, args.cable), url, token)
+    session.qr_url = pairing_url(url, Path(args.cert).read_text(encoding="ascii"))
     runners = []
     try:
         for host, port, context, origin in [(args.bind, 8443, tls, url),

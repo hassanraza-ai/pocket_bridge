@@ -44,3 +44,7 @@ Use [the checklist](HARDWARE.md). Hassan will test physical devices separately. 
 ## Concurrent stream baseline
 
 Run `python stream_load.py` for a 30-second local transport check. In the Linux workspace the dashboard socket received 450/450 synthetic JPEG frames (139124 bytes per frame), 1500/1500 silent PCM blocks and 1500/1500 motion samples in a single paired session. This is a loopback throughput check without TLS, physical adapters or browser rendering. It does not measure USB throughput, end-to-end latency or A/V synchronization.
+
+## Native Android
+
+[Android source](android/README.md) includes foreground capture, QR certificate verification, one-use pairing, permission handling and per-session stop controls. The desktop QR adds a public certificate fingerprint. The browser still needs normal HTTPS trust. No persistent native trust is stored. JVM checks and hardware acceptance are separate. No APK or release was created.

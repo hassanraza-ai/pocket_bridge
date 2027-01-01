@@ -5,3 +5,10 @@ __pycache__/
 *.crt
 *.p12
 .env
+.gradle/
+build/
+local.properties
+*.jks
+*.keystore
+*.apk
+*.aab

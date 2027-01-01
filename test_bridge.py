@@ -8,7 +8,7 @@ from aiohttp import WSMsgType, WSServerHandshakeError
 from aiohttp.test_utils import TestClient, TestServer
 from PIL import Image
 
-from bridge import Session, app, decode
+from bridge import Session, app, decode, pairing_url
 from outputs import Outputs
 
 PHONE = "https://192.168.1.10:8443"
@@ -26,6 +26,11 @@ def frame(size=(640, 480)):
 
 
 class Validation(unittest.TestCase):
+    def test_pairing_url(self):
+        pem = "-----BEGIN CERTIFICATE-----\nYWJj\n-----END CERTIFICATE-----\n"
+        self.assertEqual(pairing_url(PHONE, pem + pem.replace("YWJj", "YWJk")),
+                         PHONE + "/#pb1=ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+
     def test_bad_packets(self):
         for data in [b"", b"\x01bad", frame((32, 32)), b"\x02short",
                      b"\x03[0,1,2,3,4,5,NaN]", b"\x03[0,true,2,3,4,5,6]",
