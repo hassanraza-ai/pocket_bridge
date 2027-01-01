@@ -614,11 +614,11 @@ class Stream(unittest.IsolatedAsyncioTestCase):
         self.out.video.assert_awaited_once()
 
     async def test_hd_virtual_camera_format(self):
-        out = Outputs()
+        out = Outputs(camera_device="/dev/video42")
         out.use_camera = True
         out.driver = Mock()
         out.np = Mock()
         await out.video(Image.new("RGB", (1280, 720)))
-        out.driver.Camera.assert_called_once_with(width=1280, height=720, fps=30)
+        out.driver.Camera.assert_called_once_with(width=1280, height=720, fps=30, device="/dev/video42")
         await out.stop()
         out.driver.Camera.return_value.close.assert_called_once()

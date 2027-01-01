@@ -49,14 +49,16 @@ async def check_audio():
         raise RuntimeError("Virtual source remained after stop")
 
 
-async def check_camera(size=(640, 480)):
-    out = Outputs(camera=True)
+async def check_camera(size=(640, 480), device=None):
+    out = Outputs(camera=True, camera_device=device)
     image = Image.new("RGB", size, (20, 190, 40))
     reader = None
     try:
         await out.video(image)
         if not out.cam:
             raise RuntimeError("No virtual camera")
+        if device and out.cam.device != device:
+            raise RuntimeError("Wrong virtual camera selected")
         reader = await asyncio.create_subprocess_exec(
             "ffmpeg", "-v", "error", "-f", "v4l2", "-i", out.cam.device,
             "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1",
@@ -72,7 +74,7 @@ async def check_camera(size=(640, 480)):
         data, _ = await capture
         if reader.returncode or len(data) != image.width * image.height * 3:
             raise RuntimeError(f"Could not capture {size} frame")
-        pixel = Image.frombytes("RGB", image.size, data).getpixel((320, 240))
+        pixel = Image.frombytes("RGB", image.size, data).getpixel((image.width // 2, image.height // 2))
         if any(abs(a - b) > 20 for a, b in zip(pixel, image.getpixel((320, 240)))):
             raise RuntimeError(f"Unexpected color {pixel}")
         print(f"Virtual camera returned {image.width}x{image.height} frame, center pixel {pixel}")
@@ -86,5 +88,6 @@ async def check_camera(size=(640, 480)):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("device", choices=["audio", "camera", "hd"])
+    parser.add_argument("--camera-device")
     args = parser.parse_args()
-    asyncio.run(check_audio() if args.device == "audio" else check_camera((1280, 720) if args.device == "hd" else (640, 480)))
+    asyncio.run(check_audio() if args.device == "audio" else check_camera((1280, 720) if args.device == "hd" else (640, 480), args.camera_device))

@@ -473,7 +473,7 @@ async def main(args):
     from touchpad import Pointer, LinuxPointer
     pointer = {"desktop": Pointer, "uinput": LinuxPointer}.get(args.touchpad)
     gamepad = {"uinput": LinuxGamepad, "xbox": WindowsGamepad}.get(args.gamepad)
-    session = Session(DeviceQueues(Outputs(args.camera, args.mic, args.cable)), url, token, pointer,
+    session = Session(DeviceQueues(Outputs(args.camera, args.mic, args.cable, args.camera_device)), url, token, pointer,
                       args.files, args.display, gamepad)
     session.qr_url = pairing_url(url, pem)
     runners = []
@@ -509,10 +509,13 @@ if __name__ == "__main__":
     parser.add_argument("--files", action="store_true", help="allow browser file offers")
     parser.add_argument("--touchpad", choices=["desktop", "uinput"], help="allow local touchpad requests")
     parser.add_argument("--camera", action="store_true", help="feed an installed virtual camera")
+    parser.add_argument("--camera-device", help="select a specific virtual camera with --camera")
     audio = parser.add_mutually_exclusive_group()
     audio.add_argument("--cable", type=int, help="virtual cable playback device ID (sounddevice)")
     audio.add_argument("--mic", action="store_true", help="create a Linux Pulse-compatible source")
     args = parser.parse_args()
+    if args.camera_device and not args.camera:
+        parser.error("--camera-device requires --camera")
     if args.ephemeral and (args.cert or args.key):
         parser.error("--ephemeral cannot be used with --cert or --key")
     if not args.ephemeral and not (args.cert and args.key):

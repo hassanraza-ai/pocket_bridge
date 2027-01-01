@@ -78,6 +78,9 @@ def check(args, tls, pem):
             report(package, None if importlib.util.find_spec(package) else
                    "Install requirements-camera.txt")
         if sys.platform.startswith("linux"):
+            if args.camera_device:
+                report("Selected video node", None if os.access(args.camera_device, os.W_OK)
+                       else "Check the selected device path and permissions")
             names = list(Path("/sys/class/video4linux").glob("video*/name"))
             report("Linux video nodes", None if names else "Check the v4l2loopback module")
         print("INFO  Verify the virtual camera backend by running a camera test.")

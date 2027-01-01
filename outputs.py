@@ -10,7 +10,8 @@ def pulse(*args):
 
 
 class Outputs:
-    def __init__(self, camera=False, mic=False, cable=None):
+    def __init__(self, camera=False, mic=False, cable=None, camera_device=None):
+        self.camera_device = camera_device
         self.use_camera = camera
         self.use_mic = mic or cable is not None
         self.cable = cable
@@ -36,7 +37,8 @@ class Outputs:
     def _frame(self, image):
         if self.cam is None:
             self.cam = self.driver.Camera(width=image.width, height=image.height,
-                                          fps=30 if image.width == 1280 else 15)
+                                          fps=30 if image.width == 1280 else 15,
+                                          device=self.camera_device)
             print("Camera:", self.cam.device)
         self.cam.send(self.np.asarray(image))
 

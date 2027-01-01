@@ -74,16 +74,14 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends ffmpeg "linux-headers-$(uname -r)" v4l2loopback-dkms
           python codec_probe.py --seconds 3
-          sudo modprobe v4l2loopback exclusive_caps=1 video_nr=42 card_label=PocketBridge
+          sudo modprobe v4l2loopback devices=2 exclusive_caps=0,1 video_nr=42,43 card_label=PocketBridge,PBExclusive
           sudo udevadm settle
-          sudo chown "$(id -u)" /dev/video42
-          timeout 30s python linux_devices.py camera
-          # exclusive_caps emits device change events. Recheck the test user's
-          # access after udev finishes handling the first producer closing.
-          sudo udevadm settle
-          ls -l /dev/video42
-          if ! test -w /dev/video42; then sudo chown "$(id -u)" /dev/video42; fi
-          timeout 30s python linux_devices.py hd
+          sudo chown "$(id -u)" /dev/video42 /dev/video43
+          # Check a reconnect with a new resolution on the same nonexclusive node.
+          timeout 30s python linux_devices.py camera --camera-device /dev/video42
+          timeout 30s python linux_devices.py hd --camera-device /dev/video42
+          # Check exclusive capture mode separately for browser consumers.
+          timeout 30s python linux_devices.py hd --camera-device /dev/video43
   pipewire:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
