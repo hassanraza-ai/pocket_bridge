@@ -6,6 +6,10 @@ Experimental foreground sender for Android 8 and newer. Kotlin, CameraX, AudioRe
 
 Use JDK 17, Gradle 8.9 and Android SDK 35. From this directory run `gradle :app:testDebugUnitTest` for JVM tests. The Android source job runs only JVM tests. The separate [direct USB test](../USB.md) builds a debug app with the `.dev` suffix and runs instrumentation against the installed receiver. Its artifacts are for testing only.
 
+## Automatic USB tethering
+
+Use the [Linux tether guide](../TETHER.md) and matching debug APK. The dedicated `#pbt1=` QR carries the private endpoint and public certificate pin. Opt into one remembered PC for authenticated discovery while the app is visible. USB debugging is unnecessary. Sharing still requires a tap.
+
 ## Direct USB
 
 Follow the [USB guide](../USB.md) and use the matching test receiver. A dedicated QR format accepts only `https://127.0.0.1:8443/#usb1=<lowercase SHA-256 of leaf certificate DER>` with the same certificate and code checks.

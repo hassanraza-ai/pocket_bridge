@@ -11,9 +11,11 @@ Use a phone's camera, microphone and motion sensors on a computer over an existi
 
 Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting and removal](OPERATIONS.md). The phone feature matrix is in [development status](PROGRESS.md).
 
-## Direct USB test for Android and Linux
+## Automatic USB tethering for Linux and Android
 
-If your desktop stays on **Waiting for phone**, try the [direct USB guide](USB.md). The test pair supports a cable connection through Android Debug Bridge (ADB) without selecting a network interface. Use the matching test APK and receiver. The public alpha below supports the original tether or Wi-Fi address method.
+[Pair once and reconnect over USB tethering](TETHER.md). The test pair can share camera and sensor data while Android supplies internet through the same cable. No ADB or USB debugging is required. Leave both apps open and enable USB tethering on Android. You choose when to start capture.
+
+The [optional debugging tunnel](USB.md) remains available separately. The public alpha below supports manual network pairing.
 
 ## Alpha downloads
 
@@ -86,7 +88,7 @@ The phone opens WSS at `/ws` and sends the 16 hex digit code as the first text m
 | 6 | Battery percentage and charging flag, one byte each |
 | 7 | Approved gamepad button mask and two signed axes |
 
-The loopback dashboard uses a separate socket. It receives JPEGs and JSON events for pairing, peak level and motion. Any local process with access to loopback can potentially view or control this session. Use a trusted single-user PC. No persistence or recording by the receiver. This prototype has no production DoS protection, A/V drift correction, native background capture or automatic driver installation.
+The loopback dashboard uses a separate socket. It receives JPEGs and JSON events for pairing, peak level and motion. Any local process with access to loopback can potentially view or control this session. Use a trusted single-user PC. The receiver does not record media. Optional tether reconnection stores one pairing key. This prototype has no production DoS protection, A/V drift correction, native background capture or automatic driver installation.
 
 ## Development
 

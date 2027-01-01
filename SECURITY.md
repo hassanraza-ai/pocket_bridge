@@ -2,6 +2,14 @@
 
 PocketBridge is an experimental local tool for a trusted phone and a single-user computer. It has had a source review and automated tests. It has not had an independent security audit.
 
+## Automatic USB tethering
+
+[USB tethering](TETHER.md) is independent of USB debugging. The Linux receiver watches for one supported private USB network with an on-link default gateway. An explicit interface override trusts your selection. Limit TCP 8443 to the tether. Use a trusted, single-user computer and a phone you control.
+
+On initial pairing the Android app verifies the scanned leaf certificate and the receiver checks a one-use code. **Reconnect to this PC automatically** opts into persistent trust. The receiver generates a random 256-bit secret, transfers it inside the pinned TLS session and replaces any old pairing. The Linux key is stored at `~/.config/pocketbridge/tether.key` with mode 0600. Android uses app-private preferences with backup disabled. Neither store is hardware-backed. Access to either copy can permit impersonation. Do not sync or share these files.
+
+While waiting, the PC sends the current address, leaf fingerprint, nonce and HMAC-SHA256 tag to the tether gateway on UDP 38441. Android verifies the tag before opening a pinned TLS socket and responding with a separate HMAC over the address, pin and nonce. Each accepted session consumes the challenge. The receiver accepts only heartbeats or the start signal in standby. Discovery runs while the Android app is visible. It does not initiate capture. Use **Forget trusted PC** and run `--forget-tether` on the stopped receiver to revoke both copies. Pair again after suspected compromise.
+
 ## Direct USB test mode
 
 Only enable USB debugging for a trusted computer. An authorized [ADB](https://developer.android.com/studio/command-line/adb) host has broad access independent of PocketBridge's pairing and capture controls. Use a data cable and keep wireless debugging off. Turn debugging off or revoke the host when done. Never share the authorization prompt, device serial, pairing data or dashboard.
@@ -14,7 +22,7 @@ With [direct USB](USB.md), the PC binds both endpoints to IPv4 loopback. The rec
 - The dashboard listens on 127.0.0.1:8765. Local processes can read pairing information, view incoming content, grant controls and stop the session. Anyone with desktop access is effectively an operator. Avoid shared desktops, untrusted software and browser extensions with access to local pages.
 - Host and WebSocket Origin checks separate the dashboard and the phone. The receiver accepts one active sender. An address QR carries a public certificate fingerprint. The separate random code expires after five idle minutes and rotates after disconnect. A captured code could be used before you pair. Keep it out of screenshots and chats.
 - Browser clients require an IP-matching certificate trusted by the phone. The temporary certificate mode is for the native clients. Scan directly from your own dashboard. Enter the entire pairing address only if you can verify its source. A replaced QR could direct you to a different computer.
-- Native clients hold the scanned identity in memory. There is no remembered-device list, persistent client key or automatic reconnection. This preview deliberately avoids long-lived secrets. A future remember-device option would require platform key storage, per-device revocation and a fresh permission review.
+- Outside the opt-in Android tether mode, native clients hold the scanned identity in memory only. Each new session requires a fresh code.
 
 ## What each option grants
 
