@@ -1,58 +1,111 @@
-# PocketBridge delivery plan
+# PocketBridge development plan · v0.2 to v1.0
 
-**Goal** — Share individual phone peripherals with a computer over its existing local connection. Keep mobile internet usable during USB tethering. Start with a Linux reference setup and test other systems independently. All entries below are targets. See PROGRESS.md for evidence.
+**First outcome** — On Linux, plug in an Android phone, keep mobile internet over USB tethering, and select PocketBridge as the camera and microphone on a normal video-call website. Both inputs must work together, and disconnecting must stop them. A dashboard preview alone cannot establish that this works.
 
-## Product contract
+This is a development sequence. A version advances after its exit tests pass. [Progress and evidence](PROGRESS.md) records what actually ran. [The original plan](https://github.com/hassanraza-ai/pocket_bridge/blob/717809d3cd94862ed98e31a80479089e058c4ac13d3bba17c8ef0e8c3cdbfe86/ROADMAP.md) covers the earlier prototypes. Public packages stay on their last approved versions until Hassan approves publication.
 
-1. Connect by USB tethering or a trusted local network. Pick the PC interface explicitly. No account, internet relay, route changes, ADB or root on the phone.
-2. Start the receiver as an ordinary user. Show the phone address and a short-lived pairing credential on the computer. Reject other senders while sharing.
-3. On the phone select camera, microphone and/or motion. Request only the chosen permissions. Show live state, local preview and a single stop control. Never silently restart capture after disconnect.
-4. On the computer show live preview, audio level and numeric sensor readings. Expose optional OS devices to third-party applications. A preview alone does not qualify as webcam compatibility.
-5. Close streams on stop, navigation, error or connection loss. No media files, analytics or secrets in URLs or logs. Keep privileged driver installation a separate explicit action.
+## Reference configuration and responsibilities
 
-## Platform matrix
+- First target Android 8+ and Linux x86-64, starting with Debian or Ubuntu, both X11 and Wayland. Exercise PulseAudio and PipeWire with Pulse compatibility. Extend Linux packaging to Fedora after the initial acceptance run. Develop the Windows backend against the same media interface. Keep existing macOS and iOS source paths working where possible, with separate hardware gates.
+- Keep capture on Android, network and session ownership in the receiver, and OS-specific device creation behind adapters. Keep the web dashboard as a diagnostic and control surface. A call app must keep receiving media without displaying the preview.
+- The phone supplies the IP gateway. PocketBridge never takes over DHCP, routing, DNS or mobile data. Manual private-IP pairing stays available if discovery is blocked. USB debugging is unnecessary for tether mode.
+- Capture requires an explicit feature selection. Remembering a computer permits an authenticated idle connection only. Require per-session desktop permission for input control. Keep pairing data, private keys, media and coordinates out of logs. Exit on permission loss, disconnect, lock or stop. Verify cleanup before reuse.
+- Automated runs cover deterministic workloads, emulator behavior, real virtual devices and clean installs. Hassan handles physical tests. Archive the commit, package hashes, test environment and anonymized results for each candidate. Flag missing evidence explicitly.
 
-| Surface | First implementation | Native follow-up | Required evidence |
-|---|---|---|---|
-| Linux | Python receiver, loopback dashboard, v4l2loopback, PipeWire Pulse interface | signed packages, user service | Ubuntu and Fedora, Wayland, OBS and a browser call |
-| Windows | same receiver, OBS virtual camera backend | signed installer, virtual audio cable integration | Windows 11, Teams and OBS |
-| macOS | same receiver, compatible OBS camera backend | notarized app, Core Audio routing | Apple Silicon, camera permission and FaceTime test |
-| Android | foreground HTTPS page in Chrome | Kotlin CameraX, AudioRecord, SensorManager | real USB tether plus mobile data and hotspot |
-| iOS | foreground HTTPS page in Safari | Swift AVFoundation and Core Motion | user gesture permissions, Personal Hotspot and Wi-Fi |
+## Definition of a smooth Linux call
 
-Browser support, virtual hardware support and USB network reachability are separate checks for every pairing. Mark unavailable sensors and transports explicitly. Test phone-to-host routing before promising USB on any OS. Provide a Wi-Fi fallback when tether isolation prevents it.
+| Dimension | Initial target and method |
+|---|---|
+| Video throughput | Request 1280 × 720 at 30 fps. Also support 640 × 480 at 30 fps. In an independent browser count changed frame IDs over 20 seconds after warm-up. Pass at ≥29 distinct fps, p95 frame gap ≤50 ms, no gap ≥250 ms. Record the actual values. |
+| Microphone | 48 kHz mono, signed 16-bit PCM in 20 ms blocks. Alternate 500 and 1000 Hz once per second. Detect a tone in ≥95% of browser probes and ≥18 changes in 20 seconds. Limit steady-state device skips to 5 audio blocks and 6 video frames. Track startup separately and confirm live speech in a call. |
+| Concurrent traffic | Keep a single PC default route through the simulated phone and complete ≥60 requests to a separate upstream host during the media test. Verify route equality before and after. On hardware use mobile data and confirm the selected route, browsing and call traffic simultaneously. |
+| Delay and sync | Measure end-to-end delay by filming source and output together. Aim for a median below 100 ms and p95 below 150 ms. Measure a clap at the beginning and end of a 30-minute call. Aim for audio/video skew within 80 ms. Do not infer either result from socket arrival times. |
+| Recovery | Stop and replug ten times, including an IP change and an interrupted stream. Confirm device cleanup, fresh authentication and no unattended capture. Track cold-start and reconnect times. |
+| Compatibility | First verify Chrome, Firefox, OBS and a real conferencing site on Linux. Record the browser build, desktop session, kernel, driver and phone. Document apps that filter virtual devices. Respect browser and application permission prompts. |
 
-## Architecture and decisions
+## v0.2 · Capture, transport and frame pacing
 
-Use a shared browser sender and Python receiver for the first vertical slice. This makes the same protocol testable on all targets without maintaining five native UIs. Keep the network protocol independent of Python. Reassess Rust and native apps after profiling. Use HTTPS with a trusted server certificate and authenticated WSS for local transport. Isolate the dashboard on loopback. Bound message sizes, validate types and drop stale samples under load. Keep virtual devices behind optional adapters. Start with JPEG, mono PCM and timestamped motion as a debuggable baseline. Benchmark against WebRTC video and Opus before committing to production codecs. Do not introduce public discovery or relay services.
+**Dependencies** — Current pinned TLS pairing, USB network monitoring, CameraX, AudioRecord and independently bounded receiver queues.
 
-## Milestones and exit tests
+1. Replace the 15 fps limit with timestamp-based pacing, request 30 fps from the camera and keep only the latest available frame. Default to 720p and allow 480p for slower phones. Reuse buffers and skip unnecessary image transforms. Test jitter, stalls and clocks that restart.
+2. Bound queuing under congestion, lower image quality before accumulating stale video, and protect the 20 ms microphone stream. Track capture, encode, receive, virtual output and browser rates separately. Measure p50/p95 frame gaps, bitrate, CPU, memory, heat and battery.
+3. Benchmark the compatible JPEG path against a hardware H.264 prototype using Android MediaCodec and a desktop decoder. Negotiate codecs explicitly with a versioned capability exchange, timestamp media on a common monotonic clock and reject malformed sizes. Test decoder resets, keyframes, resolution changes, A/V skew and older peers. Keep JPEG fallback until performance, packaging and licensing are validated.
+4. Consider optional 1080p and 60 fps only on devices that sustain them without harming audio or tethered traffic.
 
-| Milestone | Work | Exit test |
-|---|---|---|
-| M0 · Scope | platform matrix, risks, security boundary, test plan | maintained roadmap and progress log |
-| M1 · Link | interface selection, TLS, pairing, session lifetime, simulator | wrong, expired and reused credentials fail, second phone rejected, disconnect frees session, normal tether traffic survives |
-| M2 · Video | front/rear capture, scaling, preview, virtual camera | valid frames in two independent desktop consumers, malformed input rejected, unplug releases camera |
-| M3 · Audio | audio worklet, level meter, Linux source, device cleanup | audible test recording, no feedback or residual modules, voice stays synchronized for 30 minutes |
-| M4 · Motion | acceleration and rotation with units, unavailable states, local subscription | compare motion against stationary baseline and controlled rotation, validate timestamps and denied permissions |
-| M5 · Distribution | cross-OS CI, packaging, diagnostics, upgrade guide | clean install and uninstall on each supported host, record actual versions and limitations |
-| M6 · Performance | rate adaptation, codec comparison, battery and thermal profiling | measure p50/p95 latency, FPS, bandwidth, CPU, power and drops while downloading over tether |
-| M7 · Native clients | remove manual certificate setup with QR-pinned identity, secure keystores, revoke trust, per-session consent | pair on fresh devices, reject impersonation and revoked peers, verify screen lock behavior |
-| M8 · Extensions | separately consented touchpad, gamepad, GPS, speaker, file transfer, display | each has platform-specific permission review, stop control, automated tests and rollback |
+**Exit** — Meet the media targets above with a reproducible synthetic workload and a physical Android call. If the handset misses the target, identify the slowest stage before raising resolution or bitrate. Keep emulator throughput separate from physical FPS.
 
-**MVP gate** — M1–M4 working together on a physical Linux and Android pair with simultaneous tethered internet. Other combinations remain experimental until their own checks pass. Release targets are 720p30, video below 150 ms and audio below 100 ms on USB, motion at 50 Hz when available. Publish measurements before claiming support.
+## v0.3 · Linux devices and system integration
 
-## Verification and recovery
+**Dependencies** — Begin alongside v0.2 using deterministic test streams. Require v0.2 hardware results for release.
 
-- Automate parser boundaries, transport authentication, simulated media, session cleanup and adapter failures. Run on Linux, macOS and Windows. Keep optional drivers out of baseline CI.
-- Record OS, browser, driver, network mode and phone model for each physical test. Compare connectivity before, during and after sharing. Test cable removal, hotspot isolation, camera contention, denied permissions, locked screen, rotation and slow consumers.
-- Treat pairing credentials, captured media and sensor data as sensitive. Test hostile origins, replay, oversized messages and inactive sessions. Stop capture on errors, release devices and require fresh consent.
-- On a regression disable just the affected adapter, preserve preview and document the last working configuration. Track test evidence and pending work in PROGRESS.md with each milestone.
+- Use [v4l2loopback](https://github.com/v4l2loopback/v4l2loopback) with a dedicated PocketBridge label and browser-compatible exclusive capture. Never claim an unrelated virtual camera. Detect ambiguous names, missing write access and busy devices. Expose a camera only for opted-in video. Start a private audio source through PulseAudio or [PipeWire-Pulse](https://docs.pipewire.org/page_man_pipewire-pulse_1.html) and clean it up on disconnect.
+- Provide one launch path for both devices, plus preview-only and single-device modes. Show missing prerequisites independently. Never run the receiver as root. Separate driver provisioning from ordinary operation. Include kernel-header, Secure Boot, module conflict and rollback instructions.
+- Validate simultaneous browser camera and microphone reads with real OS devices and synthetic media, then repeat on physical hardware. Check that stopping one output cannot interrupt another and that missing drivers leave diagnostics usable.
 
-## Development and release decisions
+**Exit** — System selectors show the intended inputs in two independent consumers. A website can request them through standard browser permission controls. The Linux setup guide works from a clean user account. Normal disconnect leaves no live capture or temporary microphone.
 
-Hassan will handle physical acceptance. The approved v0.1.0-alpha distribution covers Android APK, Windows portable executable and installer, Linux AppImage and DEB, GitHub release checksums and GitHub Pages. macOS and iPhone remain source targets. Software verification and physical acceptance are tracked separately in PROGRESS.md.
+## v0.4 · Desktop control center and installer
 
-### Preview implementation notes
+**Dependencies** — Stable Linux adapter state and diagnostics from v0.3.
 
-[Software status](PROGRESS.md) records the implementation against each stage. The default phone capture profile is 640 × 480 with opt-in 720p on Android and the web. Production codec selection remains open. Native trust is session-oriented. No saved credential requires a keystore in this preview. Stop and restart the temporary receiver to rotate its certificate. Reassess keystores and revocation before adding remembered devices. The display extension mirrors an existing source.
+- Build a small native desktop shell over a local, access-controlled receiver interface. Include connection state, current devices, camera profile, audio meter, preview, drops and clear stop/forget controls. Keep command-line and headless paths.
+- Add a guided first run that detects OS and drivers, explains proposed changes before elevating a narrowly scoped installation step, then verifies both devices. Add keyboard navigation, high contrast, screen reader status and notifications for capture. Make login startup opt-in.
+- Package a versioned DEB and portable Linux option. Preserve user settings on upgrade and remove only owned configuration on uninstall. Test cancellation, dependency failure, reboot and rollback.
+
+**Exit** — A first-time user can install, pair, join a call, stop and remove PocketBridge without routine terminal commands. UI state follows the actual driver and session state.
+
+## v0.5 · Reliable reconnect and trusted devices
+
+**Dependencies** — User-facing consent and status surfaces. Preserve the existing one-phone tether pairing while migrating.
+
+- Test duplicate cables, delayed DHCP, gateway changes, VPNs, lock, sleep, permission revocation and transport loss. Back off retries and pause after deliberate disconnect. Never fall back to another network silently.
+- Move persistent credentials to Android Keystore and an appropriate per-user desktop secret store. Design migration, expiry, replacement and revocation. Keep no-save pairing available. Show the transport, device identity and last successful connection without leaking addresses into telemetry.
+- Reconnect to standby only. Stop capture and revoke pointer grants on interruption. Explain when Android requires a foreground app or a USB setting change.
+
+**Exit** — Ten successful replug cycles with fresh session challenges. A forgotten peer, stale proof or replaced certificate cannot restart a session. Capture always needs a fresh user action.
+
+## v0.6 · Speaker and input peripherals
+
+**Dependencies** — Separate permissions and channel budgets from v0.5.
+
+- Add an opt-in desktop audio sink for phone playback with a bounded jitter buffer, mute, volume and feedback protection. Keep it isolated from microphone capture. Make screen mirroring a separate permission.
+- Extend the touchpad to gestures and configurable sensitivity. Use existing Linux desktop or uinput backends. Add a gamepad with axis calibration and a drawing tablet with absolute coordinates, pressure only where available and screen mapping.
+- Require visible desktop approval, an emergency revoke action and release of all held keys/buttons on any failure. Discard stale input on reconnect.
+
+**Exit** — Independent speaker, pointer, gamepad and drawing tests pass under supported desktops. Disconnect mid-drag leaves no stuck input. Simultaneous playback cannot loop back into the microphone by default.
+
+## v0.7 · Motion, GPS and environmental sensors
+
+**Dependencies** — Negotiated capabilities and independent subscription lifetimes.
+
+- Report available sensors, sampling rates, units, coordinate frames, accuracy and timestamps. Add calibration, orientation compensation, rate limits and stale-data indicators.
+- Offer motion through gamepad mapping or a documented, authenticated local API. Expose GPS to consenting mapping clients, with coarse location by default. Integrate brightness or proximity only when hardware reports it and an application has a supported consumer.
+- Document the distinction between OS device support and app-specific data. Never impersonate a website's location permission or retain sensor history by default.
+
+**Exit** — Reproducible traces match test fixtures for stationary, rotated and absent sensors. Revocation closes only the relevant stream. Verify at least one real consumer for each claimed integration.
+
+## v0.8 · Phone-assisted authentication
+
+**Dependencies** — Protected credential storage, revocation and separate security review.
+
+- Prefer platform [cross-device passkeys](https://fidoalliance.org/passkeys/) for supported websites. Use Android's local biometric prompt for sensitive PocketBridge actions. Keep fingerprint data on the phone within the [Android biometric security boundary](https://source.android.com/docs/security/features/biometric).
+- Evaluate desktop approval using platform-supported authenticators, explicit relying-party identity and short-lived, session-bound challenges. Keep OS login integration experimental with a separate test account and an independent recovery method. Do not change default login settings.
+
+**Exit** — Verify consent, cancellation, expiry, phishing resistance, lost-phone recovery and revocation in an isolated environment before any login integration ships. No raw fingerprints or biometric templates cross the link.
+
+## v1.0 · Linux and Windows release readiness
+
+**Dependencies** — Close the core quality and privacy gates. Keep optional features experimental until individually verified.
+
+- Keep protocol and receiver CI on Windows throughout. After Linux acceptance, implement Windows device discovery, a compatible virtual camera, microphone source and native input paths. Decide on third-party backends versus signed drivers using installation, permission, licensing, latency and removal tests.
+- Run clean-machine installation and upgrade tests for Linux and Windows 11, including browser calls, OBS, device contention, sleep, network changes and 30-minute thermal runs. Preserve the earlier manual mode and document unsupported OS/device combinations.
+- Establish durable signing identities, protected build secrets, dependency inventories, checksums, reproducible release notes and previous-version rollback. Test GitHub Pages links and mobile layouts before calling a release ready.
+
+**Exit** — Publish a per-platform support matrix backed by measured tests. Obtain Hassan's approval before distributing a new release or changing public downloads. Keep known limitations and rollback links alongside each package.
+
+## Working order
+
+1. Land v0.2 capture changes and v0.3 Linux adapters together, then run [the Linux reference test](LINUX_AV.md).
+2. Fix the first failing physical measurement and record the comparison with the current alpha. Leave hardware-only checks pending until measured.
+3. Build the desktop experience and trusted-device migration, then expand peripherals independently behind explicit controls.
+4. Maintain [security guidance](SECURITY.md), [hardware checks](HARDWARE.md) and the [evidence log](PROGRESS.md) alongside each change. Revert an adapter or codec independently if it regresses core video calls.

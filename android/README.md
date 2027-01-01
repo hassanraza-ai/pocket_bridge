@@ -8,7 +8,7 @@ Use JDK 17, Gradle 8.9 and Android SDK 35. From this directory run `gradle :app:
 
 ## Automatic USB tethering
 
-Use the [Linux tether guide](../TETHER.md) and matching debug APK. The dedicated `#pbt1=` QR carries the private endpoint and public certificate pin. Opt into one remembered PC for authenticated discovery while the app is visible. USB debugging is unnecessary. Sharing still requires a tap.
+Use the [Linux call guide](../LINUX_AV.md) with the current debug APK and DEB. The [earlier tether guide](../TETHER.md) covers the published alpha. The dedicated `#pbt1=` QR carries the private endpoint and public certificate pin. Opt into one remembered PC for authenticated discovery while the app is visible. USB debugging is unnecessary. Sharing still requires a tap.
 
 ## Direct USB
 
@@ -23,7 +23,7 @@ Follow the [USB guide](../USB.md) and use the matching test receiver. A dedicate
 
 The QR encodes `https://<private IPv4>:8443/#pb1=<lowercase SHA-256 of leaf certificate DER>`. Network mode accepts only RFC 1918 addresses. The client verifies the scanned leaf fingerprint, date and hostname. Redirects and system proxies are disabled for this connection. The scan is trusted only in memory. Rescan after certificate rotation or process restart. No long-term pairing credential is stored.
 
-The native sender targets 640 × 480 JPEG by default with optional 1280 × 720 output at up to 30 fps, mono 48 kHz PCM and motion up to 50 Hz. The browser remains available. Physical tests and production signing remain pending.
+The native sender requests 30 fps at 1280 × 720 by default or 640 × 480 with HD off, using JPEG video, mono 48 kHz PCM and motion up to 50 Hz. The browser remains available. Physical tests and production signing remain pending.
 
 ## Touchpad
 

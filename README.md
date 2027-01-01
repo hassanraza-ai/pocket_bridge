@@ -4,18 +4,24 @@ Use a phone's camera, microphone and motion sensors on a computer over an existi
 
 | Component | Current scope |
 |---|---|
-| Phone | Foreground HTTPS tab targeting Android Chrome and iOS Safari. Browser support and permissions determine available features. |
+| Phone | Foreground Android and iPhone apps or an HTTPS tab targeting Android Chrome and iOS Safari. Browser support and permissions determine available features. |
 | Desktop | Local dashboard targeting Linux, Windows and macOS. Shows video, microphone peak and six motion axes. |
 | Virtual webcam | Optional [pyvirtualcam](https://github.com/letmaik/pyvirtualcam) adapter. Requires an installed backend. |
 | Virtual microphone | Optional Linux adapter using pactl and pacat via PulseAudio or pipewire-pulse. Optional stereo playback into a preinstalled virtual cable on Windows or macOS. |
 
 Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting and removal](OPERATIONS.md). The phone feature matrix is in [development status](PROGRESS.md).
 
+## Linux call preview · development branch
+
+[Set up the camera and microphone for websites and desktop apps](LINUX_AV.md). The Android preview targets 720p at 30 fps with a 480p option. On Linux, `--tether --system-devices` looks for a dedicated PocketBridge webcam and a working PulseAudio or PipeWire-Pulse session. The phone can still supply internet over USB. A desktop preview works even if the virtual devices are unavailable. See [measurements and limits](PROGRESS.md).
+
+**The published v0.1.1-alpha downloads below predate these changes.** The preview uses a matched test APK and DEB. USB debugging is unnecessary.
+
 ## Automatic USB tethering for Linux and Android
 
 [Pair once and reconnect over USB tethering](TETHER.md). The test pair can share camera and sensor data while Android supplies internet through the same cable. No ADB or USB debugging is required. Leave both apps open and enable USB tethering on Android. You choose when to start capture.
 
-The [optional debugging tunnel](USB.md) remains available separately. Use the matching pair below for automatic tethering.
+The [optional debugging tunnel](USB.md) remains available separately. Use the matching pair below for the earlier tethering release.
 
 ## USB tethering downloads · v0.1.1-alpha
 
@@ -75,18 +81,18 @@ python bridge.py --bind 192.168.42.10 --cert pc.pem --key pc-key.pem
 
 ## Make devices available to other apps
 
-- **Camera** — Install `python -m pip install -r requirements-camera.txt`. On Linux install [v4l2loopback](https://github.com/v4l2loopback/v4l2loopback) for your kernel. On a fresh test system with the module unloaded, an administrator can run `sudo modprobe v4l2loopback exclusive_caps=0 card_label=PocketBridge`. Use `--camera --camera-device /dev/video42` with your actual loopback node to choose the output explicitly. Some [browser consumers need exclusive capture mode](https://github.com/v4l2loopback/v4l2loopback#options). With `exclusive_caps=1`, certain [driver versions can fail to reopen](https://github.com/letmaik/pyvirtualcam/issues/61) after a session. Close consumers and use a separate nonexclusive loopback device if available. On Windows/macOS follow pyvirtualcam's compatible OBS virtual camera setup. Leave OBS's own camera output off. Add `--camera` to the receiver command and start phone video before selecting the virtual camera in a second application.
+- **Camera** — Install `python -m pip install -r requirements-camera.txt` in your virtual environment. Follow the [Linux call setup](LINUX_AV.md) for an exclusive capture device and manual device selection. On Windows/macOS follow pyvirtualcam's compatible OBS virtual camera setup. Leave OBS's own camera output off. Add `--camera` to the receiver command and start phone video before selecting the virtual camera in a second application.
 - **Microphone on Linux** — Check that `pactl info` and `pacat --version` work in your desktop session. Add `--mic`, enable the phone microphone and select PocketBridge as the recording source. Avoid routing desktop audio to the temporary sink. The adapter removes its modules on normal disconnect.
 - **Virtual cable on Windows or macOS** — Install a virtual audio loopback device of your choice. Run `python -m pip install "sounddevice>=0.5,<1"` and `python -m sounddevice`. Identify the playback side of the cable, then append `--cable N` with its numeric output ID. Confirm the printed destination before sharing. Select the recording side of that same cable in the call app. The device must accept stereo 48 kHz. Check IDs again after device changes. Selecting speakers can expose your audio and cause feedback. Do not combine this option with `--mic`.
 - Combine the camera and one audio flag to test a call. Run the receiver as your normal user. If an adapter fails, check terminal diagnostics, fix the backend and restart. Preview works without drivers.
 
 ## Protocol and limits
 
-The phone opens WSS at `/ws` and sends the 16 hex digit code as the first text message within 10 seconds. The receiver answers `ready`. One sender per process. The code rotates after 5 minutes idle or on disconnect. The client sends `ping` every five seconds. The server replies `pong`. The phone stops capture after 15 seconds without an acknowledgement while the page is running. Each binary message starts with a type byte.
+For first-time pairing, the phone opens WSS at `/ws` and sends the 16 hex digit code as the first text message within 10 seconds. A trusted Android tether session can instead use the [reconnect protocol](TETHER.md). The receiver answers `ready`. One sender per process. The code rotates after 5 minutes idle or on disconnect. The client sends `ping` every five seconds. The server replies `pong`. The phone stops capture after 15 seconds without an acknowledgement while the page is running. Each binary message starts with a type byte.
 
 | Byte | Payload |
 |---|---|
-| 1 | 640 × 480 JPEG at up to 15 fps or optional 1280 × 720 at up to 30 fps, 512 KiB maximum per image |
+| 1 | 640 × 480 or 1280 × 720 JPEG at up to 30 fps depending on sender, 512 KiB maximum per image |
 | 2 | 960 signed little-endian 16-bit mono samples at 48 kHz |
 | 3 | JSON array of monotonic milliseconds, acceleration including gravity x/y/z in m/s² and rotation alpha/beta/gamma in degrees/s. Missing axes are null. |
 | 4 | Approved pointer action and two signed deltas |
@@ -106,7 +112,9 @@ On a dedicated Linux test system, run `python linux_devices.py audio` with a wor
 
 ## Monitoring and quality profiles
 
-The dashboard estimates delivered frames per second, JPEG payload megabits per second and motion samples per second over the last display interval. These measurements exclude protocol overhead and other traffic. A slow dashboard can miss packets. Adaptive mode adjusts JPEG quality when encoding or transmission falls behind. Data saver caps video at 8 fps. Detail uses higher JPEG quality. These three profiles use 640 × 480. The Android and browser senders also offer **Experimental HD** for 1280 × 720 output at up to 30 fps. Resolution stays fixed until the next pairing. A lower resolution input can be scaled or letterboxed. Frames over 512 KiB are skipped and JPEG quality decreases. HD may increase heat, network usage and audio delay. Reconnect with the default profile if streaming stutters.
+Incoming fps, video payload rate and motion samples are dashboard estimates. A slow dashboard can miss packets. In development builds, separate output counters show writes to the enabled devices. Check playback in the destination app as well.
+
+The current Android source defaults to 1280 × 720 and requests 30 fps for both HD and 640 × 480. Browser profiles still offer Adaptive, Data saver (8 fps), Detail and Experimental HD. A lower-resolution input can be scaled or letterboxed. JPEGs above 512 KiB are skipped. On slower phones stop and try 480p. See [Linux call troubleshooting](LINUX_AV.md).
 
 ## Local motion feed
 
