@@ -13,7 +13,7 @@ Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting
 
 [Compatibility and rollback](SUPPORT.md) · [Phone readings and local clients](SENSORS.md) · [Optional biometric confirmation](AUTHENTICATION.md)
 
-[Product priorities](PRODUCT.md) · [Use Android as a mouse and keyboard](PERIPHERALS.md#mouse-and-keyboard)
+[Development plan](PLAN.md) · [Product priorities](PRODUCT.md) · [Use Android as a mouse and keyboard](PERIPHERALS.md#mouse-and-keyboard)
 
 ## Linux desktop · development preview
 
