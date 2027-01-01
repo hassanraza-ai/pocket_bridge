@@ -521,8 +521,10 @@ class Window(Gtk.ApplicationWindow):
             self.placeholder.set_text("Camera off")
             self.title_text.set_text("Live preview")
         if self.input_kind:
-            name = {"touch": "touchpad", "game": "gamepad", "tablet": "drawing tablet"}[self.input_kind]
-            needs_kernel = self.input_kind != "touch" or os.getenv("XDG_SESSION_TYPE") == "wayland"
+            name = {"touch": "touchpad", "game": "gamepad", "tablet": "drawing tablet",
+                    "keys": "keyboard", "remote": "mouse and keyboard"}[self.input_kind]
+            needs_kernel = (self.input_kind in ("tablet", "game") or not os.getenv("DISPLAY")
+                            or os.getenv("XDG_SESSION_TYPE") == "wayland")
             available = not needs_kernel or os.access("/dev/uinput", os.W_OK)
             self.allow_input.set_label("Allow " + name)
             if self.permission == "active":
@@ -533,7 +535,11 @@ class Window(Gtk.ApplicationWindow):
                 self.detail.set_text("Input requires access to /dev/uinput. Check desktop permissions, then reconnect.")
             else:
                 self.status.set_text("Permission needed")
-                self.detail.set_text(f"Allow this phone to use the {name} anywhere on your PC this session? Stop sharing to decline.")
+                if self.input_kind in ("remote", "keys"):
+                    self.detail.set_text("This phone can type, use shortcuts and submit commands in any focused app. "
+                                         "Approve only your own phone. Stop sharing to decline.")
+                else:
+                    self.detail.set_text(f"Allow this phone to use the {name} anywhere on your PC this session? Stop sharing to decline.")
             if not self.preview.get_visible():
                 self.title_text.set_text(name.capitalize())
                 self.placeholder.set_text("Input enabled" if self.permission == "active" else "Waiting for approval")

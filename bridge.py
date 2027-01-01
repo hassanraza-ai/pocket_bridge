@@ -21,6 +21,7 @@ from PIL import Image
 from outputs import DeviceQueues, Outputs
 from usb_link import Cable, CableError
 from touchpad import Touchpad
+from remote_input import Remote, DesktopInput, LinuxKeyboard, XKeyboard
 from tablet import Tablet, LinuxTablet
 from gamepad import Gamepad, LinuxGamepad, WindowsGamepad
 from transfer import Relay
@@ -95,6 +96,7 @@ class Session:
         self.pad = Touchpad(pointer)
         self.game = Gamepad(gamepad)
         self.tablet = Tablet()
+        self.remote = Remote()
         self.display_enabled = display
         self.display_id = None
         self.presenter = None
@@ -193,6 +195,8 @@ class Session:
         ws = web.WebSocketResponse(max_msg_size=MAX_FRAME + 2, heartbeat=10, compress=False,
                                    timeout=2)
         ws.headers["X-PocketBridge-Sensors"] = "1"
+        if self.remote.factory:
+            ws.headers["X-PocketBridge-Input"] = "1"
         try:
             await ws.prepare(request)
             try:
@@ -223,6 +227,8 @@ class Session:
                 return await close(ws, 1008)
             self.pair_error = False
             self.pad.reset()
+            self.pad.allow_drag = bool(self.remote.factory)
+            self.remote.reset()
             self.game.reset()
             self.tablet.reset()
             self.sender = ws
@@ -250,6 +256,14 @@ class Session:
                         return await close(ws, 1008)
                     self.standby = False
                     self.publish(None)
+                    continue
+                if msg.type == WSMsgType.TEXT and msg.data in ("keys:request", "remote:request"):
+                    mode = msg.data.split(":")[0]
+                    if (not first_payload or self.game.requested or self.tablet.requested
+                            or self.display_id or not self.remote.ask(mode)):
+                        await ws.send_str(mode + ":off")
+                        return await close(ws, 1008)
+                    first_payload = False
                     continue
                 if self.tablet.requested:
                     if msg.type != WSMsgType.BINARY or self.tablet.owner is None:
@@ -311,7 +325,7 @@ class Session:
                     continue
                 first_payload = False
                 if msg.type == WSMsgType.TEXT and msg.data == "files:request":
-                    if self.files and not self.pad.requested and self.relay is None:
+                    if self.files and not self.pad.requested and not self.remote.requested and self.relay is None:
                         self.relay = Relay()
                         self.publish(None)
                         await ws.send_str("files:" + self.relay.tokens[True])
@@ -319,7 +333,7 @@ class Session:
                         await ws.send_str("files:off")
                     continue
                 if msg.type == WSMsgType.TEXT and msg.data == "touch:request":
-                    if self.relay is not None:
+                    if self.relay is not None or self.remote.requested:
                         await ws.send_str("touch:off")
                         continue
                     if self.pad.request():
@@ -329,6 +343,18 @@ class Session:
                     continue
                 if msg.type != WSMsgType.BINARY:
                     return await close(ws, 1003)
+                if self.remote.requested and msg.data[:1] in (b"\x04", b"\x0b"):
+                    if self.remote.owner is None:
+                        return await close(ws, 1008)
+                    try:
+                        self.remote.dispatch(msg.data)
+                    except ValueError:
+                        return await close(ws, 1007)
+                    except Exception:
+                        return await close(ws, 1011)
+                    if msg.data[0] == 11:
+                        await ws.send_str("keys:sent")
+                    continue
                 if msg.data[:1] == b"\x04":
                     if self.pad.owner is None:
                         if self.pad.requested:
@@ -378,6 +404,7 @@ class Session:
                 self.display_id = self.presenter = None
                 self.answered = False
                 self.pad.revoke()
+                self.remote.revoke()
                 self.game.revoke()
                 self.tablet.revoke()
                 relay, self.relay = self.relay, None
@@ -609,6 +636,10 @@ async def main(args, link=None):
         # No input backend opens until the GTK user approves its fresh nonce.
         session.pad.factory = LinuxPointer if (os.getenv("XDG_SESSION_TYPE") == "wayland"
                                               or not os.getenv("DISPLAY")) else Pointer
+        def open_remote():
+            keys = LinuxKeyboard if session.pad.factory is LinuxPointer else XKeyboard
+            return DesktopInput(keys, session.pad.factory if session.remote.mode == "remote" else None)
+        session.remote.factory = open_remote
         session.game.factory = LinuxGamepad
         session.tablet.factory = LinuxTablet
     else:

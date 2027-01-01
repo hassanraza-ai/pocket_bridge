@@ -7,6 +7,7 @@ from evdev import InputDevice, ecodes as e
 from gamepad import LinuxGamepad
 from tablet import LinuxTablet
 from touchpad import LinuxPointer
+from remote_input import LinuxKeyboard, parse_keys
 
 
 def readback(factory, name, report, required):
@@ -36,8 +37,9 @@ def readback(factory, name, report, required):
 
 if __name__ == "__main__":
     assert os.environ.get("PB_DISPOSABLE_INPUT") == "1"
-    readback(LinuxPointer, "PocketBridge Touchpad", lambda d: d.apply(0, 18, -9),
-             {(e.EV_REL, e.REL_X, 18), (e.EV_REL, e.REL_Y, -9)})
+    readback(LinuxPointer, "PocketBridge Touchpad", lambda d: (d.apply(0, 18, -9), d.apply(4, 0, 0), d.apply(5, 0, 0)),
+             {(e.EV_REL, e.REL_X, 18), (e.EV_REL, e.REL_Y, -9),
+              (e.EV_KEY, e.BTN_LEFT, 1), (e.EV_KEY, e.BTN_LEFT, 0)})
     readback(LinuxGamepad, "PocketBridge Gamepad",
              lambda d: (d.apply(1, -91, 55), d.apply(0, 0, 0)),
              {(e.EV_KEY, e.BTN_SOUTH, 1), (e.EV_KEY, e.BTN_SOUTH, 0),
@@ -47,3 +49,8 @@ if __name__ == "__main__":
              {(e.EV_KEY, e.BTN_TOUCH, 1), (e.EV_KEY, e.BTN_TOUCH, 0),
               (e.EV_ABS, e.ABS_PRESSURE, 617), (e.EV_ABS, e.ABS_PRESSURE, 0),
               (e.EV_ABS, e.ABS_X, 500), (e.EV_ABS, e.ABS_Y, 990)})
+
+    readback(LinuxKeyboard, "PocketBridge Keyboard",
+             lambda d: d.type_keys(parse_keys(b"\x0b\x00A!") + parse_keys(bytes([11, 5]))),
+             {(e.EV_KEY, code, value) for code in (e.KEY_A, e.KEY_1, e.KEY_LEFT, e.KEY_LEFTSHIFT)
+              for value in (0, 1)})

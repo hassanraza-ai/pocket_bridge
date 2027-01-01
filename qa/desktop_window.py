@@ -62,7 +62,7 @@ def respond(response):
     return True
 
 
-async def phone(event, output=False):
+async def phone(event, output=False, keyboard=None):
     url = event["address"]
     # The test peer verifies the certificate pin from the actual on-screen QR.
     import base64
@@ -77,6 +77,17 @@ async def phone(event, output=False):
         async with client.ws_connect(url + "/ws", origin=url, ssl=aiohttp.Fingerprint(cert)) as ws:
             await ws.send_str(event["code"])
             assert await ws.receive_str() == "ready"
+            if keyboard is not None:
+                await ws.send_str("remote:request")
+                assert await ws.receive_str(timeout=12) == "remote:on"
+                assert await asyncio.to_thread(keyboard.wait, 10)
+                for packet in (b"\x0b\x00Desk 2!", bytes([11,2]), bytes([11,5]), b"\x0b\x00#"):
+                    await ws.send_bytes(packet)
+                    assert await ws.receive_str(timeout=4) == "keys:sent"
+                await ws.send_bytes(bytes([4,0,24,12]))
+                async for _ in ws:
+                    pass
+                return
             if output:
                 await ws.send_str("speaker:request")
                 assert await ws.receive_str(timeout=10) == "speaker:on"
@@ -191,6 +202,39 @@ def test():
         assert not errors and b"pb_phone_" not in subprocess.check_output(["pactl", "list", "short", "sinks"])
         subprocess.check_call(["pactl", "unload-module", guard])
         print("Native speaker approval and removal passed", flush=True)
+        event = latest.copy()
+        ready_to_type = threading.Event()
+        def keyboard_peer():
+            try:
+                asyncio.run(phone(event, keyboard=ready_to_type))
+            except Exception as exc:
+                errors.append(type(exc).__name__)
+        typing = threading.Thread(target=keyboard_peer, daemon=True)
+        typing.start()
+        spin(lambda: win.allow_input.get_visible() or errors)
+        assert not errors, errors
+        assert win.allow_input.get_label() == "Allow mouse and keyboard"
+        win.allow_input.clicked()
+        spin(lambda: latest.get("permission") == "active" or errors)
+        assert not errors, errors
+        test_window = Gtk.Window()
+        field = Gtk.Entry()
+        test_window.add(field)
+        test_window.show_all()
+        test_window.present()
+        field.grab_focus()
+        spin(lambda: field.has_focus())
+        pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
+        _, x, y = pointer.get_position()
+        ready_to_type.set()
+        spin(lambda: field.get_text() == "Desk #2" or errors)
+        assert not errors, errors
+        spin(lambda: pointer.get_position()[1:] != (x, y))
+        test_window.destroy()
+        win.stop.clicked()
+        spin(lambda: win.phase == "pair" and not typing.is_alive())
+        assert not errors and not win.allow_input.get_visible(), errors
+        print("Approved pointer and keyboard typed into a separate GTK app, edited and stopped", flush=True)
         event = latest.copy()
         peer = threading.Thread(target=simulate, daemon=True)
         peer.start()

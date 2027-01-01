@@ -69,6 +69,8 @@ class Panel:
             if grant.status():
                 state.update(input=name, permission=grant.status())
                 break
+        if s.remote.status():
+            state.update(input=s.remote.mode, permission=s.remote.status())
         if frame:
             state["jpeg"] = encode(frame)
             state["size"] = s.preview_size
@@ -95,6 +97,8 @@ class Panel:
                         continue
                     _, name, token = parts
                     grant = {"touch": s.pad, "game": s.game, "tablet": s.tablet}.get(name)
+                    if name in ("keys", "remote") and s.remote.mode == name:
+                        grant = s.remote
                     try:
                         if grant and grant.approve(self, token):
                             await s.sender.send_str(name + ":on")
