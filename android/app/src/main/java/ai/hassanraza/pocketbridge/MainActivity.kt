@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
         radios?.permissionResult()
     }
     private lateinit var playbackPanel: LinearLayout
+    private lateinit var bluetoothOutput: Switch
     private lateinit var sound: Button
     private lateinit var volume: SeekBar
     internal var phoneAudio: PhoneAudio? = null
@@ -501,6 +502,19 @@ class MainActivity : ComponentActivity() {
             })
         }
         playbackPanel.addView(volume)
+        bluetoothOutput = Switch(this).apply {
+            text = "Use connected Bluetooth audio"
+            setOnCheckedChangeListener { _, _ ->
+                if (phoneAudio?.playing == true) {
+                    phoneAudio?.mute()
+                    sound.text = "Enable sound"
+                }
+                if (phoneAudio != null) status.text = if (bluetoothOutput.isChecked)
+                    "Select one Bluetooth headset or speaker in Android, then enable sound."
+                    else "Enable sound to use the default Android output."
+            }
+        }
+        playbackPanel.addView(bluetoothOutput)
         sound = Button(this).apply {
             style(primary = true)
             text = "Enable sound"
@@ -509,8 +523,13 @@ class MainActivity : ComponentActivity() {
                 if (player.playing) {
                     player.mute()
                     text = "Enable sound"
-                } else if (player.enable()) text = "Mute"
-                else status.text = "Audio busy. Try enabling sound again."
+                    status.text = "PC audio muted"
+                } else if (player.enable(bluetoothOutput.isChecked)) {
+                    text = "Mute"
+                    status.text = if (bluetoothOutput.isChecked) "Checking Bluetooth output…" else "PC audio enabled"
+                } else status.text = if (bluetoothOutput.isChecked)
+                    "Connect one Bluetooth audio device in Android first. Playback muted."
+                    else "Audio busy. Try enabling sound again."
             }
         }
         playbackPanel.addView(sound)
@@ -742,7 +761,7 @@ class MainActivity : ComponentActivity() {
                 volume.progress = 50
                 PhoneAudio(this, { sound.text = "Enable sound" }, {
                     finishSession("Unable to play PC audio")
-                }).also { phoneAudio = it }
+                }, { status.text = it }).also { phoneAudio = it }
             }
             return
         }
@@ -922,6 +941,7 @@ class MainActivity : ComponentActivity() {
         pointerOptions.visibility = View.GONE
         padStatus.visibility = View.GONE
         phoneAudio = null
+        bluetoothOutput.isChecked = false
         playbackPanel.visibility = View.GONE
         controller.end()
         game.isChecked = false

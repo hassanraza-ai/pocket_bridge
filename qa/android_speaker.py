@@ -39,7 +39,7 @@ async def stream():
         await proc.wait()
 
 
-async def exercise(window=None):
+async def exercise(window=None, radios=False):
     local, child = socket.socketpair()
     try:
         proc = await asyncio.create_subprocess_exec("/usr/bin/pocketbridge", "--tether-interface",
@@ -57,7 +57,7 @@ async def exercise(window=None):
         while data["phase"] == "waiting":
             data = await state()
         assert data["phase"] == "pair"
-        if window is None:
+        if window is None and not radios:
             writer.write(b"pair-manual\n")
             await writer.drain()
             while not data.get("code"):
@@ -68,7 +68,7 @@ async def exercise(window=None):
         assert Image.open(io.BytesIO(png)).width > 100
         pair = subprocess.check_output(["zbarimg", "--quiet", "--raw", "-"], input=png).decode().strip()
         pair = pair.splitlines()[-1]
-        inputs = (["-e", "remote", "yes", "-e", "qr", data["qr"]] if window is not None else
+        inputs = (["-e", "radios" if radios else "remote", "yes", "-e", "qr", data["qr"]] if radios or window is not None else
                   ["-e", "speaker", "yes", "-e", "pair", pair, "-e", "code", data["code"]])
         assert pair.startswith(data["address"] + "/#pbt1=")
         run = await asyncio.create_subprocess_exec(*ADB, "shell", "am", "instrument", "-w",
@@ -76,6 +76,39 @@ async def exercise(window=None):
             "ai.hassanraza.pocketbridge.dev.test/androidx.test.runner.AndroidJUnitRunner",
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
         result = asyncio.create_task(run.communicate())
+        if radios:
+            async def radio_check():
+                requested = False
+                while True:
+                    event = await state()
+                    if event.get("ticket"):
+                        writer.write(b"pair-accept " + event["ticket"].encode() + b"\n")
+                        await writer.drain()
+                    status = event.get("radios")
+                    if not status:
+                        continue
+                    assert status["hotspot"] == "unknown" and not status["devices"]
+                    assert not any(event["delivered"].values())
+                    if status["state"] in ("unsupported", "denied"):
+                        return status["state"]
+                    if status["state"] == "ready" and not requested:
+                        writer.write(b"radios " + status["ticket"].encode() + b" scan\n")
+                        requested = True
+                        await writer.drain()
+            checker = asyncio.create_task(radio_check())
+            try:
+                out, _ = await asyncio.wait_for(result, 60)
+                if b"OK (2 tests)" not in out:
+                    for line in out.decode(errors="replace").splitlines():
+                        if "CableTest.kt:" in line:
+                            print(line[:120].replace(data["qr"], "[qr]"))
+                    raise AssertionError("Android radio check failed")
+                reason = await asyncio.wait_for(checker, 5)
+                print("Android radio session, no capture, hotspot unknown and BLE", reason, flush=True)
+                return
+            finally:
+                checker.cancel()
+                await asyncio.gather(checker, return_exceptions=True)
         if window is not None:
             async def authorize():
                 while True:
@@ -164,6 +197,7 @@ def main():
                 pulse("load-module", "module-null-sink", "sink_name=speaker_guard")
                 pulse("set-default-sink", "speaker_guard")
                 asyncio.run(exercise())
+                asyncio.run(exercise(radios=True))
                 import tkinter as tk
                 window = tk.Tk()
                 window.geometry("500x200+100+100")

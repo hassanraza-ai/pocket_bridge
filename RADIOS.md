@@ -9,7 +9,11 @@ Use a matched development APK and Linux desktop. Connect USB tethering, select *
 3. Select your accessory and click **Read accessory battery**. Approve on the phone. Android connects and reads the standard Battery Level characteristic (0x2A19) of the Battery Service (0x180F). Android may ask about pairing. Decline devices you do not recognize. There are no configurable GATT writes. Many earbuds, watches and other devices lack this readable service.
 4. A new scan clears the list. Stop sharing to end discovery or close the GATT connection and clear the session. Remove any Android system bond separately in Settings. Permission to use Nearby devices can also be revoked in Android settings.
 
-The phone retains control of the radio. This first integration is available within PocketBridge. It does not add a controller to Linux Bluetooth settings, forward the HCI interface, or give every Linux app access to all profiles. For audio, try the existing separate **Speaker** mode and select the headset through Android. Real headset routing and latency are unverified.
+The phone retains control of the radio. This first integration is available within PocketBridge. It does not add a controller to Linux Bluetooth settings, forward the HCI interface, or give every Linux app access to all profiles.
+
+## Bluetooth headphones or speakers
+
+Connect a single media headset or speaker in Android before starting PocketBridge. Choose **Speaker** on the phone and approve audio playback in Linux. Select **PocketBridge Phone** as the output of your Linux app. Switch on **Use connected Bluetooth audio** on Android and tap **Enable sound**. A2DP and Android 12+ BLE media devices are eligible. PocketBridge requests that device and checks Android's reported [playback route](https://developer.android.com/reference/android/media/AudioRouting) before sending PC audio to the player. If the device is missing or the route changes, the app attempts to mute. Android may reroute buffered audio during changes. Avoid sensitive playback while testing. This does not forward a headset microphone. Real headset routing, transient audio during removal and latency are unverified.
 
 ## Wi-Fi hotspot
 

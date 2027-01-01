@@ -90,6 +90,27 @@ class CableTest {
 
     @Test fun connectAndStream() {
         val args = InstrumentationRegistry.getArguments()
+        if (args.getString("radios") == "yes") {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                scanDashboard(requireNotNull(args.getString("qr")), null)
+                awaitStatus("PC reachable")
+                onView(withText("Call")).perform(scrollTo(), click())
+                onView(withText("Phone radios · Bluetooth and hotspot")).perform(scrollTo(), click())
+                onView(withText("Camera")).check(matches(isNotChecked()))
+                onView(withText("Microphone")).check(matches(isNotChecked()))
+                onView(withText("Start sharing")).perform(click())
+                val context = InstrumentationRegistry.getInstrumentation().targetContext
+                if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_BLUETOOTH_LE)) {
+                    awaitStatus("Scan for 10 seconds?")
+                    onView(withText("Decline")).perform(click())
+                }
+                awaitStatus("Wi-Fi hotspot unknown")
+                Thread.sleep(650)
+                onView(withText("Stop sharing")).perform(click())
+                awaitStatus("Stopped")
+            }
+            return
+        }
         if (args.getString("remote") == "yes") {
             ActivityScenario.launch(MainActivity::class.java).use {
                 scanDashboard(requireNotNull(args.getString("qr")), null)
@@ -128,6 +149,11 @@ class CableTest {
                 onView(withText("Start sharing")).perform(click())
                 awaitStatus("Route PC audio")
                 app.onActivity { check(it.phoneAudio?.playing == false && it.phoneAudio?.signalBlocks == 0) }
+                onView(withText("Use connected Bluetooth audio")).perform(scrollTo(), click())
+                onView(withText("Enable sound")).perform(scrollTo(), click())
+                awaitStatus("Connect one Bluetooth audio")
+                app.onActivity { check(it.phoneAudio?.playing == false && it.phoneAudio?.signalBlocks == 0) }
+                onView(withText("Use connected Bluetooth audio")).perform(scrollTo(), click())
                 onView(withText("Enable sound")).perform(scrollTo(), click())
                 Thread.sleep(2500)
                 app.onActivity { check((it.phoneAudio?.signalBlocks ?: 0) >= 20) }

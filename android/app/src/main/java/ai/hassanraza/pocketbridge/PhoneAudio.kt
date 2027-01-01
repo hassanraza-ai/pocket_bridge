@@ -6,6 +6,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.media.AudioDeviceInfo
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -14,7 +15,8 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /** One foreground playback session. No microphone or screen capture is involved. */
-internal class PhoneAudio(context: Context, private val muted: () -> Unit, private val failed: () -> Unit) {
+internal class PhoneAudio(context: Context, private val muted: () -> Unit, private val failed: () -> Unit,
+                          private val routeStatus: (String) -> Unit = {}) {
     private val manager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_UNKNOWN).build()
@@ -36,6 +38,11 @@ internal class PhoneAudio(context: Context, private val muted: () -> Unit, priva
         private set
     val playing get() = enabled
 
+    @Volatile private var wireless: AudioDeviceInfo? = null
+    @Volatile private var routeReady = false
+    @Volatile private var routeDeadline = 0L
+    @Volatile private var routeVersion = 0L
+
     private val worker = Thread({ play() }, "PocketBridge audio").apply { start() }
 
     fun offer(packet: ByteString) {
@@ -47,23 +54,49 @@ internal class PhoneAudio(context: Context, private val muted: () -> Unit, priva
         }
     }
 
-    fun enable(): Boolean {
-        if (ended || manager.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
-            return false
+    @Synchronized fun enable(bluetooth: Boolean = false): Boolean {
+        if (ended || enabled) return false
+        val target = if (bluetooth) {
+            val outputs = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter {
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    (android.os.Build.VERSION.SDK_INT >= 31 &&
+                        it.type in listOf(AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER))
+            }
+            outputs.singleOrNull() ?: return false
+        } else null
+        if (manager.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
         blocks.clear()
+        wireless = target
+        routeDeadline = SystemClock.elapsedRealtime() + 2500
+        routeReady = false
+        routeVersion++
         enabled = true
-        synchronized(this) { track?.setVolume(level) }
         return true
+    }
+
+    private fun reportRoute(version: Long, message: String, stop: Boolean = false) {
+        handler.post {
+            if (!ended && enabled && version == routeVersion) {
+                if (stop) {
+                    mute()
+                    muted()
+                }
+                routeStatus(message)
+            }
+        }
     }
 
     fun volume(percent: Int) {
         level = percent.coerceIn(0, 100) / 100f
-        synchronized(this) { if (enabled) track?.setVolume(level) }
+        synchronized(this) { if (enabled && routeReady) track?.setVolume(level) }
     }
 
-    fun mute() {
+    @Synchronized fun mute() {
         enabled = false
-        synchronized(this) { track?.setVolume(0f) }
+        routeVersion++
+        wireless = null
+        routeReady = false
+        track?.setVolume(0f)
         blocks.clear()
         manager.abandonAudioFocusRequest(focus)
     }
@@ -85,12 +118,43 @@ internal class PhoneAudio(context: Context, private val muted: () -> Unit, priva
             player.setVolume(0f)
             synchronized(this) {
                 track = player
-                if (enabled) player.setVolume(level)
             }
             player.play()
+            var configured = -1L
+            val silence = ByteArray(3840)
             while (!ended) {
-                val block = blocks.poll(80, TimeUnit.MILLISECONDS) ?: continue
-                if (!enabled || SystemClock.elapsedRealtime() - block.time > 100) continue
+                val block = blocks.poll(80, TimeUnit.MILLISECONDS)
+                if (!enabled) continue
+                val version = routeVersion
+                val target = wireless
+                if (version != configured) {
+                    player.setVolume(0f)
+                    val accepted = player.setPreferredDevice(target)
+                    if (target != null && !accepted) {
+                        reportRoute(version, "Bluetooth output unavailable. Playback muted.", true)
+                        continue
+                    }
+                    configured = version
+                }
+                if (target != null && player.routedDevice?.id != target.id) {
+                    player.setVolume(0f)
+                    if (routeReady || SystemClock.elapsedRealtime() >= routeDeadline) {
+                        reportRoute(version, "Bluetooth route unavailable. Playback muted.", true)
+                    } else {
+                        // Establish routing without writing PC audio to a different output.
+                        player.write(silence, 0, silence.size, AudioTrack.WRITE_BLOCKING)
+                    }
+                    continue
+                }
+                synchronized(this) {
+                    if (enabled && version == routeVersion && !routeReady) {
+                        routeReady = true
+                        player.setVolume(level)
+                        if (target != null) reportRoute(version, "PC audio · Bluetooth output active")
+                    }
+                }
+                if (block == null || !enabled || version != routeVersion ||
+                    SystemClock.elapsedRealtime() - block.time > 100) continue
                 val written = player.write(block.data, 0, block.data.size, AudioTrack.WRITE_BLOCKING)
                 if (!ended) check(written == block.data.size)
                 if (written > 0 && block.data.any { it.toInt() != 0 }) signalBlocks++
