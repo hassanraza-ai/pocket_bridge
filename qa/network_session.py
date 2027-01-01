@@ -20,7 +20,7 @@ async def phone():
     assert version == "PBSCAN1" and url.startswith(ORIGIN + "/#pb1=")
     pin = aiohttp.Fingerprint(bytes.fromhex(url.split("#pb1=")[1]))
     async with aiohttp.ClientSession() as client:
-        async with client.ws_connect(ORIGIN + "/ws", origin=ORIGIN, ssl=pin) as ws:
+        async with client.ws_connect(ORIGIN + "/ws", origin=ORIGIN, ssl=pin, timeout=aiohttp.ClientWSTimeout(ws_close=1)) as ws:
             await ws.send_str("scan:" + ticket)
             assert (await ws.receive_str(timeout=5)).startswith("compare:")
             assert await ws.receive_str(timeout=5) == "ready"
@@ -28,8 +28,9 @@ async def phone():
             assert await ws.receive_str(timeout=5) == "pong"
             print("paired", flush=True)
             if sys.argv[2] == "loss":
-                result = await ws.receive(timeout=10)
-                assert result.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR)
+                # Losing the address can strand the close packet. Keep this peer alive
+                # until the controller independently observes receiver termination.
+                assert sys.stdin.readline() == "stopped\n"
 
 
 def namespace(name, *args):
@@ -74,8 +75,12 @@ async def test(mode):
         assert await peer.stdout.readline() == b"paired\n"
         if mode == "loss":
             subprocess.run(["sudo", "-n", "ip", "addr", "del", ADDRESS + "/24", "dev", "wifi0"], check=True)
+            assert await asyncio.wait_for(proc.wait(), 10) == 0
+            peer.stdin.write(b"stopped\n")
+            await peer.stdin.drain()
+        else:
+            assert await asyncio.wait_for(proc.wait(), 10) == 0
         assert await peer.wait() == 0
-        assert await asyncio.wait_for(proc.wait(), 10) == 0
         print("Private adapter QR, pinned TLS, approval, wrong interface rejection and teardown passed", mode)
     finally:
         writer.close()

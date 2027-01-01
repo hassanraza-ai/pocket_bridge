@@ -7,6 +7,7 @@ class Radios:
     def __init__(self):
         self.ticket = secrets.token_hex(16)
         self.hotspot = "unknown"
+        self.reporting = None
         self.state = "ready"
         self.devices = {}
         self.selection = None
@@ -30,7 +31,9 @@ class Radios:
         if len(message) > 96 or not message.startswith("radios:"):
             return False
         data = message[7:]
-        if data in ("hotspot:on", "hotspot:off", "hotspot:unknown"):
+        if data in ("report:legacy", "report:unavailable", "report:listening") and self.reporting is None:
+            self.reporting = data[7:]
+        elif data in ("hotspot:on", "hotspot:off", "hotspot:unknown"):
             self.hotspot = data[8:]
         elif data in ("denied", "unavailable", "unsupported", "expired", "off", "failed", "missing"):
             self.state = data
@@ -55,5 +58,5 @@ class Radios:
         return True
 
     def report(self):
-        return dict(ticket=self.ticket, hotspot=self.hotspot, state=self.state,
+        return dict(ticket=self.ticket, hotspot=self.hotspot, reporting=self.reporting, state=self.state,
                     devices=self.devices.copy(), selection=self.selection, battery=self.battery)

@@ -90,6 +90,24 @@ class CableTest {
 
     @Test fun connectAndStream() {
         val args = InstrumentationRegistry.getArguments()
+        if (args.getString("callback") == "yes") {
+            check(android.os.Build.VERSION.SDK_INT >= 36)
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val reports = java.util.concurrent.LinkedBlockingQueue<String>()
+            repeat(2) {
+                var close: (() -> Unit)? = null
+                instrumentation.runOnMainSync {
+                    close = RadioStatus.watch(instrumentation.targetContext) { reports.offer(it) }
+                }
+                try {
+                    check(reports.poll(15, java.util.concurrent.TimeUnit.SECONDS) in setOf("off", "on"))
+                } finally {
+                    instrumentation.runOnMainSync { requireNotNull(close).invoke() }
+                    reports.clear()
+                }
+            }
+            return
+        }
         val transfer = args.getString("parcel")
         if (transfer != null) {
             val context = InstrumentationRegistry.getInstrumentation().targetContext

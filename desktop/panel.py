@@ -693,7 +693,14 @@ class Window(Gtk.ApplicationWindow):
         self.title_text.set_text("Phone radios")
         self.detail.set_text("Android handles the Bluetooth connection. Approve each request on the phone.")
         self.health.set_text("Radio controls do not change the internet route.")
-        self.hotspot.set_text("Phone Wi-Fi hotspot · " + data["hotspot"])
+        state = data["hotspot"]
+        if state == "unknown":
+            state = {
+                "legacy": "Unknown · Live status needs Android 16 or newer",
+                "unavailable": "Unknown · Android could not start reporting",
+                "listening": "Waiting for Android"
+            }.get(data.get("reporting"), "Unknown · Check phone settings")
+        self.hotspot.set_text("Phone Wi-Fi hotspot · " + state)
         self.radio_ticket = data["ticket"]
         if self.radio_devices != data["devices"]:
             self.radio_devices = data["devices"]

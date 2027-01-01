@@ -879,7 +879,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
             radios = session
-            session.start()
+            session.start(active.hotspotProtocol)
             sensorsPanel.addView(Button(this).apply {
                 text = "Stop sharing and open wireless settings"
                 setOnClickListener {

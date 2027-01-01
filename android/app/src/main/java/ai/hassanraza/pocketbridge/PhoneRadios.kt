@@ -36,9 +36,11 @@ internal class PhoneRadios(
     private val level = UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb")
     private val timeout = Runnable { finish(if (listener != null) "done" else "expired") }
 
-    fun start() {
+    fun start(capability: Boolean) {
         idle()
-        if (Build.VERSION.SDK_INT >= 36) {
+        if (Build.VERSION.SDK_INT < 36) {
+            if (capability) send("report:legacy")
+        } else {
             unwatch = runCatching {
                 RadioStatus.watch(activity) {
                     if (!stopped) {
@@ -48,6 +50,7 @@ internal class PhoneRadios(
                     }
                 }
             }.getOrNull()
+            if (capability) send(if (unwatch == null) "report:unavailable" else "report:listening")
         }
         if (Build.VERSION.SDK_INT < 31 || !activity.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE))
             send("unsupported")

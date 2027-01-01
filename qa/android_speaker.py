@@ -178,7 +178,8 @@ async def exercise(window=None, radios=False, document=False, parcel=None, slide
                         continue
                     assert status["hotspot"] == "unknown" and not status["devices"]
                     assert not any(event["delivered"].values())
-                    if status["state"] in ("unsupported", "denied"):
+                    if status["state"] in ("unsupported", "denied") and status.get("reporting"):
+                        assert status["reporting"] == "legacy"
                         return status["state"]
                     if status["state"] == "ready" and not requested:
                         writer.write(b"radios " + status["ticket"].encode() + b" scan\n")

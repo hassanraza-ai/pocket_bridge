@@ -218,6 +218,7 @@ class Session:
             ws.headers["X-PocketBridge-Buttons"] = "1"
             ws.headers["X-PocketBridge-Parcel"] = "1"
             ws.headers["X-PocketBridge-Screen"] = "1"
+            ws.headers["X-PocketBridge-Hotspot"] = "1"
             ws.headers["X-PocketBridge-Radios"] = "1"
             ws.headers["X-PocketBridge-Document"] = "1"
             ws.headers["X-PocketBridge-Call"] = "1"

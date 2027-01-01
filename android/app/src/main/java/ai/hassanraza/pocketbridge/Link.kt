@@ -193,6 +193,8 @@ class Link(
         handler.postDelayed(deadline, 15000)
     }
 
+    var hotspotProtocol = false
+        private set
     private var radioProtocol = false
     private var radioCommand: ((String) -> Unit)? = null
 
@@ -240,6 +242,7 @@ class Link(
             inputProtocol = response.header("X-PocketBridge-Input") == "1"
             parcelProtocol = response.header("X-PocketBridge-Parcel") == "1"
             displayProtocol = response.header("X-PocketBridge-Screen") == "1"
+            hotspotProtocol = response.header("X-PocketBridge-Hotspot") == "1"
             radioProtocol = response.header("X-PocketBridge-Radios") == "1"
             documents = response.header("X-PocketBridge-Document") == "1"
             callProtocol = response.header("X-PocketBridge-Call") == "1"

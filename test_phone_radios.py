@@ -30,6 +30,16 @@ class PhoneRadios(unittest.TestCase):
         self.assertTrue(radio.receive("radios:denied"))
         self.assertIsNone(radio.command(radio.ticket, "read:" + "0" * 16))
 
+    def test_reporting_capability_independent_from_ble(self):
+        for mode in ("legacy", "listening", "unavailable"):
+            radio = Radios()
+            self.assertFalse(radio.receive("radios:report:configure"))
+            self.assertTrue(radio.receive("radios:report:" + mode))
+            self.assertTrue(radio.receive("radios:unsupported"))
+            self.assertFalse(radio.receive("radios:report:" + mode))
+            self.assertEqual(radio.report()["reporting"], mode)
+            self.assertEqual(radio.report()["hotspot"], "unknown")
+
     def test_no_unapproved_data_or_operations(self):
         r = Radios()
         for msg in ("radios:battery:42", "radios:device:0123456789abcdef:Thing",
