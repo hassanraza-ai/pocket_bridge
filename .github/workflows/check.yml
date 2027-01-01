@@ -36,3 +36,30 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: openssl req -x509 -newkey rsa:2048 -nodes -keyout test.key -out test.crt -days 1 -subj /CN=127.0.0.1
       - run: python smoke.py test.crt test.key
+  linux-devices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-camera.txt
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+      - name: Read back the microphone from an isolated PulseAudio server
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          pulseaudio --daemonize=yes --exit-idle-time=-1 -n -L module-native-protocol-unix
+          trap 'pulseaudio --kill' EXIT
+          timeout 30s python linux_devices.py audio
+      - name: Read back the virtual camera on the disposable runner
+        run: |
+          sudo apt-get install -y --no-install-recommends ffmpeg "linux-headers-$(uname -r)" v4l2loopback-dkms
+          sudo modprobe v4l2loopback exclusive_caps=1 video_nr=42 card_label=PocketBridge
+          sudo udevadm settle
+          sudo chown "$(id -u)" /dev/video42
+          timeout 30s python linux_devices.py camera
