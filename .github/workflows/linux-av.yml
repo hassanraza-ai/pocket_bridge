@@ -8,7 +8,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ['bridge.py', 'outputs.py', 'linux_av.py', 'qa/av_browser.*', 'qa/check_call.py', 'qa/tether_route.*', '.github/workflows/linux-av.yml']
+    paths: ['bridge.py', 'outputs.py', 'linux_av.py', 'qa/av_browser.*', 'qa/check_call.py', 'qa/firefox_devices.py', 'qa/tether_route.*', '.github/workflows/linux-av.yml']
 permissions:
   contents: read
 jobs:
@@ -52,6 +52,12 @@ jobs:
           sudo udevadm settle
           sudo chown "$(id -u)" /dev/video42
           cat /sys/devices/virtual/video4linux/video42/name
+      - name: Prepare a second browser for an isolated device compatibility check
+        if: matrix.server == 'pulse' && !inputs.packaged
+        run: |
+          python -m playwright install --with-deps firefox
+          mkdir -p work
+          touch work/test-firefox
       - name: Measure distinct 720p frames and alternating tones during routed requests
         run: |
           export XDG_RUNTIME_DIR="$(mktemp -d)"

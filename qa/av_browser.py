@@ -162,6 +162,9 @@ async def pc(client):
             assert check["width"] == 1280 and check["height"] == 720
             assert check["browserFps"] >= 29 and check["changedPreviewFps"] >= 28
             assert check["aboveMinus50dB"] >= 35
+            if Path("work/test-firefox").is_file():
+                from firefox_devices import verify
+                await verify(sources())
             DONE.touch()
             for _ in range(50):
                 if "pocketbridge_" not in sources():
