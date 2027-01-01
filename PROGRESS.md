@@ -58,3 +58,5 @@ The desktop option `--ephemeral` generates a per-process leaf certificate for th
 ## Touchpad
 
 Implemented opt-in browser pointer sharing and separate dashboard approval, with desktop and Linux uinput adapters. Twenty in-memory tests passed on Linux, including default-off, stale requests, malformed input, revocation and dashboard closure. The tests used a mock pointer. Actual system input, device permissions and desktop behavior remain unverified.
+
+Android now includes the same touchpad controls and protocol. A separate CI workflow exercises the desktop pointer backend on a disposable Xvfb display. This does not validate Wayland, Windows or macOS mouse permissions.
