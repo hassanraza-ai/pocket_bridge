@@ -45,7 +45,9 @@ class CableTest {
     private fun deliverFromVirtualGateway() {
         val prefs = InstrumentationRegistry.getInstrumentation().targetContext
             .getSharedPreferences("usb_tether", 0)
-        val key = checkNotNull(prefs.getString("key", null)) { "Enrollment did not persist" }
+        check(!prefs.contains("key") && prefs.contains("sealed_v1"))
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val key = checkNotNull(TrustedPc(context).read()) { "Enrollment did not persist" }
         DatagramSocket().use { socket ->
             socket.soTimeout = 8000
             val request = "virtual-gateway".toByteArray()

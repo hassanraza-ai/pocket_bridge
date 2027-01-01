@@ -213,7 +213,7 @@ class Window(Gtk.ApplicationWindow):
         problems = [p for p in (video, audio) if p]
         if not supported and problems:
             problems.append("Automatic setup needs the installed Debian or Ubuntu desktop build.")
-        self.health.set_text(" ".join(problems) or "Choose PocketBridge in your call app after you start sharing.")
+        self.health.set_text(" ".join(problems) or "Both devices are ready. Start sharing from your phone.")
         self.install.set_label("Set up _devices" if problems else "_Device settings")
         self.controls()
         try:
@@ -229,7 +229,9 @@ class Window(Gtk.ApplicationWindow):
             return result, inspect()
         def done(pair):
             result, info = pair
-            if result is not None:
+            if isinstance(result, str):
+                self.message(result)
+            elif result is not None:
                 self.message(RESULT.get(result, "Setup interrupted. Check the package manager and retry.")
                              if result else "Setup finished. Device status refreshed.")
             self.checked(info)
@@ -259,7 +261,7 @@ class Window(Gtk.ApplicationWindow):
             self.message("Removing the saved pairing…")
             def forget():
                 self.receiver.forget()
-                return 0
+                return "Saved pairing removed from this PC."
             self.restart(forget)
 
     def install_dialog(self):
@@ -355,6 +357,9 @@ class Window(Gtk.ApplicationWindow):
                 node, video, audio = self.devices[:3]
                 self.camera.set_text(node or "Setup needed")
                 self.audio.set_text("Setup needed" if audio else "Ready · 48 kHz")
+            if self.devices and not any(self.devices[1:3]):
+                self.health.set_text("The preview is reduced to save CPU. Camera fps measures frames sent to Linux."
+                                     if phase == "live" else "Both devices are ready. Start sharing from your phone.")
             if phase == "live":
                 style(self.status, "active")
             else:

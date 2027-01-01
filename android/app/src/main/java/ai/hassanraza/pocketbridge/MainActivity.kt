@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
     private var sharing = false
     private var manual = false
     private var paused: Peer? = null
-    private val trusted by lazy { getSharedPreferences("usb_tether", MODE_PRIVATE) }
+    private val trusted by lazy { TrustedPc(this) }
     private var pending: Selection? = null
 
     private fun description(p: Peer): String =
@@ -296,16 +296,16 @@ class MainActivity : ComponentActivity() {
         forget = Button(this).apply {
             style()
             text = "Forget trusted PC"
-            visibility = if (trusted.contains("key")) View.VISIBLE else View.GONE
+            visibility = if (trusted.saved) View.VISIBLE else View.GONE
             setOnClickListener {
                 listener?.stop()
                 listener = null
                 paused = null
-                trusted.edit().clear().apply()
+                val cleared = trusted.forget()
                 visibility = View.GONE
                 peer = null
                 manual = false
-                finishSession("PC forgotten")
+                finishSession(if (cleared) "PC forgotten" else "Check storage and forget the phone on your PC")
                 remember.visibility = View.GONE
                 remember.isChecked = false
             }
@@ -447,7 +447,12 @@ class MainActivity : ComponentActivity() {
 
     private fun listen() {
         if (listener != null || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
-        val key = trusted.getString("key", null) ?: return
+        if (!trusted.saved) return
+        val key = trusted.read() ?: run {
+            forget.visibility = View.GONE
+            status.text = "Saved pairing unavailable. Scan your PC again."
+            return
+        }
         val discovery = Tether(key)
         listener = discovery
         discovery.listen { target, proof ->
@@ -465,7 +470,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (trusted.contains("key") && peer == null && paused == null) status.text = "Waiting for your trusted PC · Enable USB tethering"
+        if (trusted.saved && peer == null && paused == null) status.text = "Waiting for your trusted PC · Enable USB tethering"
         listen()
     }
 
@@ -524,8 +529,10 @@ class MainActivity : ComponentActivity() {
                     status.text = "Tether connected · Nothing shared yet"
                 } else share(selection)
             }, ::finishSession, { key ->
-                trusted.edit().putString("key", key).apply()
-                forget.visibility = View.VISIBLE
+                val saved = trusted.remember(key)
+                forget.visibility = if (saved) View.VISIBLE else View.GONE
+                if (!saved) android.widget.Toast.makeText(this,
+                    "Could not save the pairing. Scan again next time.", android.widget.Toast.LENGTH_LONG).show()
                 listener?.stop()
                 listener = null
                 remember.isChecked = false
@@ -545,9 +552,9 @@ class MainActivity : ComponentActivity() {
     private fun finishSession(reason: String) {
         cancelProbe()
         if (reason == "Stopped" || reason == "Computer stopped sharing") {
-            paused = peer?.takeIf { it.tether && trusted.contains("key") }
+            paused = peer?.takeIf { it.tether && trusted.saved }
         }
-        if (automatic || (sharing && peer?.tether == true && trusted.contains("key"))) {
+        if (automatic || (sharing && peer?.tether == true && trusted.saved)) {
             manual = false
             peer = null
             remember.visibility = View.GONE

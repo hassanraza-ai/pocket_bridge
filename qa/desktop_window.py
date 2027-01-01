@@ -78,11 +78,13 @@ async def phone(event):
             await ws.send_str(event["code"])
             assert await ws.receive_str() == "ready"
             async def media():
-                for i in range(600):
-                    if i % 2 == 0:
+                start = time.monotonic()
+                for i in range(1800):
+                    await asyncio.sleep(max(0, start + i/150 - time.monotonic()))
+                    if i % 5 == 0:
                         await ws.send_bytes(b"\x01" + frame.getvalue())
-                    await ws.send_bytes(b"\x02" + tone)
-                    await asyncio.sleep(.02)
+                    if i % 3 == 0:
+                        await ws.send_bytes(b"\x02" + tone)
             task = asyncio.create_task(media())
             try:
                 async for _ in ws:
@@ -144,6 +146,7 @@ def test():
         assert not errors, errors
         assert not win.code.get_text() and win.qr.get_pixbuf() is None
         assert win.stop.get_sensitive() and not win.install.get_sensitive()
+        spin(lambda: win.rates.camera >= 28 and win.rates.mic >= 47)
         capture(win, "live")
         print("Verified QR, private channel, camera and audio", win.camera.get_text(), win.audio.get_text(), flush=True)
         win.stop.clicked()

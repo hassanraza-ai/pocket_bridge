@@ -96,10 +96,12 @@ async def exercise(usb, tether=False, resume=False):
             try:
                 raw, _ = await asyncio.wait_for(process.communicate(), 110)
                 output = raw.decode(errors="replace")
-                if "OK (1 test)" not in output:
+                if "OK (2 tests)" in output:
+                    print("Android Keystore migration, revocation and recovery passed")
+                else:
                     # Limit diagnostics to the synthetic test and omit UI dumps and pairing data.
                     for line in output.splitlines():
-                        if any(tag in line for tag in ("Exception", "Error", "CableTest.kt", "Missing status", "INSTRUMENTATION_FAILED")):
+                        if any(tag in line for tag in ("Exception", "Error", "CableTest.kt", "TrustedPcTest.kt", "Missing status", "INSTRUMENTATION_FAILED")):
                             print(line[:220].replace(code, "[code]").replace(state["pairing"], "[address]"))
                     raise RuntimeError("Android instrumentation failed")
                 if tether and not resume:

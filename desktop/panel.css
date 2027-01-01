@@ -21,3 +21,8 @@ window.pb { background: #f0f4f7; color: #12253a; }
 .pb button:focus { outline: 2px solid #0677c1; outline-offset: 2px; }
 .pb progressbar trough { background: #e1e9ee; border: 0; min-height: 9px; border-radius: 8px; }
 .pb progressbar progress { background: #0d8866; min-height: 9px; border: 0; border-radius: 8px; }
+.pb button.primary label, .pb button.stop label { color: #ffffff; }
+.pb button:disabled, .pb button.primary:disabled, .pb button.stop:disabled {
+  background: #edf1f4; border-color: #dce4eb; opacity: 1;
+}
+.pb button:disabled label, .pb button.primary:disabled label { color: #647684; }
