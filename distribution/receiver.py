@@ -47,7 +47,10 @@ def interactive():
         cli()
         return
     print("The dashboard works without drivers. Press Enter for preview only.")
-    if input("Use an installed virtual webcam? [y/N] ").strip().lower() == "y":
+    if sys.platform == "win32":
+        from windows_devices import choose
+        choose(args)
+    elif input("Use an installed virtual webcam? [y/N] ").strip().lower() == "y":
         args.append("--camera")
     if sys.platform.startswith("linux"):
         if input("Create a Pulse-compatible microphone? [y/N] ").strip().lower() == "y":
@@ -59,7 +62,10 @@ def interactive():
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()
-    if len(sys.argv) > 1:
+    if sys.platform == "win32" and sys.argv[1:] == ["--list-devices"]:
+        from windows_devices import describe, inventory
+        describe(*inventory())
+    elif len(sys.argv) > 1:
         cli()
     else:
         try:

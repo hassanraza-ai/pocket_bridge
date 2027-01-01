@@ -1,0 +1,57 @@
+name: Windows preview verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['windows_devices.py', 'test_windows_devices.py', 'distribution/receiver.py', 'distribution/freeze.py', 'distribution/PocketBridge.iss', 'distribution/check_bundle.py', '.github/workflows/windows-preview.yml']
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-2025
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build local test bundle without hardware drivers
+        run: |
+          python -m pip install -r requirements-camera.txt "pyinstaller>=6.15,<7" "psutil>=7,<9" "pynput>=1.7.7,<2" "sounddevice>=0.5,<1"
+          if ($LASTEXITCODE) { throw "Install failed" }
+          python -m unittest -v test_windows_devices test_bridge
+          if ($LASTEXITCODE) { throw "Adapter tests failed" }
+          python distribution/freeze.py
+      - name: Verify inventory and portable app without installing a driver
+        run: |
+          & ".\dist\PocketBridge.exe" --list-devices
+          if ($LASTEXITCODE) { throw "Inventory failed" }
+          python distribution/check_bundle.py dist/PocketBridge.exe
+        env:
+          PYTHONPATH: .
+      - name: Clean install, reinstall over an existing copy and remove
+        env:
+          PYTHONPATH: .
+        run: |
+          New-Item -Type Directory -Path packages -Force
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" distribution/PocketBridge.iss
+          if ($LASTEXITCODE) { throw 'Inno Setup failed' }
+          $install = Join-Path $env:RUNNER_TEMP 'PBTest'
+          $setup = (Get-Item packages/*-setup.exe).FullName
+          $marker = Join-Path $install "user-note.txt"
+          foreach ($phase in "clean","reinstall") {
+            $process = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$install`"" -Wait -PassThru
+            if ($process.ExitCode) { throw 'Install failed' }
+            if ($phase -eq "clean") { Set-Content -Path $marker -Value preserved }
+            if ((Get-Content $marker) -ne "preserved") { throw 'User file lost' }
+            & "$install\PocketBridge.exe" --list-devices
+            if ($LASTEXITCODE) { throw 'Installed inventory failed' }
+            python distribution/check_bundle.py "$install\PocketBridge.exe"
+            if ($LASTEXITCODE) { throw 'Installed test failed' }
+            Write-Output "$phase verification passed"
+          }
+          $process = Start-Process -FilePath "$install\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
+          if ($process.ExitCode -or (Test-Path "$install\PocketBridge.exe") -or !(Test-Path $marker)) { throw 'Uninstall failed' }
+          Write-Output 'Removed app and preserved user file'
