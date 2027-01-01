@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
 
+from examples.instruments import offset
 from sensor_state import Readings, display_motion, extension
 
 
@@ -40,3 +41,9 @@ class SensorTest(unittest.TestCase):
         self.assertFalse(readings.put("location", [1,2,3]))
         readings.clear()
         self.assertFalse(readings.labels())
+
+    def test_relative_consumers(self):
+        self.assertIsNone(offset("motion", [1,None,None,None], [0,0,0,9.81]))
+        self.assertEqual(offset("motion", [1,0,0,9.81], [0,0,0,9.81]), (0,0))
+        self.assertAlmostEqual(offset("motion", [1,1,0,1], [0,0,0,9.81])[0], 45)
+        self.assertAlmostEqual(offset("location", [0,-179.99,50], [0,179.99,50])[0], 2223.9)
