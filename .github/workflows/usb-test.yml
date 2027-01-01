@@ -36,7 +36,9 @@ jobs:
           python distribution/freeze.py
           PB_USB_TEST=1 bash distribution/linux.sh
           sudo chown "$(id -u)" /dev/kvm
-      - name: Pair on Android 14 and stream through a real ADB reverse mapping
+      - name: Add a private PC address on the disposable runner for network-mode testing
+        run: sudo ip address add 192.168.42.10/32 dev lo
+      - name: Pair and stream on Android 14 over ADB reverse and then over private IP
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 34
@@ -49,6 +51,7 @@ jobs:
             adb -e install -t android/app/build/outputs/apk/debug/app-debug.apk
             adb -e install -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             python qa/usb_emulator.py
+            python qa/usb_emulator.py --network
       - name: Collect tested binaries only
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk packages/PocketBridge-USB-test-android.apk

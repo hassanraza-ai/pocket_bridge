@@ -44,9 +44,14 @@ class MainActivity : ComponentActivity() {
     private fun description(p: Peer): String =
         if (p.usb) "Direct USB · PC selected" else "Local network · " + p.address
 
+    private fun showPeer(error: String) {
+        status.setCompoundDrawablesWithIntrinsicBounds(if (peer?.usb == true) R.drawable.ic_usb else 0, 0, 0, 0)
+        status.text = peer?.let(::description) ?: error
+    }
+
     private val scanner = registerForActivityResult(ScanContract()) { result ->
         peer = result.contents?.let(Peer::scan)
-        status.text = peer?.let(::description) ?: "Scan a PocketBridge desktop QR"
+        showPeer("Scan a PocketBridge desktop QR")
     }
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
@@ -121,6 +126,9 @@ class MainActivity : ComponentActivity() {
             background = card(Color.rgb(17, 48, 51))
             text = "Choose USB or network on your PC, then scan its QR."
             setPadding(dp(12), dp(10), dp(12), dp(10))
+            compoundDrawablePadding = dp(10)
+            gravity = Gravity.CENTER_VERTICAL
+            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_usb, 0, 0, 0)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         root.addView(status)
@@ -164,7 +172,7 @@ class MainActivity : ComponentActivity() {
                     .setPositiveButton("Use address") { _, _ ->
                         code.text.clear()
                         peer = Peer.scan(address.text.toString().trim())
-                        status.text = peer?.let(::description) ?: "Invalid pairing address"
+                        showPeer("Invalid pairing address")
                     }.show()
             }
         })

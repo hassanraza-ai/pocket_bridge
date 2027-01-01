@@ -25,9 +25,10 @@ class CableTest {
         error("Missing status: $prefix")
     }
 
-    @Test fun connectOverReverseTunnel() {
+    @Test fun connectAndStream() {
         val args = InstrumentationRegistry.getArguments()
         val url = requireNotNull(args.getString("pair"))
+        val usb = url.contains("#usb1=")
         val code = requireNotNull(args.getString("code"))
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withText("Start sharing")).perform(click())
@@ -35,16 +36,17 @@ class CableTest {
             onView(withText("Enter QR address manually")).perform(scrollTo(), click())
             onView(isAssignableFrom(EditText::class.java)).perform(replaceText(url), closeSoftKeyboard())
             onView(withText("Use address")).perform(click())
-            awaitStatus("Direct USB")
-            onView(withText("Battery and charging")).perform(scrollTo(), click())
+            awaitStatus(if (usb) "Direct USB" else "Local network")
             onView(withText("Camera")).perform(scrollTo(), click())
             val bad = (if (code.startsWith('0')) "1" else "0") + code.drop(1)
             onView(withContentDescription("Pairing code")).perform(scrollTo(), replaceText(bad), closeSoftKeyboard())
             onView(withText("Start sharing")).perform(click())
             awaitStatus("Check the current code")
+            // A failed pairing resets sensitive toggles. Opt in again on the successful attempt.
+            onView(withText("Battery and charging")).perform(scrollTo(), click())
             onView(withContentDescription("Pairing code")).perform(scrollTo(), replaceText(code), closeSoftKeyboard())
             onView(withText("Start sharing")).perform(click())
-            awaitStatus("Sharing over USB")
+            awaitStatus(if (usb) "Sharing over USB" else "Sharing with")
             Thread.sleep(7000)
             onView(withText("Stop sharing")).perform(click())
             awaitStatus("Stopped")
