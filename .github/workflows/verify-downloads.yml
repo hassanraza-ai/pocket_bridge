@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+        with:
+          persist-credentials: false
       - run: python -m pip install playwright==1.66.1
       - name: Check published page, mobile and desktop layouts, and public asset bytes
         run: |
@@ -39,7 +41,10 @@ jobs:
               else:
                   raise RuntimeError("Live page differs from committed HTML")
               print("Live HTML matches this commit")
-              for width in (360, 768, 1440):
+              for fragment in page.locator('a[href^="#"]').evaluate_all("els => els.map(e => e.hash)"):
+                  assert fragment and page.locator(fragment).count() == 1, "Broken local target"
+              print("Page section links verified")
+              for width in (360, 390, 768, 1440):
                   page.set_viewport_size({"width":width, "height":850})
                   assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
                   assert page.evaluate("document.images[0].naturalWidth > 0 && document.styleSheets.length > 0")
@@ -52,18 +57,23 @@ jobs:
               browser.close()
           assert len(set(links)) == len(links) == 8 and all(url.startswith(prefix) for url in links)
           digests = {}
+          sizes = {}
           for version in ("v0.1.0-alpha", "v0.1.1-alpha"):
               with urllib.request.urlopen("https://api.github.com/repos/hassanraza-ai/pocket_bridge/releases/tags/" + version, timeout=30) as r:
                   assets = json.load(r)["assets"]
               digests.update({a["browser_download_url"]: a["digest"] for a in assets})
+              sizes.update({a["browser_download_url"]: a["size"] for a in assets})
           for url in links:
               assert url in digests
               with urllib.request.urlopen(url, timeout=75) as response:
                   assert response.status == 200
                   digest = hashlib.sha256()
+                  count = 0
                   for chunk in iter(lambda: response.read(1024*1024), b""):
+                      count += len(chunk)
                       digest.update(chunk)
                   actual = "sha256:" + digest.hexdigest()
+              assert count == sizes[url] and count > 0
               assert actual == digests[url]
               print("Verified anonymous download", url.removeprefix(prefix))
           PY
