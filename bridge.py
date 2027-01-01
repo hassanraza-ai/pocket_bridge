@@ -82,7 +82,7 @@ class Session:
         if not self.sender and time.monotonic() >= self.expires:
             self.rotate()
         return json.dumps(dict(url=self.phone_url, code=None if self.sender else self.code,
-                               touch=self.pad.status()))
+                               touch=self.pad.status(), pairing=self.qr_url if not self.sender else None))
 
     def publish(self, packet):
         for q in self.viewers:

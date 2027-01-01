@@ -69,6 +69,10 @@ socket.onmessage = ({ data }) => {
     $("live").hidden = $("stop").hidden = idle;
     $("status").textContent = idle ? "Waiting for phone" : "Phone connected";
     $("url").textContent = event.url;
+    $("manual").hidden = !event.pairing?.includes("/#pb1=");
+    $("payload").value = event.pairing ?? "";
+    if (!idle) $("manual").open = false;
+    $("copy").textContent = "Copy pairing address";
     $("code").textContent = idle ? event.code.match(/.{4}/g).join(" ") : "";
     resetCounters();
     $("fps").textContent = $("rate").textContent = $("hz").textContent = "—";
@@ -160,3 +164,15 @@ function drawTraces() {
   }
 }
 setInterval(drawTraces, 100);
+
+$("copy").onclick = async () => {
+  const field = $("payload");
+  if (!field.value) return;
+  try {
+    await navigator.clipboard.writeText(field.value);
+    $("copy").textContent = "Address copied";
+  } catch {
+    field.select();
+    $("copy").textContent = "Selected · Copy manually";
+  }
+};

@@ -1,6 +1,6 @@
 # PocketBridge
 
-Use a phone's camera, microphone and motion sensors on a computer over an existing USB tether or local network. No cloud relay. **Experimental developer preview.** This is a Python desktop receiver with two browser interfaces. See [test evidence](PROGRESS.md), [phone testing checklist](HARDWARE.md) and [cross-platform plan](ROADMAP.md).
+Use a phone's camera, microphone and motion sensors on a computer over an existing USB tether or local network. No cloud relay. **Experimental developer preview.** The Python receiver supports browser clients and native [Android](android/README.md) and [iPhone](ios/README.md) client source. See [test evidence](PROGRESS.md), [phone testing checklist](HARDWARE.md) and [cross-platform plan](ROADMAP.md).
 
 | Component | Current scope |
 |---|---|
@@ -22,7 +22,7 @@ python -m pip install -r requirements.txt
 
 On Windows PowerShell use `py -3.12 -m venv .venv` and `.\.venv\Scripts\Activate.ps1`.
 
-3. **Native Android source** — For the pinned client, skip the manual certificate setup and use `python bridge.py --bind 192.168.42.10 --ephemeral --open-dashboard` with your actual private address. Scan the dashboard QR from the app. The temporary certificate is valid for 24 hours. Restart and rescan to renew it. This mode does not establish browser trust. There is no APK published yet.
+3. **Native Android or iPhone source** — For the pinned client, skip the manual certificate setup and use `python bridge.py --bind 192.168.42.10 --ephemeral --open-dashboard` with your actual private address. Scan the dashboard QR from the app. Alternatively, expand **Native app · Manual pairing** on the PC and enter the full address and fingerprint in the app. Use only your own trusted dashboard. The separate one-use code is never included in the copied address. The temporary certificate is valid for 24 hours. Restart and rescan to renew it. This mode does not establish browser trust. There is no APK published yet.
 
    **Browser mode** — Provide a certificate and private key in PEM format for the selected IP. The phone must trust the certificate for [camera and microphone capture](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). For a development setup on your own devices, follow [mkcert's mobile instructions](https://github.com/FiloSottile/mkcert#mobile-devices). Substitute your PC address throughout.
 
@@ -42,7 +42,7 @@ python bridge.py --bind 192.168.42.10 --cert pc.pem --key pc-key.pem
 
    Add `--check` to check the certificate address, key, dates, local ports and selected optional adapters before serving. The check exits with a nonzero code on failure. Run it before starting the receiver. For normal use add `--open-dashboard` to open the desktop UI automatically.
 
-5. Scan the QR on the desktop or open its HTTPS address on the phone. The QR contains the PC address and a public certificate fingerprint in its URL fragment. The pairing code stays separate. Browsers still require certificate trust. The [native Android client source](android/README.md) uses the scanned fingerprint. Enter the one-use code, select features and tap **Start sharing**. Keep the phone tab visible. Either side can stop sharing. Refresh the desktop page if the receiver restarts. Closing the desktop tab alone leaves the receiver running. Use Ctrl+C to exit.
+5. Scan the QR on the desktop or open its HTTPS address on the phone. The QR contains the PC address and a public certificate fingerprint in its URL fragment. The pairing code stays separate. Browsers still require certificate trust. Native clients use the scanned fingerprint. Enter the one-use code, select features and tap **Start sharing**. Keep the phone tab visible. Either side can stop sharing. Refresh the desktop page if the receiver restarts. Closing the desktop tab alone leaves the receiver running. Use Ctrl+C to exit.
 6. Check that you can browse the internet on the PC during capture. If the phone cannot reach the address, check TCP 8443 on the selected private interface, local network permissions and tether isolation. Try a trusted Wi-Fi LAN if necessary. Never forward this port to the internet.
 
 ## Make devices available to other apps

@@ -287,3 +287,14 @@ class Stream(unittest.IsolatedAsyncioTestCase):
         for body in [[101, 0], [42, 2], [55], [80, 1, 0]]:
             with self.assertRaises(ValueError):
                 decode(bytes([6] + body))
+
+    async def test_manual_pairing_payload(self):
+        qr = PHONE + "/#pb1=" + "a" * 64
+        self.session.qr_url = qr
+        viewer = await self.connect(LOCAL)
+        idle = await viewer.receive_json(timeout=2)
+        self.assertEqual(idle["pairing"], qr)
+        self.assertNotIn(idle["code"], idle["pairing"])
+        phone = await self.connect(PHONE, idle["code"])
+        self.assertEqual(await phone.receive_str(timeout=2), "ready")
+        self.assertIsNone((await viewer.receive_json(timeout=2))["pairing"])

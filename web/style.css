@@ -39,3 +39,7 @@ footer { text-align: center; padding: 18px }
 #axis1 { color: #ffbd79 }
 #axis2 { color: #a9b9ff }
 #range { margin-left: auto }
+#manual { margin-top: 12px }
+#manual summary { color: #a7b8cb; cursor: pointer }
+#payload { font: 14px/1.4 monospace; color: #ecf3ff; background: #0d1926; width: 100%; border: 1px solid #415971; border-radius: 8px; padding: 10px; resize: vertical; overflow-wrap: anywhere }
+#copy { margin-top: 4px }

@@ -1,9 +1,9 @@
 name: Check
 on:
   push:
-    paths-ignore: ['android/**', 'ios/**', '**.md', '.github/workflows/android-source.yml', '.github/workflows/pointer.yml']
+    paths: ['**.py', 'web/**', 'requirements*.txt', '.github/workflows/check.yml']
   pull_request:
-    paths-ignore: ['android/**', 'ios/**', '**.md', '.github/workflows/android-source.yml', '.github/workflows/pointer.yml']
+    paths: ['**.py', 'web/**', 'requirements*.txt', '.github/workflows/check.yml']
 permissions:
   contents: read
 jobs:

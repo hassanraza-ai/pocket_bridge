@@ -13,7 +13,7 @@ from unittest.mock import Mock
 from aiohttp import web
 from playwright.async_api import async_playwright, expect
 
-from bridge import Session, app
+from bridge import Session, app, pairing_url
 from outputs import Outputs
 
 
@@ -24,6 +24,7 @@ async def run():
     local = "http://127.0.0.1:8765"
     pointer = Mock()
     session = Session(Outputs(), phone, pointer=lambda: pointer)
+    session.qr_url = pairing_url(phone, Path(sys.argv[1]).read_text())
     runners = []
     audio = tempfile.TemporaryDirectory()
     tone = Path(audio.name) / "input.wav"
@@ -50,6 +51,9 @@ async def run():
                 page.on("console", lambda msg: print(msg.text) if msg.type == "error" else None)
             await desktop.goto(local)
             await expect(desktop.locator("#code")).to_be_visible()
+            await desktop.click("#manual summary")
+            await expect(desktop.locator("#payload")).to_have_value(session.qr_url)
+            await desktop.click("#manual summary")
             await expect(desktop.locator("#address")).not_to_have_js_property("naturalWidth", 0)
             await sender.add_init_script("""
               Object.defineProperty(navigator, 'getBattery', {
@@ -81,6 +85,7 @@ async def run():
             await expect(sender.locator("#status")).to_have_text("Sharing with your computer")
             await expect(desktop.locator("#preview")).to_have_js_property("naturalWidth", 640)
             await expect(desktop.locator("#level")).not_to_have_js_property("value", 0)
+            await expect(desktop.locator("#payload")).to_have_value("")
             await sender.evaluate("""window.dispatchEvent(new DeviceMotionEvent('devicemotion',
                 {accelerationIncludingGravity: {x: 1, y: 2, z: 3}}))""")
             await expect(desktop.locator("#acc")).to_contain_text("3.00")

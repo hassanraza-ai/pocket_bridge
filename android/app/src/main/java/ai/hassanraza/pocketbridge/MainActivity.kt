@@ -96,6 +96,26 @@ class MainActivity : ComponentActivity() {
                     .setBeepEnabled(false).setPrompt("Scan your PocketBridge dashboard"))
             }
         })
+        settings.addView(Button(this).apply {
+            text = "Enter QR address manually"
+            setOnClickListener {
+                val address = EditText(this@MainActivity).apply {
+                    hint = "Full address including fingerprint"
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                    isSaveEnabled = false
+                    importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                }
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Use only your own desktop address")
+                    .setView(address)
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Use address") { _, _ ->
+                        code.text.clear()
+                        peer = Peer.scan(address.text.toString().trim())
+                        status.text = peer?.let { "Computer at " + it.address } ?: "Invalid pairing address"
+                    }.show()
+            }
+        })
         code = EditText(this).apply {
             hint = "One-use code from your computer"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD

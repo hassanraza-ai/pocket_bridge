@@ -16,6 +16,12 @@
       <p>Scan this address with your phone camera or open it manually. Enter the one-use code on the phone.</p>
       <img id="address" src="/address.png" alt="QR code for the phone connection address">
       <strong id="url"></strong>
+      <details id="manual" hidden>
+        <summary>Native app · Manual pairing</summary>
+        <p>Use this full address in the phone app. Only accept an address from your own dashboard.</p>
+        <textarea id="payload" rows="4" readonly aria-label="Address with certificate fingerprint"></textarea>
+        <button id="copy">Copy pairing address</button>
+      </details>
       <code id="code"></code>
       <small>Single use · Changes every five minutes</small>
     </section>
