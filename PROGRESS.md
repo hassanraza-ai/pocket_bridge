@@ -40,3 +40,7 @@ The [roadmap](ROADMAP.md) defines the MVP and later native clients.
 ## Physical acceptance record
 
 Use [the checklist](HARDWARE.md). Hassan will test physical devices separately. No physical results have been recorded.
+
+## Concurrent stream baseline
+
+Run `python stream_load.py` for a 30-second local transport check. In the Linux workspace the dashboard socket received 450/450 synthetic JPEG frames (139124 bytes per frame), 1500/1500 silent PCM blocks and 1500/1500 motion samples in a single paired session. This is a loopback throughput check without TLS, physical adapters or browser rendering. It does not measure USB throughput, end-to-end latency or A/V synchronization.
