@@ -152,6 +152,27 @@ async def run():
                 while not pointer.apply.called:
                     await asyncio.sleep(.025)
             pointer.apply.assert_called_once_with(2, 0, 0)
+            await asyncio.sleep(.1)
+            await sender.evaluate("""() => {
+                const pad = document.querySelector("#surface");
+                const speed = document.querySelector("#padSpeed");
+                speed.value = 2;
+                speed.dispatchEvent(new Event("input"));
+                const currentTarget = {setPointerCapture: () => {}};
+                function finger(pointerId, clientX, clientY) {
+                    return {pointerId, clientX, clientY, currentTarget};
+                }
+                pad.onpointerdown(finger(1, 10, 10));
+                pad.onpointermove(finger(1, 19, 6));
+                pad.onpointerdown(finger(2, 50, 50));
+                pad.onpointermove(finger(2, 50, 100));
+                pad.onpointercancel(finger(1, 19, 6));
+                pad.onpointermove(finger(2, 70, 100));
+            }""")
+            async with asyncio.timeout(3):
+                while pointer.apply.call_count < 3:
+                    await asyncio.sleep(.025)
+            assert [c.args for c in pointer.apply.call_args_list] == [(2, 0, 0), (0, 18, -8), (1, 0, -1)]
             await desktop.click("#deny")
             await expect(sender.locator("#start")).to_be_visible()
             await expect(desktop.locator("#pair")).to_be_visible()
@@ -165,6 +186,23 @@ async def run():
             async with asyncio.timeout(3):
                 while not any(c.args == (1, 0, 0) for c in gamepad.apply.call_args_list):
                     await asyncio.sleep(.025)
+                while gamepad.apply.call_args.args != (0, 0, 0):
+                    await asyncio.sleep(.025)
+            await sender.locator("#deadZone").fill("20")
+            await sender.locator("#stick").scroll_into_view_if_needed()
+            stick = await sender.locator("#stick").bounding_box()
+            x = stick["x"] + stick["width"] / 2
+            y = stick["y"] + stick["height"] / 2
+            await sender.mouse.move(x + stick["width"] * .03, y)
+            await sender.mouse.down()
+            await asyncio.sleep(.15)
+            assert gamepad.apply.call_args.args == (0, 0, 0)
+            await sender.mouse.move(x + stick["width"] * .45, y)
+            async with asyncio.timeout(3):
+                while gamepad.apply.call_args.args[1] < 125:
+                    await asyncio.sleep(.025)
+            await sender.mouse.up()
+            async with asyncio.timeout(3):
                 while gamepad.apply.call_args.args != (0, 0, 0):
                     await asyncio.sleep(.025)
             await desktop.click("#deny")
@@ -244,6 +282,10 @@ async def check_screen(desktop, sender):
             await expect(sender.locator("#remote")).to_be_hidden()
             assert await desktop.evaluate("testTracks.find(t => t.kind === 'video').readyState === 'ended'")
             assert await sender.evaluate("document.querySelector('#remote').srcObject.getVideoTracks().length === 0")
+        await expect(sender.locator("#volumePanel")).to_be_visible()
+        await sender.locator("#volume").fill("35")
+        await expect(sender.locator("#remote")).to_have_js_property("volume", .35)
+        await expect(sender.locator("#remote")).to_have_js_property("muted", True)
         await sender.tap("#sound")
         await expect(sender.locator("#remote")).to_have_js_property("muted", False)
         await sender.tap("#stop")

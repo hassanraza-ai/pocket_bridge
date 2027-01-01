@@ -107,3 +107,8 @@ footer { text-align: center; padding: 18px }
   .receiver header span { font-size: 10px; text-align: center }
   .instructions #code { font-size: clamp(17px, 5.5vw, 25px) }
 }
+
+.tuning { display: grid; grid-template-columns: auto minmax(70px, 1fr) 48px; gap: 9px; font-size: .9rem; }
+.tuning input[type=range] { accent-color: #72e6c3; min-width: 0; margin: 0; padding: 0; height: 32px; }
+.tuning output { font-variant-numeric: tabular-nums; text-align: right; }
+#surface { text-align: center; padding: 8px; }

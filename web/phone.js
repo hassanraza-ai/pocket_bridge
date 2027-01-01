@@ -40,7 +40,7 @@ function stop(reason) {
   $("pad").hidden = $("controlStatus").hidden = true;
   $("precise").disabled = true;
   $("touch").checked = false;
-  gesture = null;
+  resetPad();
   clearTimeout(s.deadline);
   clearInterval(s.frames);
   clearInterval(s.powerTimer);
@@ -216,6 +216,7 @@ $("start").onclick = async () => {
         return;
       }
       if (touch && (e.data === "touch:on" || e.data === "touch:off")) {
+        resetPad();
         s.granted = e.data === "touch:on";
         $("pad").hidden = !s.granted;
         $("controlStatus").textContent = s.granted ? "Pointer control enabled" : "Pointer control unavailable or revoked.";
@@ -286,24 +287,59 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) stop("Sharing stopped while hidden.");
 });
 
-let gesture = null;
+const fingers = new Map();
+let scrollY = 0, lastScroll = -Infinity, residualX = 0, residualY = 0;
+const surface = $("surface");
+$("padSpeed").oninput = () => { $("speedValue").value = $("padSpeed").value + "×"; };
+$("deadZone").oninput = () => { $("deadValue").value = $("deadZone").value + "%"; };
+$("padSpeed").oninput();
+$("deadZone").oninput();
+
+function resetPad() {
+  fingers.clear();
+  scrollY = residualX = residualY = 0;
+  lastScroll = -Infinity;
+}
+
 function pointer(action, x = 0, y = 0) {
   if (current?.granted) send(current, 4, new Int8Array([action, x, y]));
 }
-$("surface").onpointerdown = e => {
-  if (!e.isPrimary || !current?.granted) return;
+
+surface.oncontextmenu = e => e.preventDefault();
+surface.onpointerdown = e => {
+  if (!current?.granted || fingers.size >= 2) return;
   e.currentTarget.setPointerCapture(e.pointerId);
-  gesture = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  fingers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  scrollY = residualX = residualY = 0;
 };
-$("surface").onpointermove = e => {
-  if (gesture?.id !== e.pointerId) return;
-  const delta = value => Math.max(-80, Math.min(80, Math.round(value * 1.5)));
-  const dx = delta(e.clientX - gesture.x), dy = delta(e.clientY - gesture.y);
-  if (dx || dy) pointer(0, dx, dy);
-  gesture.x = e.clientX;
-  gesture.y = e.clientY;
+surface.onpointermove = e => {
+  const point = fingers.get(e.pointerId);
+  if (!point || !current?.granted) return;
+  const dx = e.clientX - point.x, dy = e.clientY - point.y;
+  point.x = e.clientX;
+  point.y = e.clientY;
+  if (fingers.size === 2) {
+    scrollY += dy / 2;
+    const now = performance.now();
+    if (Math.abs(scrollY) >= 24 && now - lastScroll >= 90) {
+      pointer(1, 0, -Math.sign(scrollY));
+      lastScroll = now;
+      scrollY = 0;
+    }
+    return;
+  }
+  const speed = $("padSpeed").valueAsNumber;
+  const step = value => Math.max(-80, Math.min(80, Math.trunc(value)));
+  residualX += dx * speed;
+  residualY += dy * speed;
+  const x = step(residualX), y = step(residualY);
+  residualX %= 1;
+  residualY %= 1;
+  if (x || y) pointer(0, x, y);
 };
-$("surface").onlostpointercapture = () => { gesture = null; };
+surface.onpointerup = surface.onpointercancel = surface.onlostpointercapture = e => {
+  if (fingers.has(e.pointerId)) resetPad();
+};
 $("left").onclick = () => pointer(2);
 $("right").onclick = () => pointer(3);
 $("up").onclick = () => pointer(1, 0, 1);
@@ -357,7 +393,10 @@ stick.onpointermove = e => {
   const radius = box.width * .32;
   const x = e.clientX - box.left - box.width / 2;
   const y = e.clientY - box.top - box.height / 2;
-  const scale = 1 / Math.max(radius, Math.hypot(x, y), 1);
+  const distance = Math.hypot(x, y);
+  const threshold = $("deadZone").valueAsNumber / 100;
+  const magnitude = Math.min(1, Math.max(0, (distance / Math.max(radius, 1) - threshold) / (1 - threshold)));
+  const scale = distance ? magnitude / distance : 0;
   axisX = Math.round(127 * x * scale);
   axisY = Math.round(127 * y * scale);
   stick.firstElementChild.style.transform = "translate(" + (radius * x * scale) + "px," + (radius * y * scale) + "px)";

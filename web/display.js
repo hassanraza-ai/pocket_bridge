@@ -15,7 +15,9 @@ const mirror = (() => {
     if (s.player) {
       s.player.srcObject = null;
       s.player.muted = true;
-      el("sound").hidden = el("expand").hidden = true;
+      el("sound").hidden = el("expand").hidden = el("volumePanel").hidden = true;
+      el("volume").oninput = null;
+      s.player.controls = false;
       el("sound").textContent = "Enable sound";
     }
   }
@@ -130,6 +132,16 @@ const mirror = (() => {
     const s = active = {ws, player, stop, panel: el("watch"), stream: new MediaStream()};
     s.panel.hidden = false;
     player.muted = true;
+    const volume = el("volume");
+    volume.value = "60";
+    function applyVolume() {
+      const desired = volume.valueAsNumber / 100;
+      try { player.volume = desired; } catch { /* Hardware-only volume on some phones. */ }
+      el("volumeValue").textContent = Math.round(player.volume * 100) + "%";
+      el("volumePanel").hidden = !s.stream.getAudioTracks().length ||
+        Math.abs(player.volume - desired) > .01;
+    }
+    volume.oninput = applyVolume;
     player.srcObject = s.stream;
     status("Connecting to the PC stream…");
     try {
@@ -141,6 +153,7 @@ const mirror = (() => {
         player.hidden = !s.stream.getVideoTracks().length;
         el("expand").hidden = player.hidden || !(player.requestFullscreen || player.webkitEnterFullscreen);
         el("sound").hidden = !s.stream.getAudioTracks().length;
+        applyVolume();
         event.track.onunmute = () => {
           if (active === s) status("Receiving from your computer");
         };
