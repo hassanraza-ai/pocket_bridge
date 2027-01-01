@@ -1,0 +1,99 @@
+name: Publish tested USB tether preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-tether.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pocketbridge-v0.1.1-alpha
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'hassanraza-ai/pocket_bridge' && github.actor == 'hassanraza-ai' && github.triggering_actor == 'hassanraza-ai' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: hassanraza-ai/pocket_bridge
+      BUILD: '53108077200'
+      SOURCE: a54ff7a3d78b7beb54cd8707502d36ebde7ce1bed346ca2e92154dc3098b9493
+      VERSION: v0.1.1-alpha
+    steps:
+      - name: Verify owner, commits, test result and original archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$BUILD" | jq -e --arg sha "$SOURCE" '
+            .head_sha == $sha and .head_branch == "main" and .event == "push"
+            and .actor.login == "hassanraza-ai" and .triggering_actor.login == "hassanraza-ai"
+            and .path == ".github/workflows/usb-test.yml" and .conclusion == "success"' >/dev/null
+          for rev in "$GITHUB_SHA" "$SOURCE"; do
+            gh api "repos/$GH_REPO/commits/$rev" | jq -e '
+              .author.login == "hassanraza-ai" and .committer.login == "hassanraza-ai"' >/dev/null
+          done
+          gh api "repos/$GH_REPO/actions/artifacts/18389437799/zip" > tested.zip
+          echo 'ca46416845bf79bc8e96f33308378ddb03e4c9480d29c8bf511ed2ea8218ed48  tested.zip' | sha256sum -c -
+      - name: Check both tested packages without rebuilding or signing
+        run: |
+          set -euo pipefail
+          mkdir packages
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          names = ["PocketBridge-USB-test-android.apk", "PocketBridge-USB-test-linux-x86_64.deb"]
+          with zipfile.ZipFile("tested.zip") as z:
+              assert sorted(z.namelist()) == sorted(names + ["SHA256SUMS"])
+              for name in names + ["SHA256SUMS"]:
+                  pathlib.Path("packages", name).write_bytes(z.read(name))
+          expected = sorted(hashlib.sha256(pathlib.Path("packages", n).read_bytes()).hexdigest() + "  " + n for n in names)
+          assert sorted(pathlib.Path("packages/SHA256SUMS").read_text().splitlines()) == expected
+          with zipfile.ZipFile("packages/" + names[0]) as apk:
+              assert apk.testzip() is None and "AndroidManifest.xml" in apk.namelist()
+          PY
+          cd packages
+          sha256sum -c SHA256SUMS
+          cat SHA256SUMS
+          test "$(dpkg-deb -f *.deb Package)" = pocketbridge-usb-test
+          test "$(dpkg-deb -f *.deb Architecture)" = amd64
+          test "$(dpkg-deb -f *.deb Version)" = 0.1.1~usbtest2
+      - name: Publish the verified pair as a public prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          ## USB tethering for Android and Linux
+
+          Use your phone's internet connection and peripherals over the same cable. No ADB or USB debugging is required. Download both the APK and DEB below. These are the exact [emulator-tested files](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53108077200). Physical testing is pending.
+
+          1. On Android 8+, install **PocketBridge USB Test**. This debug APK uses a temporary key and can coexist with the original alpha. A signature conflict may require removing an older USB Test app first.
+          2. On x86-64 Debian or Ubuntu with glibc 2.35+, stop the old receiver. The DEB conflicts with the installed alpha. To keep it installed, follow the [extraction guide](https://github.com/hassanraza-ai/pocket_bridge/blob/main/TETHER.md). Otherwise install the DEB and launch **PocketBridge USB Tether** or run `pocketbridge --tether --open-dashboard`.
+          3. Enable USB tethering on Android. Scan the PC's QR in the app and enter the one-use code. Enable **Reconnect to this PC automatically** on your own trusted computer. Select devices and tap **Start sharing**. Keep the app visible.
+
+          Verify the files against SHA256SUMS. See [trust and revocation](https://github.com/hassanraza-ai/pocket_bridge/blob/main/SECURITY.md) and [older Windows and AppImage downloads](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.1.0-alpha) for manual pairing.
+          EOF
+          if ! gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release create "$VERSION" packages/* --target "$SOURCE" --prerelease --latest=false \
+              --title 'PocketBridge v0.1.1-alpha · Automatic USB tethering' --notes-file notes.md
+          fi
+          gh api "repos/$GH_REPO/releases/tags/$VERSION" > release.json
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          r = json.load(open("release.json"))
+          assert r["prerelease"] and not r["draft"] and r["target_commitish"] == os.environ["SOURCE"]
+          expect = {p.name: "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path("packages").iterdir()}
+          assert {a["name"]: a["digest"] for a in r["assets"]} == expect
+          PY
+      - name: Verify unauthenticated downloads byte for byte
+        run: |
+          set -euo pipefail
+          for path in packages/*; do
+            name=$(basename "$path")
+            curl -fsSL --retry 6 --retry-all-errors --max-time 90 "https://github.com/$GH_REPO/releases/download/$VERSION/$name" -o public-file
+            cmp "$path" public-file
+            echo "Verified public $name"
+          done
