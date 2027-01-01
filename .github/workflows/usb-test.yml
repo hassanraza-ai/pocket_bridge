@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tether.py', 'test_tether.py', 'usb_link.py', 'qa/usb_emulator.py', '.github/workflows/usb-test.yml', 'android/app/**', 'distribution/receiver.py', 'distribution/linux.sh', 'bridge.py', 'identity.py', 'web/desktop.*']
+    paths: ['linux_av.py', 'outputs.py', 'tether.py', 'test_tether.py', 'usb_link.py', 'qa/usb_emulator.py', '.github/workflows/usb-test.yml', 'android/app/**', 'distribution/receiver.py', 'distribution/linux.sh', 'bridge.py', 'identity.py', 'web/desktop.*']
 permissions:
   contents: read
 jobs:
@@ -61,7 +61,7 @@ jobs:
           sha256sum *.deb *.apk > SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
-          name: PocketBridge-USB-test
+          name: PocketBridge-Linux-AV-preview
           path: packages/
           if-no-files-found: error
           retention-days: 14

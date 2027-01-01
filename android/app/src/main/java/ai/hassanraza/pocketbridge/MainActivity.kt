@@ -330,7 +330,10 @@ class MainActivity : ComponentActivity() {
         }
         val video = toggle("Camera", R.drawable.ic_camera)
         val front = toggle("Use front camera", R.drawable.ic_flip).apply { visibility = View.GONE }
-        val hd = toggle("HD · 720p up to 30 fps", R.drawable.ic_hd).apply { visibility = View.GONE }
+        val hd = toggle("HD · 720p at 30 fps", R.drawable.ic_hd).apply {
+            isChecked = true
+            visibility = View.GONE
+        }
         video.setOnCheckedChangeListener { _, active ->
             front.visibility = if (active) View.VISIBLE else View.GONE
             hd.visibility = front.visibility
@@ -476,7 +479,7 @@ class MainActivity : ComponentActivity() {
         startButton.visibility = View.GONE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         status.text = (if (target.usb) "Sharing over USB" else "Sharing with " + target.address) + "\n" + listOfNotNull(
-            (if (selection.hd) "Camera 720p" else "Camera").takeIf { selection.video }, "Microphone".takeIf { selection.mic },
+            (if (selection.hd) "Camera 720p" else "Camera 480p").takeIf { selection.video }, "Microphone".takeIf { selection.mic },
             (if (selection.precise && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED) "GPS" else "Approximate location").takeIf { selection.geo },
             "Battery".takeIf { selection.battery },

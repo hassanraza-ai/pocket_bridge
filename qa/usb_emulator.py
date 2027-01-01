@@ -2,6 +2,8 @@
 import asyncio
 import base64
 import json
+import io
+from PIL import Image
 import signal
 import subprocess
 import sys
@@ -50,18 +52,22 @@ async def exercise(usb, tether=False, resume=False):
                 "ai.hassanraza.pocketbridge.dev.test/androidx.test.runner.AndroidJUnitRunner",
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             rejected = connected = battery = stopped = False
-            frames = 0
+            frames = audio = 0
             ready = False
             idle_at = None
             internet = None
             route = default_route() if tether else None
 
             async def observe():
-                nonlocal rejected, connected, battery, stopped, frames, ready, idle_at, internet
+                nonlocal rejected, connected, battery, stopped, frames, ready, idle_at, internet, audio
                 async for msg in ws:
                     if msg.type == aiohttp.WSMsgType.BINARY:
                         assert msg.data.startswith(b"\xff\xd8")
                         assert ready
+                        if not frames:
+                            with Image.open(io.BytesIO(msg.data)) as image:
+                                assert image.size == (1280, 720)
+                                image.load()
                         frames += 1
                         if tether and internet is None:
                             internet = asyncio.create_task(asyncio.to_thread(check_internet))
@@ -76,6 +82,9 @@ async def exercise(usb, tether=False, resume=False):
                                 if resume:
                                     assert idle_at and time.monotonic() - idle_at > 1
                                 ready = True
+                        if "peak" in data:
+                            assert ready
+                            audio += 1
                         if "battery" in data:
                             assert ready
                             battery = True
@@ -99,9 +108,11 @@ async def exercise(usb, tether=False, resume=False):
             finally:
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
-                print(dict(mode=mode, resumed=resume, idle=bool(idle_at), rejected=rejected, connected=connected, battery=battery, frames=frames, rotated=stopped))
+                print(dict(mode=mode, resumed=resume, idle=bool(idle_at), rejected=rejected, connected=connected, battery=battery, frames=frames, audio_blocks=audio, rotated=stopped))
             assert (resume or rejected) and connected and battery and frames > 0 and stopped
             if tether:
+                if not resume:
+                    assert audio > 0, "No Android microphone packets"
                 assert internet and await internet and default_route() == route
                 print("HTTPS request succeeded during camera streaming and primary route stayed unchanged")
 
@@ -178,6 +189,7 @@ if __name__ == "__main__":
     assert adb("get-serialno").strip().startswith("emulator-")
     assert "tcp:8443" not in adb("reverse", "--list")
     adb("shell", "pm", "grant", "ai.hassanraza.pocketbridge.dev", "android.permission.CAMERA")
+    adb("shell", "pm", "grant", "ai.hassanraza.pocketbridge.dev", "android.permission.RECORD_AUDIO")
     if "--tether" in sys.argv:
         simulate_tether()
         sys.exit(0)

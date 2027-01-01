@@ -118,7 +118,10 @@ class Link(
 
     fun send(packet: ByteArray) {
         val ws = socket ?: return
-        if (!ended.get() && ws.queueSize() < 131072 && !ws.send(packet.toByteString()))
+        // A single large JPEG may still be draining when the next 20 ms
+        // microphone block arrives. Preserve that audio, but bound the queue.
+        val limit = if (packet.firstOrNull() == 2.toByte()) 544 * 1024L else 128 * 1024L
+        if (!ended.get() && ws.queueSize() < limit && !ws.send(packet.toByteString()))
             fail("Unable to send data")
     }
 

@@ -14,7 +14,8 @@ import android.hardware.SensorManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.os.SystemClock
+import android.util.Range
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import android.util.Size
 import androidx.activity.ComponentActivity
 import androidx.camera.core.CameraSelector
@@ -43,7 +44,9 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
     private val workers = Executors.newFixedThreadPool(2)
     private var provider: ProcessCameraProvider? = null
     @Volatile private var stopped = false
-    private var lastFrame = 0L
+    private val clock = FrameClock()
+    private var inputBitmap: Bitmap? = null
+    private val jpeg = ByteArrayOutputStream(128 * 1024)
     private var lastMotion = 0L
     private var acceleration: FloatArray? = null
     private var rotation: FloatArray? = null
@@ -73,21 +76,25 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
             if (!stopped) try {
                 val camera = future.get()
                 provider = camera
-                val display = Preview.Builder().build()
+                val display = Preview.Builder().setTargetFrameRate(Range(30, 30)).build()
                 display.setSurfaceProvider(preview.surfaceProvider)
                 val size = if (hd) Size(1280, 720) else Size(640, 480)
                 val target = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(target)
                 val strategy = ResolutionStrategy(size,
                     ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
-                val selector = ResolutionSelector.Builder().setResolutionStrategy(strategy).build()
+                val ratio = if (hd) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+                            else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+                val selector = ResolutionSelector.Builder().setAspectRatioStrategy(ratio)
+                    .setResolutionStrategy(strategy).build()
                 val analysis = ImageAnalysis.Builder().setResolutionSelector(selector)
+                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
                 analysis.setAnalyzer(workers) { image ->
                     try {
-                        val now = SystemClock.elapsedRealtime()
-                        if (!stopped && !link.congested() && now - lastFrame >= (if (hd) 32L else 64L)) {
-                            lastFrame = now
-                            frame(image, target)
+                        if (!stopped && clock.accept(image.imageInfo.timestamp)) {
+                            if (link.congested()) reduceQuality()
+                            else frame(image, target, canvas)
                         }
                     } catch (_: Exception) {
                         link.fail("Could not encode the camera frame")
@@ -102,30 +109,58 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
     }
 
     private var quality = 74
+    private var stableFrames = 0
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    private fun frame(image: ImageProxy, target: Bitmap) {
-        val input = image.toBitmap()
+    private fun reduceQuality() {
+        quality = maxOf(38, quality - 4)
+        stableFrames = 0
+    }
+
+    private fun frame(image: ImageProxy, target: Bitmap, canvas: Canvas) {
+        val plane = image.planes[0]
+        val pixels = plane.buffer.duplicate().apply { rewind() }
+        val packed = plane.pixelStride == 4 && plane.rowStride == image.width * 4 &&
+            pixels.remaining() >= image.width * image.height * 4
+        val input = if (packed) {
+            val previous = inputBitmap
+            val bitmap = if (previous != null && previous.width == image.width && previous.height == image.height)
+                previous
+            else Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888).also { inputBitmap = it }
+            bitmap.copyPixelsFromBuffer(pixels)
+            bitmap
+        } else image.toBitmap()
         try {
             val degrees = image.imageInfo.rotationDegrees
-            val swap = degrees % 180 != 0
-            val w = if (swap) input.height else input.width
-            val h = if (swap) input.width else input.height
-            val scale = min(target.width.toFloat() / w, target.height.toFloat() / h)
-            Canvas(target).apply {
-                drawColor(Color.BLACK)
-                translate(target.width / 2f, target.height / 2f)
-                rotate(degrees.toFloat())
-                scale(scale, scale)
-                drawBitmap(input, -input.width / 2f, -input.height / 2f, paint)
+            val direct = degrees == 0 && input.width == target.width && input.height == target.height
+            if (!direct) {
+                val swap = degrees % 180 != 0
+                val w = if (swap) input.height else input.width
+                val h = if (swap) input.width else input.height
+                val scale = min(target.width.toFloat() / w, target.height.toFloat() / h)
+                canvas.save()
+                canvas.drawColor(Color.BLACK)
+                canvas.translate(target.width / 2f, target.height / 2f)
+                canvas.rotate(degrees.toFloat())
+                canvas.scale(scale, scale)
+                canvas.drawBitmap(input, -input.width / 2f, -input.height / 2f, paint)
+                canvas.restore()
             }
-            val output = ByteArrayOutputStream()
-            output.write(1)
-            if (target.compress(Bitmap.CompressFormat.JPEG, quality, output) && !stopped) {
-                if (output.size() > 512 * 1024) quality = maxOf(32, quality - 10)
-                else link.send(output.toByteArray())
+            jpeg.reset()
+            jpeg.write(1)
+            val output = if (direct) input else target
+            if (!output.compress(Bitmap.CompressFormat.JPEG, quality, jpeg) || stopped) return
+            if (jpeg.size() > 512 * 1024 || link.congested()) {
+                reduceQuality()
+                return
             }
-        } finally { input.recycle() }
+            link.send(jpeg.toByteArray())
+            if (jpeg.size() > 192 * 1024) reduceQuality()
+            else if (++stableFrames >= 90) {
+                quality = min(74, quality + 1)
+                stableFrames = 0
+            }
+        } finally { if (!packed) input.recycle() }
     }
 
     private fun record() {

@@ -32,7 +32,7 @@ def interactive():
         if answer.lower() == "q":
             return
         if answer.lower() == "t" and sys.platform.startswith("linux"):
-            args = ["--tether", "--open-dashboard"]
+            args = ["--tether", "--system-devices", "--open-dashboard"]
             break
         if answer.lower() == "u":
             args = ["--usb", "--open-dashboard"]
@@ -41,6 +41,11 @@ def interactive():
             ip = choices[int(answer) - 1][1]
             args = ["--bind", ip, "--ephemeral", "--open-dashboard"]
             break
+    if "--system-devices" in args:
+        print("System camera and microphone will be offered for the devices selected on Android.")
+        sys.argv[1:] = args
+        cli()
+        return
     print("The dashboard works without drivers. Press Enter for preview only.")
     if input("Use an installed virtual webcam? [y/N] ").strip().lower() == "y":
         args.append("--camera")

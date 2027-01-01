@@ -36,6 +36,7 @@ function showReading(id, text) {
 function clearPreview() {
   clearTraces();
   $("deviceStatus").hidden = true;
+  $("systemStatus").hidden = true;
   clearReading("location");
   clearReading("battery");
   URL.revokeObjectURL(frame);
@@ -60,6 +61,8 @@ socket.onmessage = ({ data }) => {
   const event = JSON.parse(data);
   if ("code" in event) {
     const idle = !!event.code;
+    $("setup").textContent = (event.setup || []).join(" ");
+    $("setup").hidden = !event.setup?.length;
     filePanel.connect(event.fileToken);
     mirror.present(socket, event.display);
     control = event.game ? "game" : "touch";
@@ -112,6 +115,11 @@ socket.onmessage = ({ data }) => {
   if (event.displayError) mirror.close();
   if (event.deviceDrops) {
     const {video, audio} = event.deviceDrops;
+    const active = [];
+    if (event.delivered?.video && !event.unavailable.includes("video")) active.push("Virtual camera");
+    if (event.delivered?.audio && !event.unavailable.includes("audio")) active.push("Microphone output");
+    $("systemStatus").textContent = active.join(" + ") + " active";
+    $("systemStatus").hidden = !active.length;
     const warnings = [];
     if (event.unavailable.length) warnings.push("Restart receiver to retry " + event.unavailable.join(" and ") + " output.");
     if (video || audio) warnings.push("Slow device skipped " + video + " frames and " + audio + " audio blocks.");

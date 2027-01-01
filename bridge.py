@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import secrets
 import ssl
+import sys
 import time
 import tether
 
@@ -73,6 +74,7 @@ class Session:
         self.phone_url = phone_url
         self.qr_url = phone_url
         self.transport = "network"
+        self.setup = []
         self.trust = None
         self.standby = False
         self.pair_error = False
@@ -102,7 +104,7 @@ class Session:
         if not self.sender and time.monotonic() >= self.expires:
             self.rotate()
         return json.dumps(dict(url=self.phone_url, code=None if self.sender else self.code,
-                               transport=self.transport, rejected=self.pair_error, standby=self.standby,
+                               setup=self.setup, transport=self.transport, rejected=self.pair_error, standby=self.standby,
                                remembered=bool(self.trust and self.trust.key),
                                display=self.display_id, game=self.game.status(),
                                fileToken=self.relay.tokens.get(False) if self.relay else None,
@@ -357,6 +359,7 @@ class Session:
                         and time.monotonic() >= next_report):
                     next_report = time.monotonic() + 1
                     await ws.send_json({"deviceDrops": self.outputs.drops,
+                                        "delivered": self.outputs.delivered,
                                         "unavailable": sorted(self.outputs.failed)})
                 if packet is None:
                     continue
@@ -496,6 +499,10 @@ async def main(args, link=None):
             pem = Path(args.cert).read_text(encoding="ascii")
         except (OSError, ValueError) as exc:
             raise SystemExit(f"Could not load server certificate and key: {exc}") from exc
+    setup = []
+    if args.system_devices:
+        from linux_av import configure
+        setup = await asyncio.to_thread(configure, args)
     if args.check:
         if link:
             tether.Trust()
@@ -504,7 +511,7 @@ async def main(args, link=None):
             cable.select()
             print("OK    Authorized Android device")
         from diagnostics import check
-        if not check(args, tls, pem):
+        if not check(args, tls, pem) or setup:
             raise SystemExit(1)
         return
     url = f"https://{args.bind}:8443"
@@ -517,6 +524,7 @@ async def main(args, link=None):
     gamepad = {"uinput": LinuxGamepad, "xbox": WindowsGamepad}.get(args.gamepad)
     session = Session(DeviceQueues(Outputs(args.camera, args.mic, args.cable, args.camera_device)), url, token, pointer,
                       args.files, args.display, gamepad)
+    session.setup = setup
     session.qr_url = pairing_url(url, pem)
     if link:
         session.transport = "tether"
@@ -573,12 +581,19 @@ def cli():
     parser.add_argument("--gamepad", choices=["uinput", "xbox"], help="allow virtual gamepad requests")
     parser.add_argument("--files", action="store_true", help="allow browser file offers")
     parser.add_argument("--touchpad", choices=["desktop", "uinput"], help="allow local touchpad requests")
+    parser.add_argument("--system-devices", action="store_true",
+                        help="Linux: use the PocketBridge loopback camera and user audio server when available")
     parser.add_argument("--camera", action="store_true", help="feed an installed virtual camera")
     parser.add_argument("--camera-device", help="select a specific virtual camera with --camera")
     audio = parser.add_mutually_exclusive_group()
     audio.add_argument("--cable", type=int, help="virtual cable playback device ID (sounddevice)")
     audio.add_argument("--mic", action="store_true", help="create a Linux Pulse-compatible source")
     args = parser.parse_args()
+    if args.system_devices:
+        if not sys.platform.startswith("linux"):
+            parser.error("--system-devices is for Linux")
+        if args.camera or args.mic or args.cable is not None or args.camera_device:
+            parser.error("Choose --system-devices or individual output flags")
     if args.camera_device and not args.camera:
         parser.error("--camera-device requires --camera")
     if args.tether or args.tether_interface or args.forget_tether:

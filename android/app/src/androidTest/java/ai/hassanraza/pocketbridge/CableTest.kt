@@ -96,6 +96,7 @@ class CableTest {
                 Thread.sleep(2000)
                 onView(withText("Battery and charging")).perform(scrollTo(), click())
                 onView(withText("Camera")).perform(scrollTo(), click())
+                onView(withText("HD · 720p at 30 fps")).check(matches(isChecked()))
                 onView(withText("Start sharing")).perform(click())
                 awaitStatus("Sharing with")
                 Thread.sleep(7000)
@@ -139,6 +140,8 @@ class CableTest {
                 awaitStatus("PC reachable")
             }
             onView(withText("Camera")).perform(scrollTo(), click())
+            onView(withText("HD · 720p at 30 fps")).check(matches(isChecked()))
+            if (tether) onView(withText("Microphone")).perform(scrollTo(), click())
             val bad = (if (code.startsWith('0')) "1" else "0") + code.drop(1)
             onView(withContentDescription("Pairing code")).perform(scrollTo(), replaceText(bad), closeSoftKeyboard())
             onView(withText("Start sharing")).perform(click())

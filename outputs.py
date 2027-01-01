@@ -4,9 +4,11 @@ import os
 import subprocess
 import sys
 
+from linux_av import host_env
+
 
 def pulse(*args):
-    return subprocess.check_output(["pactl", *args], text=True, timeout=4).strip()
+    return subprocess.check_output(["pactl", *args], text=True, timeout=4, env=host_env()).strip()
 
 
 class Outputs:
@@ -15,6 +17,7 @@ class Outputs:
         self.use_camera = camera
         self.use_mic = mic or cable is not None
         self.cable = cable
+        self.enabled = (self.use_camera, self.use_mic)
         self.stream = None
         if cable is not None:
             if cable < 0 or mic:
@@ -37,7 +40,7 @@ class Outputs:
     def _frame(self, image):
         if self.cam is None:
             self.cam = self.driver.Camera(width=image.width, height=image.height,
-                                          fps=30 if image.width == 1280 else 15,
+                                          fps=30,
                                           device=self.camera_device)
             print("Camera:", self.cam.device)
         self.cam.send(self.np.asarray(image))
@@ -60,7 +63,7 @@ class Outputs:
         self.player = subprocess.Popen(
             ["pacat", "--playback", "--raw", "--format=s16le", "--rate=48000",
              "--channels=1", "--latency-msec=60", "--device=" + name],
-            stdin=subprocess.PIPE)
+            stdin=subprocess.PIPE, env=host_env())
 
     def _write(self, data):
         if self.cable is not None:
@@ -111,6 +114,7 @@ class Outputs:
 
     async def stop(self):
         await asyncio.to_thread(self._stop_audio)
+        self.use_camera, self.use_mic = self.enabled
         if self.cam is not None:
             await asyncio.to_thread(self.cam.close)
             self.cam = None
@@ -124,6 +128,7 @@ class DeviceQueues:
         self.pending = {"video": asyncio.Queue(1), "audio": asyncio.Queue(4)}
         self.drops = {"video": 0, "audio": 0}
         self.failed = set()
+        self.delivered = {"video": 0, "audio": 0}
         self.closing = False
 
     async def drain(self, kind):
@@ -143,6 +148,7 @@ class DeviceQueues:
             if not (self.backend.use_camera if kind == "video" else self.backend.use_mic):
                 self.failed.add(kind)
                 return
+            self.delivered[kind] += 1
 
     def enqueue(self, kind, value):
         if self.closing or kind in self.failed:
@@ -177,4 +183,6 @@ class DeviceQueues:
             await self.backend.stop()
         finally:
             self.drops = {"video": 0, "audio": 0}
+            self.delivered = {"video": 0, "audio": 0}
+            self.failed.clear()
             self.closing = False
