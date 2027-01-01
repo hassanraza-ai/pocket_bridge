@@ -74,6 +74,26 @@ This load applies to the current boot. With a module already in use, leave other
 
 [CameraX frame-rate selection](https://developer.android.com/reference/androidx/camera/core/Preview.Builder#setTargetFrameRate(android.util.Range)) is a request. The phone's camera, lighting, JPEG encoder, heat and USB link all affect delivery. A driver advertising 30 fps and a dashboard displaying 30 fps are insufficient evidence of 30 distinct pictures reaching a call.
 
+## Optional website check on the PC
+
+You can measure both inputs before joining a call. Close apps using the camera, keep sharing on the phone, and run [check_call.py](qa/check_call.py) from this repository on your Linux desktop. This developer check needs Python 3.12, Playwright and Chrome or Chromium. Use an isolated Python environment. If the browser is missing, install Chromium with `python -m playwright install chromium` inside that environment.
+
+```sh
+python3 -m venv .venv-call
+. .venv-call/bin/activate
+python -m pip install playwright
+python qa/check_call.py --test-camera-and-mic
+```
+
+The flag grants the temporary browser session permission to read the camera and microphone for this check. The script picks one specifically named PocketBridge device of each type and fails on missing or ambiguous devices. It serves a test page inside Playwright, blocks other page requests, and prints only measurements. It does not save images or audio. It tests direct browser capture, which can differ from your usual browser profile or a conferencing service.
+
+Move in good light and speak regularly for 20 seconds.
+
+- **browserFps** measures delivered frames. **advertisedFps** comes from the video track settings. A large difference can indicate a bottleneck.
+- **changedPreviewFps** estimates how often a small preview changed. A still scene can lower it and sensor noise can raise it. The synthetic benchmark uses exact frame IDs for this reason.
+- **p95FrameGapMs** gives the interval that 95% of consecutive browser frames met or beat. The target is at most 50 ms. Look for long pauses in **maxFrameGapMs**.
+- **aboveMinus50dB** counts signal probes above −50 dBFS. Check it against **audioProbes** and **loudestRmsDbfs**. A null peak means no signal was measured. This check cannot establish speech quality or lip sync.
+
 ## Physical acceptance and cleanup
 
 Record the build hash, handset and Android version, kernel, audio service, browser, desktop session, resolution and lens. Keep personal data, pairing values and IP addresses out of reports. Record these observations for [the release gates](ROADMAP.md).

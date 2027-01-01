@@ -1,8 +1,42 @@
 # PocketBridge software readiness
 
-Source preview for supervised testing. No physical phone, USB tether, internet concurrency, battery or long-call results have been recorded. [Alpha packages and setup](docs/README.md) are for supervised testing only.
+Source preview for supervised testing. Physical phone, USB cable, carrier internet, battery and long-call checks remain open. [Alpha packages and setup](docs/README.md) are for supervised testing only.
 
-## Automatic USB tethering on Linux and Android
+## Linux call preview · v0.2 and v0.3 work in progress
+
+[Setup, hardware test and rollback](LINUX_AV.md) · [Development plan](ROADMAP.md) · [Runtime revision](https://github.com/hassanraza-ai/pocket_bridge/commit/a1f932375fb63c65a37516b742b18b4dc34a5407f8f6915b010ddd9e3c41a5b0)
+
+The native Android sender now defaults to 1280 × 720, requests 30 fps and uses camera timestamps to pace both HD and 480p. It reuses image buffers, reduces JPEG quality under pressure and reserves queue capacity for microphone blocks. The receiver exposes `--tether --system-devices` and reports device writes, skips and failures separately from preview traffic. Linux device setup is still required.
+
+### Browser benchmark with a simulated phone
+
+[Source workflow](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53119681050) · [Packaged workflow](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53119681025)
+
+Each Ubuntu VM creates a dedicated v4l2loopback node with exclusive capture and uses a real desktop audio server. A synthetic sender transmits pre-encoded 1280 × 720 JPEGs with a changing six-bit frame number, plus 48 kHz mono PCM alternating between 500 Hz and 1000 Hz. Chrome opens both OS devices through getUserMedia on a separate loopback page. It counts changed frame IDs over 20 seconds after warm-up. Small deviations above 30 can occur at the sample boundaries. No fake browser media devices are used.
+
+| Receiver and server | Distinct fps | p95 / max gap (ms) | Tone probes | Changes | Upstream requests |
+|---|---:|---:|---:|---:|---:|
+| [Source, PulseAudio](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53119681050/job/164491892262) | 30.00 | 38.3 / 41.1 | 200/200 | 20 | 160 |
+| [Source, PipeWire-Pulse](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53119681050/job/164491892494) | 30.02 | 36.2 / 39.1 | 200/200 | 19 | 194 |
+| [DEB, PulseAudio](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53119681025/job/164493884048) | 30.04 | 37.1 / 40.9 | 200/200 | 19 | 154 |
+| [DEB, PipeWire-Pulse](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53119681025/job/164493884046) | 29.99 | 36.0 / 37.4 | 200/200 | 20 | 214 |
+
+The isolated PC has one default route through a simulated phone to an upstream HTTP service. The requests count successful responses while media is active. The tests verify the route remains unchanged and check removal of the temporary microphone on normal disconnect. All source measurements above reported zero skipped video frames and audio blocks. Both DEB jobs verified the Android-tested archive's checksums and ran the extracted executable. Each reported zero device skips through warm-up and during the sample.
+
+The [initial PulseAudio test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53118887353/job/164489395463) showed 64 skipped audio blocks even though the tone was audible. We shortened playback buffers, requested the low-latency no-rewind null sink when available and added a fallback for older servers. We now report skips through warm-up and during the measurement separately. The probe samples are periodic and cannot rule out every short dropout.
+
+### Android integration and remaining work
+
+The [Android 14 emulator and installed Linux DEB](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53119681025/job/164491892209) exercised the actual QR payload, scanner result handling, code and feature prompts, rejection of a wrong code, camera and microphone transmission, disconnect and an IP change. The first tether session received 10 HD frames and 356 microphone blocks. The resumed session waited in standby before user action and received 16 HD frames with the microphone off. HTTPS succeeded during both streams and the host default route stayed the same. The test uses an emulator relay for NAT. ADB manages the emulator, and the receiver's executable search path is empty during the tether test.
+
+The matching test archive from that job contains the debug APK, Linux DEB and SHA256SUMS. Its ZIP SHA-256 is `859326c91a84fffbdd0f41ac4ec42baa011cb7f1de6d0196a6aaaf790151d01d`. The archive expires on 15 January 2027. See the [workflow artifacts](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53119681025#artifacts).
+
+[The receiver suite](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53119681067) passed on Linux, Windows and macOS. It includes Linux device detection, host library selection, Pulse fallback, 30 fps camera configuration and reopening an output after its worker fails. [The routing regression test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53119681008) passed independently. The [local call check](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53120203470) reopened the live devices in a fresh Chrome process after the main source benchmark. With generated media over five seconds, it measured 30.01 fps on PulseAudio and 30.00 fps on PipeWire-Pulse. All 50 audio probes exceeded −50 dBFS on each server. The [local instructions](LINUX_AV.md#optional-website-check-on-the-pc) use a 20-second window.
+
+**Open gates** — The Linux throughput test supplies frames at 30 fps and bypasses phone encoding. The emulator tests the Android app and session behavior. Neither establishes a physical phone's sustained capture rate, speech quality, end-to-end latency, A/V sync, battery use, reconnect behavior with a physical cable, or simultaneous carrier internet access. Confirm these with a 30-minute hardware call before promoting the preview. Driver provisioning, desktop setup, hardware encoding and other OS backends remain separate roadmap work.
+
+
+## Earlier automatic USB tethering on Linux and Android
 
 The [tested source](https://github.com/hassanraza-ai/pocket_bridge/commit/a54ff7a3d78b7beb54cd8707502d36ebde7ce1bed346ca2e92154dc3098b9493) adds [optional trusted reconnection](TETHER.md). The [Android 14 test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53108077200/job/164455642692) used the installed DEB and APK. The receiver ran with an empty executable search path for the tether case. The harness used ADB to manage the emulator, with no ADB tunnel for tethering. The first pairing entered the QR payload manually and tested code rejection. The simulated adapter disappeared and returned with a changed IPv4 address. The second Android invocation received neither the code nor the pairing address as arguments.
 
@@ -36,7 +70,7 @@ See the [setup guide](USB.md) for temporary test artifacts. The ZIP from this ru
 | Capability | Browser | Android source | iPhone source |
 |---|---|---|---|
 | Pairing | Trusted HTTPS, QR address, one-use code | Pinned QR or manual address and code | Pinned QR or manual address and code |
-| Camera | Front and rear, 640 × 480, optional 720p | CameraX, 640 × 480, optional 720p | AVFoundation, 640 × 480 |
+| Camera | Front and rear, 640 × 480, optional 720p | CameraX, 720p by default or 480p, target 30 fps | AVFoundation, 640 × 480 |
 | Audio | AudioWorklet | AudioRecord | AVFoundation |
 | Motion | DeviceMotion where supported | SensorManager | Core Motion |
 | Location and battery | Browser and OS dependent | Separate opt-ins | Use browser where supported |
@@ -51,7 +85,7 @@ All phone clients require foreground operation. Every optional output depends on
 
 The signing certificate SHA-256 fingerprint for this alpha APK is `dabd95644f216a3b741420b7cc0be81a2945ee39c70a097d7ad6cb72983fbbb2`. The key was disposable. A new build will have a different signing identity. Do not substitute a later artifact for this one.
 
-## Current software evidence
+## Earlier receiver and dashboard evidence
 
 The [receiver revision](https://github.com/hassanraza-ai/pocket_bridge/commit/2d14263b7b99e7c36c54e2285300c988f605a5c6eb2a7a00e94cef57ad64a180) includes the desktop, browser and optional Linux camera selection changes.
 
@@ -63,7 +97,7 @@ The [receiver revision](https://github.com/hassanraza-ai/pocket_bridge/commit/2d
 
 Linux camera caveat — The [initial reconnect test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53077505023/job/164359242307) could not reopen an exclusive capture node. [The permissions check](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53077703344/job/164359889970) showed the runner retained write access. See [the upstream issue](https://github.com/letmaik/pyvirtualcam/issues/61). Choose a nonexclusive node for repeated sessions when supported. The receiver never changes kernel module settings.
 
-## Roadmap decisions and open gates
+## Original milestone decisions and open gates
 
 | Stage | Delivered in source | Remaining evidence or decision |
 |---|---|---|
@@ -71,7 +105,7 @@ Linux camera caveat — The [initial reconnect test](https://github.com/hassanra
 | M2–M4 | JPEG, PCM, motion, dashboard, optional drivers, local motion feed | Two real video consumers, permission behavior, sensor calibration and 30-minute audio sync |
 | M5 | OS checks, diagnostics, [upgrade and rollback guide](OPERATIONS.md) | Alpha packaging approved. Validate clean installation and removal on physical systems. |
 | M6 | Adaptive and HD profiles, bounded device queues, [timing and codec probes](PERFORMANCE.md) | Actual end-to-end latency, power, heat and clock drift. There is no drift correction. |
-| M7 | Android and iOS client source with per-process identity and explicit pairing | Device acceptance pending. No long-term trust is saved, so remembered-device keystores and per-device revocation are deferred. |
+| M7 | Android and iOS client source with per-process identity and explicit pairing | Device acceptance pending. Android tether mode now supports one trusted peer. Platform keystore migration is planned. |
 | M8 | Opt-in touchpad, gamepad, GPS, speaker, files and screen mirroring | Real device drivers, source picker and permission tests. No independent extended monitor. |
 
 ## Earlier evidence by development stage
@@ -156,6 +190,6 @@ The [browser rerun](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/
 
 Added a cap on pending pairing attempts, a bounded sender close wait and separate browser permission policies. Forty-five local tests passed including oversized-frame disconnect and credential rotation. The temporary-file TLS handshake test also runs on the hosted OS matrix.
 
-## Optional HD
+## Earlier optional HD
 
-Browser and Android senders can select 1280 × 720 while retaining 640 × 480 by default. The receiver rejects mid-session format switches. Forty-seven in-memory tests passed on Linux. [The 30 fps synthetic load check](PERFORMANCE.md#optional-720p-stress-test) delivered all generated packets on loopback. No hardware frame rate is implied.
+At this revision, browser and Android senders could select 1280 × 720 while retaining 640 × 480 by default. The receiver rejects mid-session format switches. Forty-seven in-memory tests passed on Linux. [The 30 fps synthetic load check](PERFORMANCE.md#optional-720p-stress-test) delivered all generated packets on loopback. No hardware frame rate is implied.
