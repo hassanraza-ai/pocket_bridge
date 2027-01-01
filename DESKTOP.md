@@ -5,7 +5,7 @@ Use an Android camera and microphone in a Linux call while the same USB cable ca
 ## Install the matched pair
 
 1. On an x86-64 Ubuntu or Debian desktop with Python 3.10+, GTK 3 and glibc 2.35+, sign in to GitHub. Open a successful [USB tether and cable virtual tests run](https://github.com/hassanraza-ai/pocket_bridge/actions/workflows/usb-test.yml) on main. Choose the verified desktop test run linked from [the evidence log](PROGRESS.md). Extract **PocketBridge-Linux-AV-preview** to its own folder. These artifacts expire after 14 days.
-2. Stop the old receiver. Verify the two files in the extracted folder. The new test package conflicts with the original `pocketbridge` package. Review APT's proposed changes before proceeding. Cancel if you want to keep the old package installed.
+2. Stop the old receiver. Check the source revision in `TEST-MANIFEST.json` against the tested workflow, then verify both binaries in the extracted folder. The new test package conflicts with the original `pocketbridge` package. Review APT's proposed changes before proceeding. Cancel if you want to keep the old package installed.
 
    ```sh
    sha256sum -c SHA256SUMS
@@ -33,6 +33,12 @@ Choose **Set up devices**. The window explains missing packages and offers **Pre
 4. Grant camera and microphone access to your call site and select **PocketBridge** for both inputs. If the app listed devices before sharing started, reopen its device menu. Keep desktop playback on headphones or speakers. Choose **Stop sharing** to release the outputs. Closing the desktop app also shuts down its receiver.
 
 The camera counter measures writes to the virtual device. The desktop preview refreshes at up to eight frames per second to reduce CPU work. The separate call stream targets 30 fps. The microphone meter measures incoming audio. Approximately 50 blocks/s means the receiver is writing 20 ms blocks. The [optional Chrome check](LINUX_AV.md#optional-website-check-on-the-pc) measures what a website actually receives.
+
+## Readings, lock and resume
+
+With the matching APK, [phone readings](SENSORS.md) appear under the preview. The native window omits coordinates. [Biometric confirmation](AUTHENTICATION.md) can be requested when saving a PC on Android 11 or later.
+
+The GTK app listens for common screen saver activation signals and [systemd lock and sleep notifications](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html). A signal clears the preview, ends sharing and stops the receiver, including during pairing. A lock request on another seat can also pause this preview. After returning, choose **Recheck devices**. Unlock alone does not resume sharing. Some desktops may not send these notifications in time. Always stop sensitive sharing before leaving your desk. The CLI receiver runs separately.
 
 ## Pairing and removal
 

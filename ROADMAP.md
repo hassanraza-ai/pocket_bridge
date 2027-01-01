@@ -58,7 +58,7 @@ This is a development sequence. A version advances after its exit tests pass. [P
 
 ## v0.5 · Reliable reconnect and trusted devices
 
-**Development status** — Android Keystore protection and opt-in Linux Secret Service migration are implemented. Simulated challenge rotation and emulator reconnection are covered. Physical replug, suspend and permission-loss tests remain open.
+**Development status** — Android Keystore protection and opt-in Linux Secret Service migration are implemented. Simulated challenge rotation and emulator reconnection are covered. The GTK receiver pauses on supported lock and suspend signals until an explicit restart. Physical replug, suspend and permission-loss tests remain open.
 
 **Dependencies** — User-facing consent and status surfaces. Preserve the existing one-phone tether pairing while migrating.
 
@@ -82,6 +82,8 @@ This is a development sequence. A version advances after its exit tests pass. [P
 
 ## v0.7 · Motion, GPS and environmental sensors
 
+**Development status** — The [sensor preview](SENSORS.md) includes motion, battery, location, light and proximity, a redacted GTK summary, per-sensor stop actions and authenticated local motion and position clients. The offline clients have synthetic calibration and expiry tests. Physical sensor fidelity and permission behavior on target handsets are open.
+
 **Dependencies** — Negotiated capabilities and independent subscription lifetimes.
 
 - Report available sensors, sampling rates, units, coordinate frames, accuracy and timestamps. Add calibration, orientation compensation, rate limits and stale-data indicators.
@@ -92,6 +94,8 @@ This is a development sequence. A version advances after its exit tests pass. [P
 
 ## v0.8 · Phone-assisted authentication
 
+**Development status** — [Optional Android confirmation](AUTHENTICATION.md) applies to the current pairing save. Passkeys remain with the browser and website. An enrolled biometric on a real phone is pending. Computer login integration is gated by approval, security review and independent recovery.
+
 **Dependencies** — Protected credential storage, revocation and separate security review.
 
 - Prefer platform [cross-device passkeys](https://fidoalliance.org/passkeys/) for supported websites. Use Android's local biometric prompt for sensitive PocketBridge actions. Keep fingerprint data on the phone within the [Android biometric security boundary](https://source.android.com/docs/security/features/biometric).
@@ -101,6 +105,8 @@ This is a development sequence. A version advances after its exit tests pass. [P
 
 ## v1.0 · Linux and Windows release readiness
 
+**Development status** — [Support matrix and rollback](SUPPORT.md) describe the Linux preview and Windows device discovery. Disposable VM testing covers Linux package version transitions and a Windows Server install and reinstall. Physical acceptance, Windows 11 driver checks, signed upgrades, signing custody and release approval remain open.
+
 **Dependencies** — Close the core quality and privacy gates. Keep optional features experimental until individually verified.
 
 - Keep protocol and receiver CI on Windows throughout. After Linux acceptance, implement Windows device discovery, a compatible virtual camera, microphone source and native input paths. Decide on third-party backends versus signed drivers using installation, permission, licensing, latency and removal tests.
@@ -108,6 +114,15 @@ This is a development sequence. A version advances after its exit tests pass. [P
 - Establish durable signing identities, protected build secrets, dependency inventories, checksums, reproducible release notes and previous-version rollback. Test GitHub Pages links and mobile layouts before calling a release ready.
 
 **Exit** — Publish a per-platform support matrix backed by measured tests. Obtain Hassan's approval before distributing a new release or changing public downloads. Keep known limitations and rollback links alongside each package.
+
+## Decisions awaiting hardware or approval
+
+- **Capture** — Keep JPEG as the default while the test stream meets the reference target. A MediaCodec and desktop decoder trial needs a representative Android encoder, a real thermal baseline, codec licensing review and a compatibility decision before shipping. Promotion to 1080p or 60 fps depends on those measurements.
+- **Linux** — Validate Ubuntu and Debian on physical hardware before adding Fedora packaging. Verify Wayland, assistive technology, a signed boot chain and the actual reboot. The DEB contains the privileged helper. The portable path runs as a normal user without setup rights.
+- **Trust** — Pairing challenges rotate per connection. A remembered pairing remains until replacement or explicit revocation. A future timed expiry policy needs a chosen lifetime and a migration notice. No unattended capture is permitted. Keep optional cross-device authentication in the browser.
+- **Input and media** — Check real multitouch, stylus pressure and monitor mappings through the desktop's tablet controls. Confirm playback latency, app and game recognition, multiple consumers, long calls and sleep on the target hardware.
+- **Windows** — Use existing virtual devices until hardware and license tests justify a separate signed driver. A physical Windows 11 client, driver removal review and signer approval are prerequisites for distribution. Keep manual IP selection available.
+- **Release** — Preserve the last approved pair. Require hardware acceptance, controlled signing, a real previous-version upgrade and rollback, and explicit authorization before updating releases or public downloads.
 
 ## Working order
 

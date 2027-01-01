@@ -40,6 +40,14 @@ On a host with trusted prerequisites, select a receiver backend and use a contro
 - Transfer a disposable file in both directions. Decline first, then accept. Save and compare byte counts and contents. Confirm unsaved data vanishes on disconnect.
 - Share only an innocuous test tab. Test muted reception, unmuting, audio-only playback and stopping from each side. Stop the browser's capture directly and check the phone disconnects.
 
+### Native desktop and sensor checks
+
+- Start from the matching test manifest. Record the source revision and package hashes. In the GTK app cancel setup, decline administrator approval, then approve if you want to install the listed dependencies. Confirm the app stays usable after each step. Verify camera and microphone independently.
+- On the USB cable, keep mobile internet active and verify a real site sees both devices at once. Record 30 minutes, ten replug cycles, suspend, a real desktop lock and the steps required to resume. Record any stale picture or retained microphone. Stop immediately if an input remains active unexpectedly.
+- Test pen pressure, release mid-drag and gamepad neutral state after an interrupted link. Route a harmless audio test to the phone only and check mute, volume, audio focus and removal.
+- Start motion with the microphone. Stop motion and check that microphone audio continues. Test missing light and proximity sensors, stationary and rotated readings, coarse location and provider revocation. Keep real readings and addresses out of shared logs.
+- If strong biometrics are already configured and you choose to test the local save prompt, check cancellation, timeout and acceptance. Do not enroll a fingerprint or alter sign-in settings for these checks.
+
 ### Blank result sheet
 
 Copy the table once per device pair. Record the commit, OS versions, client, driver versions, connection type and selected options above it.
@@ -52,7 +60,9 @@ Copy the table once per device pair. Record the commit, OS versions, client, dri
 | Audio routing and 30-minute sync | Untested | | |
 | Motion and optional readings | Untested | | |
 | Disconnect, lock and background | Untested | | |
-| Touchpad and gamepad | Untested | | |
+| Setup decline, recovery, upgrade and removal | Untested | | |
+| Optional pairing confirmation and revocation | Untested | | |
+| Touchpad, pen and gamepad | Untested | | |
 | File offer, accept and decline | Untested | | |
 | PC screen and audio | Untested | | |
 | Battery, heat, latency, FPS and drops | Untested | | |

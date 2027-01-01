@@ -21,6 +21,12 @@ The desktop runs without root privileges. The installed DEB provides a root-owne
 
 [Linux peripheral sessions](PERIPHERALS.md) need a fresh approval in the native window. Phone speaker receives whatever is routed to its output, even when muted on Android. Input control can interact with unrelated programs. Press **Stop sharing** to revoke the session. Neither permission survives reconnect. The driver installer does not grant access to /dev/uinput.
 
+### Sensor and pairing choices
+
+[Motion and location clients](SENSORS.md) require separate optional tokens. Neither token protects the CLI dashboard itself. Use a trusted single-user account and quit the receiver after use. The native GTK window does not open a dashboard listener. It stops its receiver when it observes a supported lock or suspend signal. Desktop coverage varies.
+
+[Optional biometric confirmation](AUTHENTICATION.md) is checked locally on Android when saving this PC. It cannot authenticate to a website or operating system.
+
 ### Reconnection
 
 While waiting, the PC sends the current address, leaf fingerprint, nonce and HMAC-SHA256 tag to the tether gateway on UDP 38441. Android verifies the tag before opening a pinned TLS socket and responding with a separate HMAC over the address, pin and nonce. Each accepted session consumes the challenge. The receiver accepts only heartbeats or the start signal in standby. Discovery runs while the Android app is visible. It does not initiate capture. Use **Forget trusted PC** and run `--forget-tether` on the stopped receiver to revoke both copies. Pair again after suspected compromise.

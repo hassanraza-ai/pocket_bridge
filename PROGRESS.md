@@ -2,6 +2,53 @@
 
 Source preview for supervised testing. Physical phone, USB cable, carrier internet, battery and long-call checks remain open. [Alpha packages and setup](docs/README.md) are for supervised testing only.
 
+## Matched development packages
+
+[Test run 53140285446](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53140285446) · [Runtime revision 58d8f15](https://github.com/hassanraza-ai/pocket_bridge/commit/58d8f154f01aa3641ce40212494a53799a2e74abda456242ae7e93ac5704ee19) · [Installation](DESKTOP.md)
+
+The temporary **PocketBridge-Linux-AV-preview** archive contains the matched development APK and DEB, checksums, a test manifest and Linux notices. GitHub sign-in is required. This archive expires on January 15, 2027. Android uses a temporary debug certificate. Installing it may require removing a previous test build and pairing again.
+
+| File | SHA-256 |
+|---|---|
+| Test ZIP | `16ff43880f100787664605afe097ae74e14056869105ffebfb6ced471f3ceff9` |
+| PocketBridge-USB-test-android.apk | `945c97a3e5415b31d6079c481657dd33191b3cba1770f7e33429acabe3f486af` |
+| PocketBridge-USB-test-linux-x86_64.deb | `8064244ce702fa35071624eb0700bf6828313316b6b1be1bca3e067c2e9799ee` |
+
+[Android 14 emulator](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53140285446/job/164556269519) rejected an incorrect code, then reported 21 camera frames and 375 microphone blocks in its first simulated tether session. It received 210 motion readings before individual revocation and 169 further microphone blocks. After the address change it reconnected to standby and shared again only on user action. Both sessions completed an HTTPS request with the host route unchanged. Frame counts on the emulator establish integration only. The browser benchmark uses a separate synthetic sender.
+
+### Previous package benchmark at 678d27a
+
+The previous package run used the same capture and output code, before the GTK lock handler. The Android emulator and browser load generator run separately. Each Chrome test opened the Linux camera and microphone for about 20 seconds with routed traffic through a simulated gateway. The table reports distinct 720p frames counted by Chrome.
+
+| Linux audio server | Distinct fps | p95 gap | Audio detected | Routed requests | Steady drops, video / audio |
+|---|---:|---:|---:|---:|---:|
+| [PulseAudio](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53126729883/job/164516062418) | 29.99 | 37.7 ms | 200/200 | 206 | 0 / 0 |
+| [PipeWire-Pulse](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53126729883/job/164516062448) | 30.05 | 35.8 ms | 200/200 | 216 | 0 / 0 |
+
+## Linux desktop acceptance in virtual machines
+
+[Desktop guide](DESKTOP.md) · [Compatibility and rollback](SUPPORT.md) · [Physical test sheet](HARDWARE.md)
+
+| Scope | Automated result |
+|---|---|
+| [GTK and test DEB](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53140285423/job/164556269470) | Installed on Ubuntu 24.04. Checked QR and private connection, simulated setup cancellation and authorization refusal, retry, optional login startup, live sensor summary, coordinate redaction, native speaker removal and application removal. Synthetic package downgrade and upgrade preserved the boot choice and a user file. This fixture uses two versions of the same binary. |
+| [Lock and suspend](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53140285423/job/164556269470) | An isolated D-Bus screensaver signal during live capture stopped the receiver, removed the microphone and cleared the preview. Deactivation did not resume sharing. Explicit restart rotated the code. A simulated sleep callback paused pairing. A physical lock, system sleep and multi-seat behavior still need verification. |
+| [Firefox readback](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53140659416/job/164557436412) | Firefox 162.0.1 on the PulseAudio VM opened both labeled system devices. It read 31 distinct synthetic frame identifiers at 1280 × 720 and detected audio on 50 of 50 probes. Sampling every 80 ms checks compatibility only. The test used an isolated browser profile with automated permissions and no software browser camera. |
+| [Receiver regression](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53140285398) | Linux, Windows and macOS checks passed. The Ubuntu suite ran 90 tests including ten fresh reconnect challenges, stale proof rejection, independent sensor revocation, input release and recovery. |
+| [Installer prerequisites](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53122199956) | Separate driver helper coverage includes missing dependencies, DKMS, module conflict and rollback. The system audio server, kernel policy and administrator approval remain host requirements. |
+
+## Sensor and authentication previews · v0.7 and v0.8
+
+- [Android sensor controls and confirmation](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53126729883/job/164513907137) ran on a fresh Android 14 emulator. The instrumentation required an unavailable biometric to prevent the requested save. The subsequent explicit test paired through the normal flow. A separate test exercised audio playback and mute. Keystore migration, recovery, revocation and idle reconnect also passed.
+- [Offline consumers](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53126121908/job/164512033178) received synthetic readings in an isolated network namespace. Position crossed the date line and motion changed from stationary to a known tilt. Both views reset stale samples and exited on revocation. [Usage and privacy](SENSORS.md).
+- [Android unit tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53126340752) cover the optional save check, including expiry, replacement, denial, cancellation and one-time use. A real enrolled biometric and cross-device passkeys on supported sites remain manual. No PC login settings were changed. [Scope and recovery](AUTHENTICATION.md).
+
+## Platform and distribution checks · v1.0 preparation
+
+- [Windows Server 2025](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53126538579/job/164513298808) verified the portable executable and per-user installer, including the no-driver case. TLS, phone page, QR and dashboard passed before and after reinstall. Uninstall preserved the user test file. No compatible virtual camera or cable was installed. Device selection tests used simulated entries.
+- [Public download verifier](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53140444670/job/164556754735) matched the existing page at widths of 360, 390, 768 and 1440 pixels, followed the setup controls and checked eight anonymous downloads against the sizes and SHA-256 digests of the two approved prereleases. The development test artifacts are separate.
+- Pending approval are a signing identity, release packages, public download changes and any computer authentication experiment. [Hardware acceptance](HARDWARE.md) remains open, including real phone throughput, call delay and sync, mobile internet, Wayland, Windows 11 and enrolled biometrics. These previews do not establish v1.0 release readiness.
+
 ## Android and Linux peripheral preview · v0.6
 
 [Setup, permissions and wire formats](PERIPHERALS.md) · [Android instrumentation and Linux package run](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53124340731)
@@ -11,7 +58,7 @@ Source preview for supervised testing. Physical phone, USB cable, carrier intern
 - [Real Linux input event readback in a disposable VM](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53124818362) verified touchpad, gamepad and pen events, including pressure and button releases. [Android JVM tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53124818404) cover packet encoding and dead zones. [Receiver tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53124818406) exercise approval binding, malformed input and the pen timeout.
 - Pending on hardware are playback latency and channel quality, phone touch and stylus behavior, app recognition, Wayland access, display mapping and real tethered calls. No release or driver installation on a personal computer is implied.
 
-## Linux desktop and trusted device preview
+## Earlier Linux desktop and trusted device preview
 
 [Install, pair and manage the app](DESKTOP.md) · [Desktop test package workflow](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53122931919) · [Runtime revision bd58587](https://github.com/hassanraza-ai/pocket_bridge/commit/bd5858788255133fad5d4d7273e665c22a6e599e6e6dd206cea6af44d8c53c6c)
 
@@ -74,7 +121,7 @@ The matching test archive from that job contains the debug APK, Linux DEB and SH
 
 [The receiver suite](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53119681067) passed on Linux, Windows and macOS. It includes Linux device detection, host library selection, Pulse fallback, 30 fps camera configuration and reopening an output after its worker fails. [The routing regression test](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53119681008) passed independently. The [local call check](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53120203470) reopened the live devices in a fresh Chrome process after the main source benchmark. With generated media over five seconds, it measured 30.01 fps on PulseAudio and 30.00 fps on PipeWire-Pulse. All 50 audio probes exceeded −50 dBFS on each server. The [local instructions](LINUX_AV.md#optional-website-check-on-the-pc) use a 20-second window.
 
-**Open gates** — The Linux throughput test supplies frames at 30 fps and bypasses phone encoding. The emulator tests the Android app and session behavior. Neither establishes a physical phone's sustained capture rate, speech quality, end-to-end latency, A/V sync, battery use, reconnect behavior with a physical cable, or simultaneous carrier internet access. Confirm these with a 30-minute hardware call before promoting the preview. Driver provisioning, desktop setup, hardware encoding and other OS backends remain separate roadmap work.
+**Open gates** — The Linux throughput test supplies frames at 30 fps and bypasses phone encoding. The emulator tests the Android app and session behavior. Neither establishes a physical phone's sustained capture rate, speech quality, end-to-end latency, A/V sync, battery use, reconnect behavior with a physical cable, or simultaneous carrier internet access. Confirm these with a 30-minute hardware call before promoting the preview. See the newer desktop results above. Hardware encoding remains a separate hardware experiment.
 
 
 ## Earlier automatic USB tethering on Linux and Android
@@ -115,6 +162,7 @@ See the [setup guide](USB.md) for temporary test artifacts. The ZIP from this ru
 | Audio | AudioWorklet | AudioRecord | AVFoundation |
 | Motion | DeviceMotion where supported | SensorManager | Core Motion |
 | Location and battery | Browser and OS dependent | Separate opt-ins | Use browser where supported |
+| Ambient light and proximity | — | When reported by the phone and supported by the receiver | — |
 | Touchpad | Per-session PC approval | Per-session PC approval | Use browser |
 | Gamepad and PC audio | Separate opt-ins | Per-session Linux desktop permission | Use browser where supported |
 | Drawing tablet | — | Linux desktop approval | — |

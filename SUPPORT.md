@@ -5,7 +5,7 @@ These are development builds. A green automated run covers its named tests only.
 | Platform | Development path | Still needs verification |
 |---|---|---|
 | Android 8+ | Foreground camera, microphone, readings, input and playback. Android 14 emulator tests exercise pairing, TLS, reconnect and generated media. Optional local biometric confirmation needs Android 11+. | Real Android versions, USB cable, camera cadence, stylus, sensor quality, battery and heat. |
-| Ubuntu and Debian x86-64 | [GTK desktop](DESKTOP.md) in the test DEB. PulseAudio or PipeWire-Pulse and v4l2loopback. [CLI](LINUX_AV.md) and browser dashboard for manual modes. | Physical desktop, Wayland, actual reboot, Secure Boot where enabled, meeting sites, Firefox, OBS, 30-minute call and ten replug cycles. |
+| Ubuntu and Debian x86-64 | [GTK desktop](DESKTOP.md) in the test DEB. PulseAudio or PipeWire-Pulse and v4l2loopback. [CLI](LINUX_AV.md) and browser dashboard for manual modes. | Physical desktop, Wayland, actual reboot, Secure Boot where enabled, meeting sites, installed Firefox policies, OBS, 30-minute call and ten replug cycles. |
 | Windows x64 | Interactive receiver preview. Manual private adapter selection. Preinstalled OBS Virtual Camera or Unity Video Capture, a compatible VB-Audio cable and optional pointer control. | Windows 11 client, real installed drivers, audio routing, latency, sleep, desktop permission and conferencing checks. Windows Server CI does not validate Windows 11 devices. |
 | macOS and iOS | Existing CLI and browser paths, plus iPhone source. | Signing and real app and device compatibility. No packaged native desktop on macOS. |
 

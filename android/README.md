@@ -25,6 +25,10 @@ The QR encodes `https://<private IPv4>:8443/#pb1=<lowercase SHA-256 of leaf cert
 
 The native sender requests 30 fps at 1280 × 720 by default or 640 × 480 with HD off, using JPEG video, mono 48 kHz PCM and motion up to 50 Hz. The browser remains available. Physical tests and production signing remain pending.
 
+## Readings and pairing
+
+Use [individual sensor controls](../SENSORS.md) and optional [local biometric confirmation](../AUTHENTICATION.md) with a matching development receiver. A successful local prompt can authorize one save only.
+
 ## Linux desktop controls
 
 The [peripheral guide](../PERIPHERALS.md) covers the native touchpad, gamepad, tablet and muted phone speaker. The development Linux window must approve each request.

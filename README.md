@@ -11,6 +11,8 @@ Use a phone's camera, microphone and motion sensors on a computer over an existi
 
 Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting and removal](OPERATIONS.md). The phone feature matrix is in [development status](PROGRESS.md).
 
+[Compatibility and rollback](SUPPORT.md) · [Phone readings and local clients](SENSORS.md) · [Optional biometric confirmation](AUTHENTICATION.md)
+
 ## Linux desktop · development preview
 
 [Install and use the native GTK app](DESKTOP.md). Its setup window can prepare the camera driver and audio utilities on Ubuntu and Debian after administrator approval. Pair with the QR and separate code, monitor video and microphone output, and stop sharing from one window. The desktop has its own private receiver connection.
@@ -109,6 +111,7 @@ For first-time pairing, the phone opens WSS at `/ws` and sends the 16 hex digit 
 | 7 | Approved gamepad button mask and two signed axes |
 | 8 | PC to Android only, 960 stereo frames of interleaved signed little-endian 16-bit PCM at 48 kHz |
 | 9 | Approved pen contact, absolute X, Y and pressure |
+| 10 | [Negotiated sensor extensions](SENSORS.md), orientation metadata and individual revocation |
 
 The loopback dashboard uses a separate socket. It receives JPEGs and JSON events for pairing, peak level and motion. Any local process with access to loopback can potentially view or control this session. Use a trusted single-user PC. The receiver does not record media. Optional tether reconnection stores one pairing key. This prototype has no production DoS protection, A/V drift correction, native background capture or automatic driver installation.
 
