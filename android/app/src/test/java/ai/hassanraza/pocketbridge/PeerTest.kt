@@ -26,4 +26,17 @@ class PeerTest {
         assertNull(Peer.scan(url + "/"))
         assertNull(Peer.scan(url.replace("8443", "443")))
     }
+
+    @Test fun usbOnlyAcceptsExplicitLoopbackWithPin() {
+        val usb = "https://127.0.0.1:8443/#usb1=$pin"
+        val peer = requireNotNull(Peer.scan(usb))
+        assertTrue(peer.usb)
+        assertTrue(peer.matches("abc".toByteArray()))
+        assertFalse(peer.matches("wrong".toByteArray()))
+        assertFalse(requireNotNull(Peer.scan(url)).usb)
+        for (bad in listOf("localhost", "127.0.0.2", "192.168.1.2", "0.0.0.0"))
+            assertNull(Peer.scan(usb.replace("127.0.0.1", bad)))
+        assertNull(Peer.scan(usb.replace("usb1", "pb1")))
+        assertNull(Peer.scan(usb.dropLast(1)))
+    }
 }

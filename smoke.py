@@ -53,6 +53,7 @@ async def run():
                 page.on("console", lambda msg: print(msg.text) if msg.type == "error" else None)
             await desktop.goto(local)
             await expect(desktop.locator("#code")).to_be_visible()
+            await expect(desktop.locator("#route")).to_have_text("LOCAL NETWORK")
             await desktop.click("#manual summary")
             await expect(desktop.locator("#payload")).to_have_value(session.qr_url)
             await desktop.click("#manual summary")

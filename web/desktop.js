@@ -78,9 +78,20 @@ socket.onmessage = ({ data }) => {
     $("pair").hidden = !idle;
     $("live").hidden = idle || !!event.display || !!event.game;
     $("stop").hidden = idle;
-    $("status").textContent = idle ? "Waiting for phone" : "Phone connected";
-    $("url").textContent = event.url;
-    $("manual").hidden = !event.pairing?.includes("/#pb1=");
+    const wired = event.transport === "usb";
+    $("route").textContent = wired ? "DIRECT USB" : "LOCAL NETWORK";
+    $("medium").textContent = wired ? "ANDROID  /  USB CABLE" : "TETHERING  /  WI-FI";
+    $("scanTip").textContent = wired
+      ? "Open PocketBridge USB Test on Android and tap Scan computer QR."
+      : "Use Scan computer QR in the app, or open the address in a browser with trusted HTTPS.";
+    $("usbTip").hidden = !wired;
+    $("status").classList.toggle("error", !!event.rejected && idle);
+    $("status").textContent = !idle ? "Phone connected" : event.rejected
+      ? "Phone reached this PC. Pairing failed. Enter the current code and retry."
+      : wired ? "USB tunnel ready · Waiting for phone" : "Waiting for phone";
+    $("url").hidden = wired;
+    $("url").textContent = wired ? "" : event.url;
+    $("manual").hidden = !event.pairing?.match(/\/#(?:pb1|usb1)=/);
     $("payload").value = event.pairing ?? "";
     if (!idle) $("manual").open = false;
     $("copy").textContent = "Copy pairing address";

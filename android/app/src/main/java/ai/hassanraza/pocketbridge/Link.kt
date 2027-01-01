@@ -85,7 +85,14 @@ class Link(
     }
 
     override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-        fail("Connection failed. Check the network, certificate and QR.")
+        fail(when {
+            response?.code == 403 -> "Receiver address rejected. Scan its current QR again."
+            response?.code == 503 -> "Receiver busy. Wait ten seconds and try again."
+            t is javax.net.ssl.SSLException -> "Certificate check failed. Check both clocks and rescan the current QR."
+            peer.usb -> "USB tunnel unavailable. Reconnect the data cable and restart the PC receiver in USB mode."
+            t is java.net.ConnectException -> "PC refused the connection. Check the receiver address and port 8443."
+            else -> "PC unreachable. Check tethering and the selected PC address, or try direct USB."
+        })
     }
 
     fun fail(message: String) {

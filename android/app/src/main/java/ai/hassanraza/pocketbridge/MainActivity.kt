@@ -3,6 +3,9 @@ package ai.hassanraza.pocketbridge
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.content.res.ColorStateList
+import android.view.inputmethod.InputMethodManager
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
@@ -27,19 +30,23 @@ class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var settings: LinearLayout
     private lateinit var stopButton: Button
+    private lateinit var startButton: Button
     private lateinit var code: EditText
     private lateinit var pad: LinearLayout
-    private lateinit var touch: CheckBox
-    private lateinit var geo: CheckBox
-    private lateinit var precise: CheckBox
-    private lateinit var battery: CheckBox
+    private lateinit var touch: Switch
+    private lateinit var geo: Switch
+    private lateinit var precise: Switch
+    private lateinit var battery: Switch
     private lateinit var padStatus: TextView
     private lateinit var preview: PreviewView
     private var pending: Selection? = null
 
+    private fun description(p: Peer): String =
+        if (p.usb) "Direct USB · PC selected" else "Local network · " + p.address
+
     private val scanner = registerForActivityResult(ScanContract()) { result ->
         peer = result.contents?.let(Peer::scan)
-        status.text = peer?.let { "Computer at " + it.address } ?: "Scan a PocketBridge desktop QR"
+        status.text = peer?.let(::description) ?: "Scan a PocketBridge desktop QR"
     }
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
@@ -55,39 +62,83 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        val gap = (resources.displayMetrics.density * 20).toInt()
-        val content = LinearLayout(this).apply {
+        val density = resources.displayMetrics.density
+        fun dp(px: Int) = (density * px).roundToInt()
+        val gap = dp(16)
+        val mint = Color.rgb(118, 234, 195)
+        val muted = Color.rgb(172, 192, 213)
+        val deep = Color.rgb(12, 21, 33)
+        val tile = Color.rgb(22, 37, 55)
+        fun card(color: Int, border: Int = color) = GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), border)
+        }
+        fun View.row(height: Int = -2) {
+            layoutParams = LinearLayout.LayoutParams(-1, height).apply { bottomMargin = dp(8) }
+        }
+        fun Button.style(primary: Boolean = false, icon: Int = 0) {
+            row()
+            minHeight = dp(52)
+            setPadding(gap, dp(10), gap, dp(10))
+            isAllCaps = false
+            textSize = 16f
+            setTextColor(if (primary) deep else Color.WHITE)
+            background = card(if (primary) mint else tile)
+            if (icon != 0) setCompoundDrawablesWithIntrinsicBounds(icon, 0, 0, 0)
+        }
+        fun heading(label: String) = TextView(this).apply {
+            text = label
+            letterSpacing = .1f
+            textSize = 12f
+            setTextColor(muted)
+            setPadding(0, dp(12), 0, dp(10))
+        }
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(13, 20, 29))
-            setPadding(gap, gap, gap, gap)
+            setBackgroundColor(deep)
             ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
-                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-                view.setPadding(gap + bars.left, gap + bars.top, gap + bars.right, gap + bars.bottom)
+                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+                view.setPadding(gap + bars.left, dp(6) + bars.top, gap + bars.right, bars.bottom)
                 insets
             }
         }
-        setContentView(ScrollView(this).apply { addView(content) })
-        content.addView(TextView(this).apply {
-            textSize = 28f
+        setContentView(root)
+        root.addView(TextView(this).apply {
+            textSize = 23f
             text = "PocketBridge"
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(Color.WHITE)
+            val logo = getDrawable(R.drawable.brand)!!
+            logo.setBounds(0, 0, dp(56), dp(56))
+            setCompoundDrawables(logo, null, null, null)
+            gravity = Gravity.CENTER_VERTICAL
         })
         status = TextView(this).apply {
-            textSize = 17f
-            setTextColor(Color.rgb(114, 230, 195))
-            text = "Scan the QR on your own computer"
-            setPadding(0, gap, 0, gap)
+            row()
+            textSize = 15f
+            setTextColor(mint)
+            background = card(Color.rgb(17, 48, 51))
+            text = "Choose USB or network on your PC, then scan its QR."
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        content.addView(status)
+        root.addView(status)
         stopButton = Button(this).apply {
+            style()
+            background = card(Color.rgb(115, 45, 48))
             text = "Stop sharing"
             visibility = View.GONE
             setOnClickListener { finishSession("Stopped") }
         }
-        content.addView(stopButton)
+        root.addView(stopButton)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(ScrollView(this).apply { addView(content) }, LinearLayout.LayoutParams(-1, 0, 1f))
         settings = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(settings)
+        settings.addView(heading("01    PAIR WITH YOUR PC"))
         settings.addView(Button(this).apply {
+            style(icon = R.drawable.ic_scan)
             text = "Scan computer QR"
             setOnClickListener {
                 code.text.clear()
@@ -97,6 +148,7 @@ class MainActivity : ComponentActivity() {
             }
         })
         settings.addView(Button(this).apply {
+            style(icon = R.drawable.ic_keyboard)
             text = "Enter QR address manually"
             setOnClickListener {
                 val address = EditText(this@MainActivity).apply {
@@ -112,43 +164,64 @@ class MainActivity : ComponentActivity() {
                     .setPositiveButton("Use address") { _, _ ->
                         code.text.clear()
                         peer = Peer.scan(address.text.toString().trim())
-                        status.text = peer?.let { "Computer at " + it.address } ?: "Invalid pairing address"
+                        status.text = peer?.let(::description) ?: "Invalid pairing address"
                     }.show()
             }
         })
         code = EditText(this).apply {
-            hint = "One-use code from your computer"
+            row()
+            hint = "16-character code from your PC"
+            setHintTextColor(muted)
+            setTextColor(Color.WHITE)
+            background = card(deep, Color.rgb(69, 92, 119))
+            setPadding(gap, dp(15), gap, dp(15))
+            textSize = 16f
+            contentDescription = "Pairing code"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
             isSaveEnabled = false
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             setSingleLine()
         }
         settings.addView(code)
-        fun toggle(label: String) = CheckBox(this).apply {
+        settings.addView(heading("02    CHOOSE WHAT TO SHARE"))
+        fun toggle(label: String, icon: Int) = Switch(this).apply {
+            row()
             text = label
-            textSize = 17f
+            isSaveEnabled = false
+            textSize = 16f
+            minHeight = dp(52)
+            setTextColor(Color.WHITE)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = card(tile)
+            compoundDrawablePadding = dp(12)
+            setCompoundDrawablesWithIntrinsicBounds(icon, 0, 0, 0)
+            thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(mint, muted))
+            trackTintList = ColorStateList.valueOf(Color.rgb(66, 87, 111))
             settings.addView(this)
         }
-        val video = toggle("Camera")
-        val front = toggle("Use front camera").apply { isEnabled = false }
-        val hd = toggle("Experimental HD · 720p, up to 30 fps").apply { isEnabled = false }
+        val video = toggle("Camera", R.drawable.ic_camera)
+        val front = toggle("Use front camera", R.drawable.ic_flip).apply { visibility = View.GONE }
+        val hd = toggle("HD · 720p up to 30 fps", R.drawable.ic_hd).apply { visibility = View.GONE }
         video.setOnCheckedChangeListener { _, active ->
-            front.isEnabled = active
-            hd.isEnabled = active
+            front.visibility = if (active) View.VISIBLE else View.GONE
+            hd.visibility = front.visibility
         }
-        val audio = toggle("Microphone")
-        val motion = toggle("Motion sensors")
-        geo = toggle("Live location · approximate")
-        precise = toggle("Request precise GPS").apply { isEnabled = false }
+        val audio = toggle("Microphone", R.drawable.ic_mic)
+        val motion = toggle("Motion sensors", R.drawable.ic_motion)
+        geo = toggle("Live location · approximate", R.drawable.ic_location)
+        precise = toggle("Request precise GPS", R.drawable.ic_location).apply { visibility = View.GONE }
         geo.setOnCheckedChangeListener { _, selected ->
-            precise.isEnabled = selected
+            precise.visibility = if (selected) View.VISIBLE else View.GONE
             if (!selected) precise.isChecked = false
         }
-        battery = toggle("Battery and charging")
-        touch = toggle("Touchpad")
-        settings.addView(Button(this).apply {
+        battery = toggle("Battery and charging", R.drawable.ic_battery)
+        touch = toggle("Touchpad", R.drawable.ic_pointer)
+        val start = Button(this).apply {
+            style(primary = true)
             text = "Start sharing"
             setOnClickListener {
+                getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(code.windowToken, 0)
                 val selection = Selection(video.isChecked, front.isChecked, audio.isChecked, motion.isChecked, touch.isChecked,
                     geo.isChecked, precise.isChecked && geo.isChecked, battery.isChecked,
                     video.isChecked && hd.isChecked)
@@ -177,14 +250,15 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-        })
+        }
+        root.addView(start)
+        startButton = start
         padStatus = TextView(this).apply { visibility = View.GONE }
         content.addView(padStatus)
         pad = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
-        val density = resources.displayMetrics.density
         var px = 0f
         var py = 0f
         val surface = TextView(this).apply {
@@ -231,7 +305,8 @@ class MainActivity : ComponentActivity() {
         content.addView(preview, LinearLayout.LayoutParams(-1, gap * 12))
         content.addView(TextView(this).apply {
             text = "Keep this screen open. Leaving it ends the session."
-            setPadding(0, gap, 0, 0)
+            setPadding(0, gap, 0, gap)
+            setTextColor(muted)
         })
     }
 
@@ -240,14 +315,15 @@ class MainActivity : ComponentActivity() {
     private fun connect(selection: Selection) {
         val target = peer ?: return
         if (connection != null || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        startButton.visibility = View.GONE
         settings.visibility = View.GONE
         stopButton.visibility = View.VISIBLE
-        status.text = "Connecting to " + target.address
+        status.text = if (target.usb) "Checking USB connection…" else "Connecting to " + target.address
         try {
             val link = Link(target, normalizedCode(), {
                 val active = connection ?: return@Link
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                status.text = "Sharing with " + target.address + "\n" + listOfNotNull(
+                status.text = (if (target.usb) "Sharing over USB" else "Sharing with " + target.address) + "\n" + listOfNotNull(
                     (if (selection.hd) "Camera 720p" else "Camera").takeIf { selection.video }, "Microphone".takeIf { selection.mic },
                     (if (selection.precise && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
                         == PackageManager.PERMISSION_GRANTED) "GPS" else "Approximate location").takeIf { selection.geo },
@@ -286,8 +362,9 @@ class MainActivity : ComponentActivity() {
         geo.isChecked = false
         battery.isChecked = false
         stopButton.visibility = View.GONE
+        startButton.visibility = View.VISIBLE
         settings.visibility = View.VISIBLE
-        status.text = reason + (peer?.let { "\nComputer at " + it.address } ?: "")
+        status.text = reason + (peer?.let { "\n" + description(it) } ?: "")
     }
 
     override fun onStop() {

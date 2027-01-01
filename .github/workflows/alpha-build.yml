@@ -1,8 +1,5 @@
 name: Alpha packages
 on:
-  push:
-    branches: [main]
-    paths: ['distribution/**', '.github/workflows/alpha-build.yml']
   workflow_dispatch:
 permissions:
   contents: read

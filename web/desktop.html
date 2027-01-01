@@ -9,23 +9,30 @@
   <script defer src="/files.js"></script>
   <script defer src="/desktop.js"></script>
 </head>
-<body>
+<body class="receiver">
   <main>
-    <header><b>PocketBridge</b><span>DESKTOP</span></header>
+    <header><b><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="20" width="17" height="31" rx="4"/><path d="M31 14h19q4 0 4 4v20q0 4-4 4H31m11 0v8m-7 0h14M17 45h3"/></svg>PocketBridge</b><span id="route">RECEIVER</span></header>
     <p id="status" role="status">Connecting to receiver…</p>
     <section id="pair" hidden>
-      <h1>Connect your phone</h1>
-      <p>Scan this address with your phone camera or open it manually. Enter the one-use code on the phone.</p>
-      <img id="address" src="/address.png" alt="QR code for the phone connection address">
-      <strong id="url"></strong>
+      <div class="pairBody">
+        <div class="qr"><img id="address" src="/address.png" alt="Scan this QR from PocketBridge on Android"></div>
+        <div class="instructions">
+          <small id="medium">LOCAL PAIRING</small>
+          <h1>Connect your phone</h1>
+          <p id="scanTip">Scan with PocketBridge or open the trusted address on your phone.</p>
+          <strong id="url"></strong>
+          <p class="step"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M2,5H22V19H2ZM6,10H7M11,10H12M16,10H17M8,14H16"/></svg> One-use pairing code</p>
+          <code id="code"></code>
+          <small>Enter all 16 characters on your phone. This code changes every five minutes.</small>
+        </div>
+      </div>
+      <div class="usbTip" id="usbTip" hidden><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M8,3V8M16,3V8M5,8H19V11Q19,16 14,16H10Q5,16 5,11ZM12,16V22"/></svg><div>Keep the USB cable connected. Select a device on your phone, then tap <b>Start sharing</b>.</div></div>
       <details id="manual" hidden>
-        <summary>Native app · Manual pairing</summary>
+        <summary>Enter the pairing address manually</summary>
         <p>Use this full address in the phone app. Only accept an address from your own dashboard.</p>
         <textarea id="payload" rows="4" readonly aria-label="Address with certificate fingerprint"></textarea>
         <button id="copy">Copy pairing address</button>
       </details>
-      <code id="code"></code>
-      <small>Single use · Changes every five minutes</small>
     </section>
     <button id="stop" hidden>Stop sharing</button>
     <section id="present" hidden>
@@ -54,9 +61,9 @@
       </dl>
       <p id="deviceStatus" role="status" hidden></p>
       <div id="locationRow" hidden><small>Location · latitude, longitude</small><p id="location"></p></div>
-      <div id="batteryRow" hidden><small>Phone battery</small><p id="battery"></p></div>
-      <label>Microphone <meter id="level" min="0" max="1" value="0"></meter></label>
-      <label>Acceleration incl. gravity · m/s² <output id="acc">—</output></label>
+      <div id="batteryRow" hidden><div class="step"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M2,6H19V18H2ZM22,10V14M11,9L8,12H13L10,15"/></svg>Phone battery</div><p id="battery"></p></div>
+      <label><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M9,6A3,3 0,0 1,15 6V12A3,3 0,0 1,9 12ZM5,11V12A7,7 0,0 0,19 12V11M12,19V22"/></svg>Microphone <meter id="level" min="0" max="1" value="0"></meter></label>
+      <label><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M2,12H6L9,4L14,20L17,12H22"/></svg>Acceleration incl. gravity · m/s² <output id="acc">—</output></label>
       <label>Rotation · °/s <output id="rot">—</output></label>
       <div id="traces" hidden>
         <label for="traceMode">Last 5 seconds

@@ -18,20 +18,24 @@ def addresses():
 
 
 def interactive():
-    print("PocketBridge  0.1.0-alpha  |  Android quick start\n")
-    print("Enable USB tethering or join a trusted Wi-Fi network.")
+    print("PocketBridge  USB preview  |  Android quick start\n")
+    print("  U. Direct USB cable  |  Requires adb and USB debugging on a trusted PC.")
+    print("  Or select a USB tether / Wi-Fi address below. No debugging needed.")
     print("Choose this computer's interface. Use only a network you trust.")
     while True:
         choices = addresses()
         for n, (name, ip) in enumerate(choices, 1):
             print(f"  {n}. {name}  {ip}")
-        answer = input("Number, Enter to refresh or Q to quit > ").strip()
+        answer = input("U, number, Enter to refresh or Q to quit > ").strip()
         if answer.lower() == "q":
             return
-        if answer.isdecimal() and 0 < int(answer) <= len(choices):
+        if answer.lower() == "u":
+            args = ["--usb", "--open-dashboard"]
             break
-    ip = choices[int(answer) - 1][1]
-    args = ["--bind", ip, "--ephemeral", "--open-dashboard"]
+        if answer.isdecimal() and 0 < int(answer) <= len(choices):
+            ip = choices[int(answer) - 1][1]
+            args = ["--bind", ip, "--ephemeral", "--open-dashboard"]
+            break
     print("The dashboard works without drivers. Press Enter for preview only.")
     if input("Use an installed virtual webcam? [y/N] ").strip().lower() == "y":
         args.append("--camera")

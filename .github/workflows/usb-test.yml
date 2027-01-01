@@ -1,0 +1,63 @@
+name: Direct USB virtual test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['usb_link.py', 'qa/usb_emulator.py', '.github/workflows/usb-test.yml', 'android/app/**', 'distribution/receiver.py', 'distribution/linux.sh', 'bridge.py', 'identity.py', 'web/desktop.*']
+permissions:
+  contents: read
+jobs:
+  cable:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Build isolated Android debug and instrumentation apps
+        working-directory: android
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Package and install the Linux test receiver
+        run: |
+          python -m pip install -r requirements-camera.txt "pyinstaller>=6.15,<7" "psutil>=7,<9" "pynput>=1.7.7,<2" "evdev>=1.7,<2"
+          python -m unittest
+          mkdir packages
+          python distribution/freeze.py
+          PB_USB_TEST=1 bash distribution/linux.sh
+          sudo chown "$(id -u)" /dev/kvm
+      - name: Pair on Android 14 and stream through a real ADB reverse mapping
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
+          script: |
+            adb -e install -t android/app/build/outputs/apk/debug/app-debug.apk
+            adb -e install -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            python qa/usb_emulator.py
+      - name: Collect tested binaries only
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk packages/PocketBridge-USB-test-android.apk
+          cd packages
+          sha256sum *.deb *.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PocketBridge-USB-test
+          path: packages/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

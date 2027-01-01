@@ -11,9 +11,12 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 
-def ephemeral_identity(address):
+def ephemeral_identity(address, *, usb=False):
     ip = ipaddress.IPv4Address(address)
-    if not any(ip in ipaddress.ip_network(net) for net in
+    if usb:
+        if str(ip) != "127.0.0.1":
+            raise ValueError("USB requires loopback")
+    elif not any(ip in ipaddress.ip_network(net) for net in
                ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")):
         raise ValueError("Use a private tether or LAN IPv4 address with --ephemeral")
     key = ec.generate_private_key(ec.SECP256R1())
@@ -35,8 +38,8 @@ def ephemeral_identity(address):
     return certificate, key
 
 
-def temporary_context(address):
-    certificate, key = ephemeral_identity(address)
+def temporary_context(address, *, usb=False):
+    certificate, key = ephemeral_identity(address, usb=usb)
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
     public = certificate.public_bytes(serialization.Encoding.PEM)

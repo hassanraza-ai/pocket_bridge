@@ -16,6 +16,7 @@ from aiohttp import web, WSMsgType
 from PIL import Image
 
 from outputs import DeviceQueues, Outputs
+from usb_link import Cable, CableError
 from touchpad import Touchpad
 from gamepad import Gamepad, LinuxGamepad, WindowsGamepad
 from transfer import Relay
@@ -70,6 +71,8 @@ class Session:
         self.outputs = outputs
         self.phone_url = phone_url
         self.qr_url = phone_url
+        self.transport = "network"
+        self.pair_error = False
         self.sender = None
         self.connecting = 0
         self.viewers = set()
@@ -86,6 +89,7 @@ class Session:
         self.rotate()
 
     def rotate(self):
+        self.pair_error = False
         self.code = secrets.token_hex(8)
         self.expires = time.monotonic() + 300
 
@@ -93,6 +97,7 @@ class Session:
         if not self.sender and time.monotonic() >= self.expires:
             self.rotate()
         return json.dumps(dict(url=self.phone_url, code=None if self.sender else self.code,
+                               transport=self.transport, rejected=self.pair_error,
                                display=self.display_id, game=self.game.status(),
                                fileToken=self.relay.tokens.get(False) if self.relay else None,
                                touch=self.pad.status(), pairing=self.qr_url if not self.sender else None))
@@ -181,7 +186,11 @@ class Session:
             if (msg.type != WSMsgType.TEXT or len(msg.data) != 16
                     or self.sender or time.monotonic() >= self.expires
                     or not secrets.compare_digest(msg.data.encode(), self.code.encode())):
+                if not self.sender:
+                    self.pair_error = True
+                    self.publish(None)
                 return await close(ws, 1008)
+            self.pair_error = False
             self.pad.reset()
             self.game.reset()
             self.sender = ws
@@ -445,10 +454,11 @@ def app(session, origin, phone, assets=WEB):
 
 
 async def main(args):
+    cable = Cable(args.usb_emulator) if args.usb else None
     if args.ephemeral:
         from identity import temporary_context
         try:
-            tls, pem = temporary_context(args.bind)
+            tls, pem = temporary_context(args.bind, usb=args.usb)
         except (ValueError, OSError) as exc:
             raise SystemExit(str(exc)) from exc
         print("Native QR mode. Rescan after restart. Browsers require a trusted certificate.")
@@ -461,6 +471,9 @@ async def main(args):
         except (OSError, ValueError) as exc:
             raise SystemExit(f"Could not load server certificate and key: {exc}") from exc
     if args.check:
+        if cable:
+            cable.select()
+            print("OK    Authorized Android device")
         from diagnostics import check
         if not check(args, tls, pem):
             raise SystemExit(1)
@@ -476,6 +489,9 @@ async def main(args):
     session = Session(DeviceQueues(Outputs(args.camera, args.mic, args.cable, args.camera_device)), url, token, pointer,
                       args.files, args.display, gamepad)
     session.qr_url = pairing_url(url, pem)
+    if cable:
+        session.transport = "usb"
+        session.qr_url = session.qr_url.replace("/#pb1=", "/#usb1=")
     runners = []
     try:
         for host, port, context, origin in [(args.bind, 8443, tls, url),
@@ -485,12 +501,20 @@ async def main(args):
             await runner.setup()
             runners.append(runner)
             await web.TCPSite(runner, host, port, ssl_context=context).start()
+        if cable:
+            cable.open()
+            print("USB cable ready. Scan the new QR in the matching Android test app.")
         print(f"Open {local} on this computer. Press Ctrl+C to stop.", flush=True)
         if args.open_dashboard:
             import webbrowser
             await asyncio.to_thread(webbrowser.open, local)
-        await asyncio.Event().wait()
+        if cable:
+            await cable.monitor()
+        else:
+            await asyncio.Event().wait()
     finally:
+        if cable:
+            cable.close()
         for runner in runners:
             await runner.cleanup()
         await session.outputs.stop()
@@ -498,7 +522,10 @@ async def main(args):
 
 def cli():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bind", required=True, type=ipaddress.IPv4Address)
+    transport = parser.add_mutually_exclusive_group(required=True)
+    transport.add_argument("--bind", type=ipaddress.IPv4Address)
+    transport.add_argument("--usb", action="store_true", help="Android over authorized USB debugging, loopback only")
+    transport.add_argument("--usb-emulator", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--cert")
     parser.add_argument("--key")
     parser.add_argument("--ephemeral", action="store_true", help="temporary certificate for native QR pairing")
@@ -514,6 +541,11 @@ def cli():
     audio.add_argument("--cable", type=int, help="virtual cable playback device ID (sounddevice)")
     audio.add_argument("--mic", action="store_true", help="create a Linux Pulse-compatible source")
     args = parser.parse_args()
+    if args.usb or args.usb_emulator:
+        args.usb = args.ephemeral = True
+        args.bind = ipaddress.IPv4Address("127.0.0.1")
+        if args.files or args.display:
+            parser.error("File and display modes require browser pairing over the local network")
     if args.camera_device and not args.camera:
         parser.error("--camera-device requires --camera")
     if args.ephemeral and (args.cert or args.key):
@@ -525,6 +557,8 @@ def cli():
     args.bind = str(args.bind)
     try:
         asyncio.run(main(args))
+    except CableError as exc:
+        raise SystemExit(str(exc)) from exc
     except KeyboardInterrupt:
         pass
 
