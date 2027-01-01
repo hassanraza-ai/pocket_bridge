@@ -41,6 +41,15 @@ def capture(window, name):
     w, h = window.get_size()
     picture = Gdk.pixbuf_get_from_window(surface, 0, 0, w, h)
     picture.savev(name + ".png", "png", [], [])
+    # Keep a small, credential-free visual diagnostic in the CI log.
+    # Only synthetic live video or an offline screen can be rendered here.
+    assert window.phase in ("live", "waiting") and not window.code.get_text()
+    import base64
+    ok, data = picture.scale_simple(735, 495, 2).save_to_bufferv("jpeg", ["quality"], ["83"])
+    if ok:
+        encoded = base64.b64encode(data).decode()
+        for offset in range(0, len(encoded), 4000):
+            print(f"preview-{name} " + encoded[offset:offset+4000])
     print(name, w, h, "minimum size", window.get_child().get_child().get_child().get_preferred_size()[0].width,
           flush=True)
 
@@ -116,7 +125,7 @@ def test():
             GLib.timeout_add(100, respond, Gtk.ResponseType.OK)
             win.install.clicked()
             spin(lambda: not win.busy and win.phase == "pair")
-            setup.assert_called_once_with("install")
+            setup.assert_called_once_with("install-boot")
             assert "cancelled" in win.notice.get_text()
         win.retry.clicked()
         spin(lambda: win.phase == "pair" and not win.busy)
