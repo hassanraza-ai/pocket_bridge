@@ -63,6 +63,10 @@ class Panel:
         if s.speaker and s.speaker.phase:
             state.update(speaker=s.speaker.phase, speakerTicket=s.speaker.ticket,
                          played=s.speaker.sent, skipped=s.speaker.dropped)
+        for name, grant in (("touch", s.pad), ("game", s.game), ("tablet", s.tablet)):
+            if grant.status():
+                state.update(input=name, permission=grant.status())
+                break
         if frame:
             state["jpeg"] = encode(frame)
             state["size"] = s.preview_size
@@ -81,6 +85,24 @@ class Panel:
     async def commands(self, reader):
         while True:
             message = await reader.readline()
+            if message.startswith(b"allow-input "):
+                s = self.session
+                if s and s.sender and not s.sender.closed:
+                    parts = message.decode("ascii").split()
+                    if len(parts) != 3:
+                        continue
+                    _, name, token = parts
+                    grant = {"touch": s.pad, "game": s.game, "tablet": s.tablet}.get(name)
+                    try:
+                        if grant and grant.approve(self, token):
+                            await s.sender.send_str(name + ":on")
+                    except Exception:
+                        if grant:
+                            grant.revoke()
+                        if s.sender and not s.sender.closed:
+                            await s.sender.send_str(name + ":off")
+                            await s.sender.close()
+                continue
             if message.startswith(b"allow-speaker ") and len(message) == 47:
                 s = self.session
                 if s and s.sender and s.speaker:

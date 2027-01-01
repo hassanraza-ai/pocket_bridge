@@ -20,6 +20,7 @@ from PIL import Image
 from outputs import DeviceQueues, Outputs
 from usb_link import Cable, CableError
 from touchpad import Touchpad
+from tablet import Tablet, LinuxTablet
 from gamepad import Gamepad, LinuxGamepad, WindowsGamepad
 from transfer import Relay
 
@@ -87,6 +88,7 @@ class Session:
         self.motion_token = motion_token
         self.pad = Touchpad(pointer)
         self.game = Gamepad(gamepad)
+        self.tablet = Tablet()
         self.display_enabled = display
         self.display_id = None
         self.presenter = None
@@ -190,6 +192,7 @@ class Session:
         def expire_game():
             if self.sender is ws:
                 self.game.revoke()
+                self.tablet.revoke()
                 asyncio.create_task(ws.close(code=1008))
 
         try:
@@ -208,6 +211,7 @@ class Session:
             self.pair_error = False
             self.pad.reset()
             self.game.reset()
+            self.tablet.reset()
             self.sender = ws
             self.standby = auto
             self.nonce = secrets.token_hex(16)
@@ -233,6 +237,23 @@ class Session:
                         return await close(ws, 1008)
                     self.standby = False
                     self.publish(None)
+                    continue
+                if self.tablet.requested:
+                    if msg.type != WSMsgType.BINARY or self.tablet.owner is None:
+                        return await close(ws, 1008)
+                    try:
+                        self.tablet.dispatch(msg.data, expire_game)
+                    except ValueError:
+                        return await close(ws, 1007)
+                    except Exception:
+                        return await close(ws, 1011)
+                    continue
+                if msg.type == WSMsgType.TEXT and msg.data == "tablet:request":
+                    if (not first_payload or self.game.requested or self.display_id
+                            or not self.tablet.request()):
+                        await ws.send_str("tablet:off")
+                        return await close(ws, 1008)
+                    first_payload = False
                     continue
                 if self.speaker and self.speaker.phase:
                     # Speaker sessions are receive-only. Heartbeats are handled above.
@@ -335,6 +356,7 @@ class Session:
                 self.answered = False
                 self.pad.revoke()
                 self.game.revoke()
+                self.tablet.revoke()
                 relay, self.relay = self.relay, None
                 if relay:
                     await relay.stop()
@@ -554,6 +576,11 @@ async def main(args, link=None):
     if panel:
         from phone_speaker import Speaker
         session.speaker = Speaker()
+        # No input backend opens until the GTK user approves its fresh nonce.
+        session.pad.factory = LinuxPointer if (os.getenv("XDG_SESSION_TYPE") == "wayland"
+                                              or not os.getenv("DISPLAY")) else Pointer
+        session.game.factory = LinuxGamepad
+        session.tablet.factory = LinuxTablet
     else:
         endpoints.append(("127.0.0.1", 8765, None, local))
     try:

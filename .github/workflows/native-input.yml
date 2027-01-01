@@ -1,0 +1,23 @@
+name: Linux virtual input readback
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tablet.py', 'touchpad.py', 'gamepad.py', 'qa/input_devices.py', '.github/workflows/native-input.yml']
+permissions:
+  contents: read
+jobs:
+  uinput:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Exercise three devices in an isolated runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-evdev
+          sudo modprobe uinput
+          sudo udevadm settle
+          sudo env PB_DISPOSABLE_INPUT=1 PYTHONPATH="$PWD" /usr/bin/python3 qa/input_devices.py

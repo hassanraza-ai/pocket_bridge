@@ -53,6 +53,24 @@ class Link(
         playback?.offer(bytes)
     }
 
+    private var mode: String? = null
+    private var approved = false
+    private var controllerReady: (() -> Unit)? = null
+
+    internal fun requestController(kind: String, ready: () -> Unit) {
+        if (!paired || ended.get() || mode != null || kind !in listOf("game", "tablet")) return
+        mode = kind
+        controllerReady = ready
+        if (socket?.send("$kind:request") != true) fail("Control request failed")
+    }
+
+    internal fun report(packet: ByteArray) {
+        val ws = socket ?: return
+        if (!approved || ended.get()) return
+        if (ws.queueSize() > 512) fail("Input connection stalled")
+        else send(packet)
+    }
+
     fun requestPointer() {
         if (paired && !requested && !ended.get()) {
             requested = true
@@ -105,6 +123,12 @@ class Link(
                     ready()
                 }
                 text == "pong" && paired -> arm()
+                mode != null && text == "$mode:on" && !approved -> {
+                    approved = true
+                    controllerReady?.invoke()
+                    controllerReady = null
+                }
+                mode != null && text == "$mode:off" -> fail("Input denied or unavailable on this computer")
                 text == "speaker:on" && paired && awaitingSpeaker != null -> {
                     playback = awaitingSpeaker?.invoke()
                     awaitingSpeaker = null

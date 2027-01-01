@@ -62,7 +62,7 @@ def respond(response):
     return True
 
 
-async def phone(event):
+async def phone(event, output=False):
     url = event["address"]
     # The test peer verifies the certificate pin from the actual on-screen QR.
     import base64
@@ -77,6 +77,12 @@ async def phone(event):
         async with client.ws_connect(url + "/ws", origin=url, ssl=aiohttp.Fingerprint(cert)) as ws:
             await ws.send_str(event["code"])
             assert await ws.receive_str() == "ready"
+            if output:
+                await ws.send_str("speaker:request")
+                assert await ws.receive_str(timeout=10) == "speaker:on"
+                async for _ in ws:
+                    pass
+                return
             async def media():
                 start = time.monotonic()
                 for i in range(1800):
@@ -154,6 +160,29 @@ def test():
         assert win.meter.get_fraction() == 0 and win.preview.get_pixbuf() is None
         assert event["code"] != latest["code"]
         assert b"pocketbridge_" not in subprocess.check_output(["pactl", "list", "short", "sources"])
+        # Route approval through the real private desktop connection.
+        guard = subprocess.check_output(["pactl", "load-module", "module-null-sink",
+                                         "sink_name=desktop_guard"], text=True).strip()
+        subprocess.check_call(["pactl", "set-default-sink", "desktop_guard"])
+        event = latest.copy()
+        def play():
+            try:
+                asyncio.run(phone(event, True))
+            except Exception as exc:
+                errors.append(type(exc).__name__)
+        playback = threading.Thread(target=play, daemon=True)
+        playback.start()
+        spin(lambda: win.grant.get_visible())
+        assert b"pb_phone_" not in subprocess.check_output(["pactl", "list", "short", "sinks"])
+        win.grant.clicked()
+        spin(lambda: latest.get("speaker") == "active" or errors)
+        assert not errors, errors
+        assert b"pb_phone_" in subprocess.check_output(["pactl", "list", "short", "sinks"])
+        win.stop.clicked()
+        spin(lambda: win.phase == "pair" and not playback.is_alive())
+        assert not errors and b"pb_phone_" not in subprocess.check_output(["pactl", "list", "short", "sinks"])
+        subprocess.check_call(["pactl", "unload-module", guard])
+        print("Native speaker approval and removal passed", flush=True)
         win.quit()
         spin(lambda: receiver.child is None)
         print("Stop, pairing rotation, source cleanup and exit passed", flush=True)

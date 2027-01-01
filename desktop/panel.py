@@ -144,6 +144,9 @@ class Window(Gtk.ApplicationWindow):
         self.health = label(side, "Checking your devices…", wrap=True, expand=True)
         self.install = button(side, "Set up _devices", self.install_dialog, "primary")
         self.retry = button(side, "_Recheck devices", self.retry_devices)
+        self.input_kind = self.permission = None
+        self.allow_input = button(side, "_Allow input", lambda: self.receiver.approve_input(
+            self.input_kind, self.permission), "primary")
         self.speaker_ticket = None
         self.grant = button(side, "Allow phone _speaker", lambda: self.receiver.approve_speaker(self.speaker_ticket), "primary")
         self.stop = button(side, "_Stop sharing", self.receiver.disconnect, "stop")
@@ -181,6 +184,8 @@ class Window(Gtk.ApplicationWindow):
 
     def controls(self):
         paired = self.phase in ("standby", "live")
+        self.allow_input.set_visible(bool(self.permission) and self.permission != "active")
+        self.allow_input.set_sensitive(self.ready and not self.busy and paired)
         self.grant.set_visible(bool(self.speaker_ticket))
         self.grant.set_sensitive(self.ready and not self.busy and paired)
         self.stop.set_visible(paired)
@@ -367,6 +372,7 @@ class Window(Gtk.ApplicationWindow):
         previous = self.phase
         self.phase = phase
         self.speaker_ticket = event.get("speakerTicket")
+        self.input_kind, self.permission = event.get("input"), event.get("permission")
         self.remembered = event["remembered"]
         self.protected = event.get("protected", False)
         self.rates.update(event)
@@ -452,6 +458,24 @@ class Window(Gtk.ApplicationWindow):
             self.drops.set_text(f"Skipped   {drops['video']} frames · {drops['audio']} audio blocks")
             self.detail.set_text("Preview only for unavailable devices. Disconnect to run setup."
                                  if event["setup"] else "Select PocketBridge for the camera and microphone in your call.")
+
+        if self.input_kind:
+            name = {"touch": "touchpad", "game": "gamepad", "tablet": "drawing tablet"}[self.input_kind]
+            needs_kernel = self.input_kind != "touch" or os.getenv("XDG_SESSION_TYPE") == "wayland"
+            available = not needs_kernel or os.access("/dev/uinput", os.W_OK)
+            self.allow_input.set_label("Allow " + name)
+            if self.permission == "active":
+                self.status.set_text("Input enabled")
+                self.detail.set_text(f"Phone {name} enabled. Stop sharing to revoke control immediately.")
+            elif not available:
+                self.allow_input.set_sensitive(False)
+                self.detail.set_text("Input requires access to /dev/uinput. Check desktop permissions, then reconnect.")
+            else:
+                self.status.set_text("Permission needed")
+                self.detail.set_text(f"Allow this phone to use the {name} anywhere on your PC this session? Stop sharing to decline.")
+            if not self.preview.get_visible():
+                self.title_text.set_text(name.capitalize())
+                self.placeholder.set_text("Input enabled" if self.permission == "active" else "Waiting for approval")
 
     def quit(self, *_):
         if self.busy:

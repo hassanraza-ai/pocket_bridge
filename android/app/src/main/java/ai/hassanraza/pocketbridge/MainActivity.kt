@@ -34,6 +34,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var startButton: Button
     private lateinit var code: EditText
     private lateinit var pad: LinearLayout
+    private lateinit var game: Switch
+    private lateinit var tablet: Switch
+    private lateinit var controller: ControllerPanel
     private lateinit var speaker: Switch
     private lateinit var playbackPanel: LinearLayout
     private lateinit var sound: Button
@@ -355,10 +358,16 @@ class MainActivity : ComponentActivity() {
         battery = toggle("Battery and charging", R.drawable.ic_battery)
         touch = toggle("Touchpad", R.drawable.ic_pointer)
         speaker = toggle("Use phone as speaker", R.drawable.ic_speaker)
-        speaker.setOnCheckedChangeListener { _, selected ->
-            for (toggle in listOf(video, audio, motion, geo, touch, battery)) {
-                if (selected) toggle.isChecked = false
-                toggle.isEnabled = !selected
+        game = toggle("Gamepad", R.drawable.ic_gamepad)
+        tablet = toggle("Drawing tablet", R.drawable.ic_pen)
+        val exclusive = listOf(speaker, game, tablet)
+        for (choice in exclusive) {
+            choice.setOnCheckedChangeListener { _, selected ->
+                for (item in listOf(video, audio, motion, geo, touch, battery)) {
+                    if (selected) item.isChecked = false
+                    item.isEnabled = !selected
+                }
+                exclusive.forEach { it.isEnabled = !selected || it == choice }
             }
         }
         val start = Button(this).apply {
@@ -369,11 +378,12 @@ class MainActivity : ComponentActivity() {
                 cancelProbe()
                 val selection = Selection(video.isChecked, front.isChecked, audio.isChecked, motion.isChecked, touch.isChecked,
                     geo.isChecked, precise.isChecked && geo.isChecked, battery.isChecked,
-                    video.isChecked && hd.isChecked, speaker.isChecked)
+                    video.isChecked && hd.isChecked, speaker.isChecked,
+                    when { game.isChecked -> "game"; tablet.isChecked -> "tablet"; else -> null })
                 if (peer == null) status.text = "Scan the computer QR first"
                 else if (!standby && !normalizedCode().matches(Regex("[a-f0-9]{16}")))
                     promptCode()
-                else if (!selection.hasReadings && !selection.touch && !selection.speaker)
+                else if (!selection.hasReadings && !selection.touch && !selection.speaker && selection.controller == null)
                     promptDevice(video)
                 else {
                     val needed = mutableListOf<String>()
@@ -437,10 +447,16 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
+        controller = ControllerPanel(this) { connection?.report(it) }
+        content.addView(controller)
+        var speed = 1.5f
+        var scrolling = false
+        var scrollY = 0f
+        var lastScroll = 0L
         var px = 0f
         var py = 0f
         val surface = TextView(this).apply {
-            text = "Slide to move"
+            text = "One finger to move · Two to scroll"
             gravity = Gravity.CENTER
             setBackgroundColor(Color.rgb(33, 55, 71))
             setOnTouchListener { view, event ->
@@ -449,11 +465,23 @@ class MainActivity : ComponentActivity() {
                         view.parent.requestDisallowInterceptTouchEvent(true)
                         px = event.x
                         py = event.y
+                        scrolling = false
+                    }
+                    MotionEvent.ACTION_POINTER_DOWN -> {
+                        scrolling = true
+                        scrollY = (event.getY(0) + event.getY(1)) / 2
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        if (event.pointerCount == 1) {
-                            val dx = ((event.x - px) * 1.5f / density).roundToInt()
-                            val dy = ((event.y - py) * 1.5f / density).roundToInt()
+                        if (scrolling && event.pointerCount == 2) {
+                            val currentY = (event.getY(0) + event.getY(1)) / 2
+                            if (kotlin.math.abs(currentY - scrollY) >= dp(24) && event.eventTime - lastScroll >= 90) {
+                                connection?.pointer(Pad.scroll(currentY < scrollY))
+                                lastScroll = event.eventTime
+                                scrollY = currentY
+                            }
+                        } else if (!scrolling && event.pointerCount == 1) {
+                            val dx = ((event.x - px) * speed / density).roundToInt()
+                            val dy = ((event.y - py) * speed / density).roundToInt()
                             if (dx != 0 || dy != 0) connection?.pointer(Pad.move(dx, dy))
                         }
                         px = event.x
@@ -478,6 +506,19 @@ class MainActivity : ComponentActivity() {
         }
         row("Left click", "Right click", Pad::click)
         row("Scroll up", "Scroll down") { down -> Pad.scroll(!down) }
+        pad.addView(heading("POINTER SPEED"))
+        pad.addView(SeekBar(this).apply {
+            contentDescription = "Pointer speed"
+            max = 10
+            progress = 4
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                    speed = .5f + .25f * value
+                }
+                override fun onStartTrackingTouch(bar: SeekBar) {}
+                override fun onStopTrackingTouch(bar: SeekBar) {}
+            })
+        })
         content.addView(pad)
         preview = PreviewView(this).apply { visibility = View.GONE }
         content.addView(preview, LinearLayout.LayoutParams(-1, gap * 12))
@@ -528,6 +569,15 @@ class MainActivity : ComponentActivity() {
         settings.visibility = View.GONE
         startButton.visibility = View.GONE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (selection.controller != null) {
+            val name = if (selection.controller == "game") "Gamepad" else "Drawing tablet"
+            status.text = "$name · Approve control on the Linux desktop"
+            active.requestController(selection.controller) {
+                status.text = "$name enabled"
+                controller.begin(selection.controller)
+            }
+            return
+        }
         if (selection.speaker) {
             status.text = "Approve phone speaker on the Linux desktop"
             active.requestSpeaker {
@@ -631,6 +681,9 @@ class MainActivity : ComponentActivity() {
         padStatus.visibility = View.GONE
         phoneAudio = null
         playbackPanel.visibility = View.GONE
+        controller.end()
+        game.isChecked = false
+        tablet.isChecked = false
         speaker.isChecked = false
         touch.isChecked = false
         geo.isChecked = false

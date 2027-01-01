@@ -103,6 +103,13 @@ class Receiver:
         finally:
             channel.close()
 
+    def approve_input(self, kind, token):
+        if self.sock and kind in ("touch", "game", "tablet") and token and len(token) == 24:
+            try:
+                self.sock.sendall(f"allow-input {kind} {token}\n".encode("ascii"))
+            except OSError:
+                pass
+
     def approve_speaker(self, token):
         if self.sock and token and len(token) == 32:
             try:
