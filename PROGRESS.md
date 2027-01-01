@@ -2,7 +2,48 @@
 
 Source preview for supervised testing. Physical phone, USB cable, carrier internet, battery and long-call checks remain open. [Alpha packages and setup](docs/README.md) are for supervised testing only.
 
-## Pairing, call checks, phone radios and document camera
+## Current Android and Linux development pair
+
+Use [the native desktop guide](DESKTOP.md) with the matching test packages. The [staged plan](PLAN.md) records what is still gated by the operating system, physical testing or release approval. These results do not apply to the published alpha.
+
+[Matched APK and DEB test ZIP](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154481383/artifacts/18406604858) · [Package source 13dd737](https://github.com/hassanraza-ai/pocket_bridge/commit/13dd7371a03f3fcf617089180557c1c80f719530c7867c318f09f42cc757159b) · [Android emulator and package verification](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154481383/job/164600885144)
+
+GitHub sign-in is required. This temporary test ZIP expires January 15, 2027 at 14:58 UTC. Check the ZIP and each extracted file. The APK uses a temporary test key. A signature conflict can require removing the old test app, which clears pairing. The DEB uses the existing desktop2 version. Close PocketBridge first and use APT's `--reinstall` option if that version is installed. [Removal and recovery](DESKTOP.md#pairing-and-removal)
+
+```
+f68807ffc61c2473f0aa09cd118a44f43399f91302258c82672218e37fbed05f  PocketBridge-Linux-AV-preview.zip
+7deff193e26ececb2d67ad653c7406d13679e33daaf083dd69249556367499be  PocketBridge-USB-test-linux-x86_64.deb
+55ea8590a48014cd58c9b2579013e0ba71a8e2e60e8e3b3790c32c166122604c  PocketBridge-USB-test-android.apk
+```
+
+### Software evidence
+
+| Scope | Result |
+|---|---|
+| [Linux receiver](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154481313/job/164600885103) | The package source completed a 119-test run without failures. At 1543092, [Linux](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154945018/job/164602344090) and [Windows](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154945018/job/164602344311) ran 122 tests including empty files through 32 MiB, changed source size and UTF-8 preview boundaries. Linux skipped the isolated keyring test in this suite and ran it separately in the installed desktop job. Windows skipped eight tests. Coverage includes pending invitations, access revocation, output failures, restricted input, radio reporting and file cancellation, corruption, no-overwrite, disk-full and pause tests. [Windows receiver](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154481313/job/164600885048) and [Android unit tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154481424/job/164600885259) passed. No Windows device or macOS acceptance is claimed. |
+| [Installed Linux app](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154481295/job/164600885072) | Disposable VM installation and upgrade, setup cancellation, live call diagnostics, speaker, text preview, simulated Bluetooth discovery and hotspot status, input, lock and sleep cleanup, private adapter selection and return to USB. |
+| [Android 14](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154481383/job/164600885144) | Emulator pairing with the QR callback, audio playback, BLE denial, unknown hotspot status, document rotation, freeze and resume, desk readings, upload, download, text, slide commands, tap and typing. File tests use generated local documents and injected picker results. They do not cover each external storage provider. |
+| [Android 16](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154481332/job/164600884787) | Registered, received and stopped the platform tethering callback twice without changing tethering. The callback describes the phone's reported interface state. No mobile data service was exercised. |
+| [Trusted LAN](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154481347/job/164600885329) | Three isolated network namespaces. One selected private adapter received a pinned WebSocket, the other could not connect. Approval and ping succeeded. The receiver exited on disconnect and on address removal while the simulated USB route stayed unchanged. |
+| [Sway compositor](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53152311560/job/164594037221) and [Android viewer](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53152311560/job/164594037114) at 3371fef | Red and blue applications occupied independent outputs. Three sizes and restoration passed. The phone saw the blue window, rotated its view and stopped. The stream sent 23 frames. Layout and route were restored. |
+| [Virtual input readback](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53153610860/job/164598149938) at c7ef7d7 | Linux observed press and release for each of four slide keys and four media keys, plus mouse, keyboard, gamepad and pen checks. [Android to X11](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53153611009/job/164598150689) verified the slide sequence in a focused application. |
+
+### Browser camera and microphone
+
+At 13dd737, the [PulseAudio](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154481316/job/164600885108) and [PipeWire-Pulse](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154481316/job/164600884840) source runs each delivered 602 distinct 1280 × 720 frames in about 20 seconds, 200 audible probes and 154 concurrent upstream requests. Firefox also captured both devices in the PulseAudio run.
+
+The matching DEB was extracted in two fresh VMs. Chrome consumed both virtual devices while the test sent upstream requests over a simulated tether.
+
+| Packaged Linux backend | Distinct frames in 20 seconds | Measured fps | 95th percentile frame gap | Audible probes | Steady camera / audio drops | Requests |
+|---|---:|---:|---:|---:|---:|---:|
+| [PulseAudio](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154481383/job/164603410641) | 602 | 30.00 | 36.1 ms | 200/200 | 0 / 0 | 199 |
+| [PipeWire-Pulse](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53154481383/job/164603410649) | 602 | 30.01 | 36.2 ms | 200/200 | 0 / 0 | 153 |
+
+The separate five-second call check saw 30.00 and 29.99 fps respectively, with all 50 audio probes above the threshold in each run.
+
+These tests use generated moving images, alternating tones and a virtual network. They measure software performance. A physical camera and cellular internet still need testing. The [hardware checklist](HARDWARE.md#native-development-pair) covers optical pairing, 30-minute calls, battery and heat, real radio accessories, simultaneous hotspot and mobile data, document providers, desktop applications and access point behavior.
+
+## Earlier pairing, call checks, phone radios and document camera
 
 [Matched APK and DEB test ZIP](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53150230782/artifacts/18406122317) · [Source 2c5ba28](https://github.com/hassanraza-ai/pocket_bridge/commit/2c5ba28281b171f0b41a0be5c2a065ecbb061ab7cd49a0ff13d668920670708b) · [Android and Linux job](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53150230782/job/164587538433)
 
