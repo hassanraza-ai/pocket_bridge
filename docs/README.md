@@ -1,5 +1,50 @@
 # PocketBridge downloads
 
+## v0.5.0-alpha
+
+[Download website](https://hassanraza-ai.github.io/pocket_bridge/) · [Setup and troubleshooting](https://github.com/hassanraza-ai/pocket_bridge/blob/main/DESKTOP.md) · [Automated evidence](https://github.com/hassanraza-ai/pocket_bridge/blob/main/PROGRESS.md)
+
+| Platform | Download | Pairing |
+|---|---|---|
+| Android 8+ | [APK](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-android.apk) | Foreground phone app |
+| Linux x86-64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-x86_64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-x86_64.AppImage) | One scan in GTK, manual in dashboard |
+| Linux ARM64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-arm64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-arm64.AppImage) | One scan in GTK, manual in dashboard |
+| Windows x64 | [Installer](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-windows-x64-setup.exe) · [Portable EXE](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-windows-x64.exe) | Manual |
+| macOS | [Apple silicon](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-macos-arm64.tar.gz) · [Intel](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-macos-x86_64.tar.gz) | Manual, terminal receiver |
+| Xcode on Apple silicon | [iOS Simulator ZIP](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-ios-simulator-arm64.zip) | Development only, no physical iPhone installer |
+
+[Checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/SHA256SUMS) · [Build manifest](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/TEST-MANIFEST.json) · [Release notes](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.5.0-alpha) · [Previous releases](https://github.com/hassanraza-ai/pocket_bridge/releases)
+
+Use your own devices on a private network. This prerelease has automated coverage. Physical acceptance, sustained camera speed and carrier behavior remain open. Keep your previous installers for rollback.
+
+### Verify before installing
+
+Download SHA256SUMS from this release. Check the complete file name and hash for each downloaded package. Use `sha256sum -c --ignore-missing SHA256SUMS` on Linux, `shasum -a 256 <file>` on macOS or `Get-FileHash <file> -Algorithm SHA256` in PowerShell. A checksum alone cannot establish who signed a file.
+
+### Android and Linux desktop
+
+1. Install **PocketBridge USB Test**. This development APK uses a temporary debug signature. If your existing test app has another key, uninstalling it clears its pairing and app data. Revoke temporary APK installation permissions after use.
+2. On Ubuntu or Debian, use `uname -m` to select x86-64 for `x86_64` or ARM64 for `aarch64`. Use the matching DEB with glibc 2.35+, GTK 3 and Python 3.10+. Stop older receivers first. The DEB conflicts with the original alpha package. Review changes in APT before proceeding.
+3. Enable **USB tethering** in Android settings. Launch **PocketBridge** from Applications. Choose **Set up devices** if needed. Approve driver installation only after reviewing the prompt.
+4. Scan the QR with the phone app. Select Camera and Microphone, tap **Start sharing** and compare the six digits. Approve on Linux if they match. Choose PocketBridge in your call app. Use **Test my call** for a separate browser check.
+5. Use **Stop sharing** on either device when finished. Optional USB reconnect starts idle. [More modes and Trusted Wi-Fi](https://github.com/hassanraza-ai/pocket_bridge/blob/main/DESKTOP.md) · [Radio capabilities](https://github.com/hassanraza-ai/pocket_bridge/blob/main/RADIOS.md)
+
+### Dashboard receivers
+
+- **Windows x64** — Choose either the per-user installer or portable executable. These builds are unsigned. The [Windows guide](https://github.com/hassanraza-ai/pocket_bridge/blob/main/SUPPORT.md#windows-setup-preview) covers preinstalled camera and audio adapters.
+- **Linux AppImage** — Make your verified file executable, then launch it from a terminal. For example, use `chmod +x PocketBridge-0.5.0-alpha-linux-x86_64.AppImage` and `./PocketBridge-0.5.0-alpha-linux-x86_64.AppImage`. Use the ARM64 name on aarch64. Add `--appimage-extract-and-run` when FUSE is unavailable.
+- **macOS** — Extract the matching archive into a new directory. In Terminal, run `./PocketBridge/PocketBridge` from that directory. The builds are experimental and lack Developer ID signing and notarization. If macOS blocks execution, leave its protections on and use the [source instructions](https://github.com/hassanraza-ai/pocket_bridge#try-the-preview-from-source).
+
+Choose the computer's private USB or Wi-Fi address. Scan the dashboard QR and type its separate one-use code in the phone app. Choose devices and tap **Start sharing**. The native Linux window is required for one-scan approval, Android radio controls and the other desktop-specific features. A browser preview by itself does not create a camera or microphone for other applications. Keep the terminal and phone app open. Stop sharing and use Ctrl+C to end the receiver.
+
+### iOS development
+
+The simulator package contains an ARM64 .app for Xcode Simulator. Use the [iPhone source guide](https://github.com/hassanraza-ai/pocket_bridge/blob/main/ios/README.md) for device signing. Simulator builds cannot be installed on physical iPhones.
+
+---
+
+## Earlier downloads for rollback
+
 ## USB tethering downloads · v0.1.1-alpha
 
 | Platform | Automatic USB tethering |
@@ -11,7 +56,7 @@
 
 Install **PocketBridge USB Test** on Android. The debug APK uses a temporary signing key. If an older USB Test build has a different key, remove that test app first. The original Android alpha can stay installed.
 
-The new DEB conflicts with the old Linux package. Stop the previous receiver and follow the [extraction instructions](https://github.com/hassanraza-ai/pocket_bridge/blob/main/TETHER.md) to keep both versions. If you install the new DEB, launch **PocketBridge USB Tether** or run `pocketbridge --tether --open-dashboard`.
+The v0.1.1 DEB conflicts with the old Linux package. Stop the previous receiver and follow the [extraction instructions](https://github.com/hassanraza-ai/pocket_bridge/blob/main/TETHER.md) to keep both versions. If you install the new DEB, launch **PocketBridge USB Tether** or run `pocketbridge --tether --open-dashboard`.
 
 Turn on Android USB tethering. Scan the PC QR, enter the code and enable **Reconnect to this PC automatically** on a trusted computer. Select devices and tap **Start sharing**. Keep the phone app visible. No ADB or USB debugging is required. Physical testing is pending.
 

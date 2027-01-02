@@ -4,21 +4,21 @@
 
 **Goal** — Select PocketBridge as both camera and microphone on a call website while Linux uses the same cable for mobile internet. Keep Android and the receiver open. No ADB, Android root access, USB debugging or browser extension is needed. The PC needs a virtual camera driver and a compatible desktop audio service.
 
-This guide covers the development APK and DEB. [The published alpha](TETHER.md) has older capture and launcher behavior. [Measurements](PROGRESS.md) separate the Linux device benchmark from Android emulator tests. A real phone and a mobile network still need testing.
+This guide covers v0.5.0-alpha. [The earlier v0.1.1 alpha](TETHER.md) has older capture and launcher behavior. [Measurements](PROGRESS.md) separate the Linux device benchmark from Android emulator tests. A real phone and a mobile network still need testing.
 
 ## 1. Try the matching test packages
 
-Use your own trusted phone and PC. This is a temporary Android debug build for Android 8+ and a Linux x86-64 build for glibc 2.35+. Pick a successful [USB tether and cable virtual tests run](https://github.com/hassanraza-ai/pocket_bridge/actions/workflows/usb-test.yml) on main that includes the packaged Linux tests. Sign into GitHub, download **PocketBridge-Linux-AV-preview** under Artifacts and extract it into a fresh folder. Test bundles expire after 14 days.
+Use your own trusted phone and PC. [Download the Android 8+ debug APK, DEB and checksums](docs/README.md). Linux requires glibc 2.35+. On aarch64 substitute `arm64` for `x86_64` below.
 
-Stop the old receiver. In the extracted folder, verify both checksums before opening either file. Test the DEB without replacing an installed version.
+Stop the old receiver. In the download folder, verify both checksums before opening either file. Test the DEB without replacing an installed version.
 
 ```sh
-sha256sum -c SHA256SUMS
-dpkg-deb -x PocketBridge-USB-test-linux-x86_64.deb ./av-preview
+sha256sum -c --ignore-missing SHA256SUMS
+dpkg-deb -x PocketBridge-0.5.0-alpha-linux-x86_64.deb ./av-preview
 receiver="$PWD/av-preview/usr/lib/pocketbridge/PocketBridge"
 ```
 
-Transfer the verified `PocketBridge-USB-test-android.apk` using a trusted method and install **PocketBridge USB Test**. Turn off any temporary permission to install unknown apps afterwards. The debug package ends in `.dev`. A different temporary signing key may require removing the earlier **USB Test** app first. That erases its pairing. Keep the previous matched pair if you want to roll back.
+Transfer the verified `PocketBridge-0.5.0-alpha-android.apk` using a trusted method and install **PocketBridge USB Test**. Turn off any temporary permission to install unknown apps afterwards. The debug package ends in `.dev`. A different temporary signing key may require removing the earlier **USB Test** app first. That erases its pairing. Keep the previous matched pair if you want to roll back.
 
 The test DEB conflicts with the earlier installed `pocketbridge` package. If you already installed the development DEB, use `receiver=/usr/bin/pocketbridge` for this CLI guide. Quit the native window before launching the CLI. Run the receiver as your ordinary desktop user.
 

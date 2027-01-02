@@ -2,7 +2,38 @@
 
 Source preview for supervised testing. Physical phone, USB cable, carrier internet, battery and long-call checks remain open. [Alpha packages and setup](docs/README.md) are for supervised testing only.
 
-## Current Android and Linux development pair
+## Public prerelease · v0.5.0-alpha
+
+[Downloads](https://hassanraza-ai.github.io/pocket_bridge/) · [Versioned assets](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.5.0-alpha) · [Checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/SHA256SUMS) · [Exact source revisions and builds](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/TEST-MANIFEST.json)
+
+The [publication workflow](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53234544173/job/164855274397) verified build identities, archive digests and package formats, then compared all 15 public downloads byte for byte with the staged files.
+
+The APK and x86-64 DEB are the pair from [the USB and Android tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53233314935/job/164851249702). The public filenames include the version. Each file was copied directly from its tested build. The new Android test signature can require removal of a previous test installation, which clears saved pairing. [Setup and rollback](docs/README.md) are available for every platform.
+
+| Package | Automated checks |
+|---|---|
+| Android 8+ APK | [JVM checks](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53233001341), Android 14 emulator instrumented QR callback, IP change, call and document data, BLE denial, selected files and text, slide commands and input. APK signature and version code 3 verified. |
+| Debian and Ubuntu x86-64 | [Installed Linux desktop](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53233315078), upgrade and removal, approval and lock cleanup. See the browser results below. |
+| Linux ARM64 | [Native ARM64 runner](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53233314900) installed and removed the DEB, imported the GTK panel and exercised the packaged receiver and AppImage. Physical ARM devices and virtual drivers remain untested. |
+| Linux x86-64 AppImage | [Portable build](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53233314949) checked the pinned runtime, extraction, HTTPS page, QR and dashboard. |
+| Windows x64 | [Portable EXE and setup](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53233001180) tested inventory, local HTTPS and dashboard, clean install, reinstall and removal with a user file preserved. Binaries are unsigned. |
+| macOS | [Apple silicon](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53233592476/job/164852164003) and [Intel](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53233592476/job/164852164085) terminal receivers were extracted, checked for architecture and exercised over loopback. No Apple notarization or physical camera or microphone test. |
+| iOS | [Swift and iPhone SDK](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53233001179) and [Xcode builds](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53233592476/job/164852163837). An unsigned device build compiled. The public ARM64 archive is for Simulator only. Device signing and physical testing remain open. |
+
+[Receiver checks](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53233001240) passed on Ubuntu, Windows and macOS. The [hardware checklist](HARDWARE.md) still applies.
+
+### Packaged x86-64 DEB measured through Chrome
+
+Both runs used generated 1280 × 720 motion and alternating tones for about 20 seconds, with upstream network requests in parallel. Each measured 602 distinct frames. The five-second independent call check also saw 50 audible probes out of 50 in each run.
+
+| Server | FPS | 95th percentile frame gap | Audible samples | Steady video / audio drops | Upstream requests |
+|---|---:|---:|---:|---:|---:|
+| [PulseAudio](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53233314935/job/164853526443) | 30.03 | 36.8 ms | 200/200 | 0 / 0 | 199 |
+| [PipeWire-Pulse](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53233314935/job/164853526457) | 30.01 | 35.8 ms | 200/200 | 0 / 0 | 195 |
+
+These are automated measurements in disposable environments. Carrier data, real camera cadence, temperature, BLE accessory compatibility and sustained call quality still need physical validation.
+
+## Earlier Android and Linux development pair
 
 Use [the native desktop guide](DESKTOP.md) with the matching test packages. The [staged plan](PLAN.md) records what is still gated by the operating system, physical testing or release approval. These results do not apply to the published alpha.
 

@@ -6,7 +6,7 @@ Connect a phone, keep the existing internet route and use a chosen peripheral in
 
 ## Current checkpoint
 
-All nine Android and Linux phases have a development implementation. [Evidence and matched packages](PROGRESS.md) distinguish automated results from checks that need Hassan's hardware. The public alpha predates this work. Use USB tethering by default.
+All nine Android and Linux phases have a development implementation. [Evidence and matched packages](PROGRESS.md) distinguish automated results from checks that need Hassan's hardware. The public v0.5.0-alpha prerelease is for supervised testing. Earlier releases predate these features. Use USB tethering by default.
 
 | Phase | Available in the native test pair | Remaining gate |
 |---|---|---|
@@ -96,4 +96,4 @@ From the native desktop, choose an active private IPv4 adapter explicitly. Use t
 
 ## Release and review
 
-For each phase, record the test package revision, checksums, tests, known gaps and rollback. Gate Windows and other platforms individually. Only a signed release candidate with hardware results, an upgrade and removal rehearsal, privacy review and Hassan's approval may replace public downloads. [Compatibility and recovery](SUPPORT.md) remains the operator reference.
+For each phase, record the test package revision, checksums, tests, known gaps and rollback. Gate Windows and other platforms individually. Keep preview assets versioned and preserve prior releases. A stable release still needs durable signing, hardware results, upgrade and removal checks, privacy review and Hassan’s approval. [Compatibility and recovery](SUPPORT.md) remains the operator reference.

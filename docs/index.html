@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Share an Android phone's camera, microphone and motion sensors with a Linux or Windows PC over USB tethering or trusted Wi-Fi.">
+<meta name="description" content="Share an Android phone's camera, microphone and motion sensors with a Linux, Windows or macOS computer over USB tethering or trusted Wi-Fi.">
 <title>PocketBridge · Downloads &amp; setup</title>
 <link rel="icon" href="pocketbridge.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=011">
+<link rel="stylesheet" href="style.css?v=050">
 </head>
 <body>
 <header><a class="brand" href="./"><img src="pocketbridge.svg" alt="" width="38" height="38">PocketBridge</a>
 <nav aria-label="Main"><a href="#setup">Setup</a><a href="https://github.com/hassanraza-ai/pocket_bridge">GitHub ↗</a></nav></header>
 <main>
 <section class="hero">
-<div><small>TEST RELEASE &nbsp; / &nbsp; v0.1.1-alpha</small>
-<h1>Turn your phone into a <em>PC webcam.</em></h1>
-<p>Share your Android camera, microphone and sensors while the same USB cable supplies internet to your Linux PC. Pair once and reconnect without USB debugging or ADB.</p>
-<a class="button" href="#download">Get PocketBridge ↓</a>
+<div><small>TEST RELEASE &nbsp; / &nbsp; v0.5.0-alpha</small>
+<h1>One cable. <em>Camera, mic and internet.</em></h1>
+<p>Pair Android with Linux in one scan. Join calls, control slides or send a file while your phone supplies internet over USB tethering. No USB debugging or ADB required.</p>
+<a class="button" href="#download">Get PocketBridge ↓</a><a class="guide" href="#setup">How to pair →</a>
 </div>
 <svg aria-hidden="true" class="scene" viewBox="0 0 520 370">
 <defs>
@@ -41,30 +41,53 @@
 </svg>
 </section>
 <section id="download">
-<h2>Downloads</h2><p>For automatic USB tethering, use the Android APK and Linux DEB together. These preview builds passed virtual tests. Physical testing is still pending.</p>
+<small>CHOOSE YOUR DEVICES</small>
+<h2>Downloads</h2>
+<p>For one-scan pairing and system-wide call devices, start with <strong>Android + Linux DEB</strong>. This alpha passed virtual tests. Physical testing is still pending.</p>
 <div class="grid">
-<article><small>01 &nbsp; PHONE · v0.1.1-alpha</small><h3>Android</h3><p>Android 8 or newer. Install <b>PocketBridge USB Test</b>. This debug APK uses a temporary signing key and can coexist with the original alpha.</p>
-<a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/PocketBridge-USB-test-android.apk">Download APK ↓</a><a href="https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.1.1-alpha">Release notes ↗</a></article>
-<article><small>02 &nbsp; PC · v0.1.1-alpha</small><h3>Linux</h3><p>Debian or Ubuntu on x86-64 with glibc 2.35+. Already have the old DEB? Use the extraction steps below to keep it installed.</p>
-<a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/PocketBridge-USB-test-linux-x86_64.deb">Download DEB ↓</a><a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/TETHER.md">USB setup guide ↗</a></article>
-<article><small>MANUAL · v0.1.0-alpha</small><h3>Windows</h3><p>64-bit Windows. Choose the private USB tether or Wi-Fi address when starting the receiver. Both Windows builds are unsigned.</p>
-<a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/PocketBridge-0.1.0-alpha-windows-x64-setup.exe">Download installer ↓</a><a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/PocketBridge-0.1.0-alpha-windows-x64.exe">Portable EXE ↓</a></article>
+<article class="match"><small>01 &nbsp; PHONE</small><h3>Android</h3>
+<p>Android 8+. Install PocketBridge USB Test. A temporary signature may require removing the old test app, which clears its pairing.</p>
+<a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-android.apk">Download APK ↓</a>
+<a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/android/README.md">Phone guide ↗</a></article>
+<article class="match"><small>02 &nbsp; LINUX DESKTOP</small><h3>Ubuntu &amp; Debian</h3>
+<p>Native desktop with setup, pairing, call checks and remote controls. Requires glibc 2.35+, Python 3.10+ and GTK 3.</p>
+<a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-x86_64.deb">DEB · x86-64 ↓</a>
+<a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-arm64.deb">DEB · ARM64 ↓</a></article>
+<article><small>LINUX &nbsp; / &nbsp; PORTABLE</small><h3>AppImage</h3>
+<p>Use the terminal and browser dashboard on a compatible Linux system. Pair with a QR and separate code. Drivers are configured separately.</p>
+<a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-x86_64.AppImage">AppImage · x86-64 ↓</a>
+<a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-arm64.AppImage">AppImage · ARM64 ↓</a></article>
+<article><small>WINDOWS &nbsp; / &nbsp; x64</small><h3>Windows</h3>
+<p>Choose the tether or private network address in the console. The installer and portable app are unsigned. Virtual devices require compatible drivers.</p>
+<a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-windows-x64-setup.exe">Download installer ↓</a>
+<a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-windows-x64.exe">Portable EXE ↓</a></article>
+<article><small>MAC &nbsp; / &nbsp; TERMINAL</small><h3>macOS</h3>
+<p>Launch the terminal receiver and use the browser dashboard. These experimental builds lack Apple notarization. macOS may block them.</p>
+<a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-macos-arm64.tar.gz">Apple silicon ↓</a>
+<a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-macos-x86_64.tar.gz">Intel Mac ↓</a></article>
+<article><small>DEVELOPERS &nbsp; / &nbsp; ARM64</small><h3>iOS Simulator</h3>
+<p>For Xcode Simulator on Apple silicon only. Physical iPhones require a locally signed build. No signed iPhone installer is available.</p>
+<a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-ios-simulator-arm64.zip">Simulator ZIP ↓</a>
+<a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/ios/README.md">iPhone source guide ↗</a></article>
 </div>
-<p class="fine">Verify the new pair with <a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/SHA256SUMS">v0.1.1 checksums</a>. Prefer manual pairing? Get the earlier <a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/PocketBridge-0.1.0-alpha-linux-x86_64.AppImage">Linux AppImage ↓</a>, <a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/PocketBridge-0.1.0-alpha-android.apk">Android APK ↓</a> and <a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/SHA256SUMS">v0.1.0 checksums</a>.</p>
+<div class="checks"><a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/SHA256SUMS">SHA-256 checksums ↓</a><a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/TEST-MANIFEST.json">Build manifest ↓</a><a href="https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.5.0-alpha">Release notes ↗</a><a href="https://github.com/hassanraza-ai/pocket_bridge/releases">All versions ↗</a></div>
 </section>
-<section id="setup"><h2>Connect your devices</h2>
-<ol><li><b>Enable USB tethering</b><p>Connect a data cable and turn on USB tethering in Android settings. Check that Linux can reach the internet. Some phones require this step after every reconnect.</p></li>
-<li><b>Start the Linux receiver</b><p>Stop the previous receiver. Launch <strong>PocketBridge USB Tether</strong> or run <code>pocketbridge --tether --open-dashboard</code> with the new DEB installed. Keep the terminal open.</p></li>
-<li><b>Pair once from Android</b><p>Scan your dashboard QR in PocketBridge USB Test and enter the separate code. On a trusted PC, enable <strong>Reconnect to this PC automatically</strong>. Choose devices and tap <strong>Start sharing</strong>. Keep the app visible. Automatic reconnection leaves capture off until you start it.</p></li>
-<li><b>Use it in another app</b><p>Preview works without extra drivers. For a webcam, configure v4l2loopback on Linux or a compatible OBS virtual camera on Windows. Restart the receiver and enable the camera. <a href="https://github.com/hassanraza-ai/pocket_bridge#make-devices-available-to-other-apps">Read the device setup guide ↗</a></p></li>
+<section id="setup"><small>ANDROID + LINUX DEB</small><h2>Connect your devices</h2>
+<ol>
+<li><b>Connect a USB data cable</b><p>Install the matching APK and DEB. Turn on USB tethering in Android settings and check that the PC can browse. Some phones require enabling it again after unplugging.</p></li>
+<li><b>Open PocketBridge on Linux</b><p>Launch it from Applications or run <code>pocketbridge-desktop</code>. Choose <strong>Set up devices</strong> to review the camera and microphone dependencies. Installation needs your approval.</p></li>
+<li><b>Scan once and compare</b><p>Scan the window’s QR inside PocketBridge USB Test. Choose Camera and Microphone, then tap <strong>Start sharing</strong>. Compare the six digits on both screens and approve on Linux. No typing needed. Keep the phone app visible.</p></li>
+<li><b>Choose PocketBridge in your call</b><p>Grant website permissions and choose PocketBridge for both inputs. Check the Linux status panel or run <strong>Test my call</strong>. The small preview refreshes more slowly than the call stream, which targets 720p at 30 fps.</p></li>
 </ol>
-<details><summary>Try the DEB without replacing an existing installation</summary><p>The new package conflicts with the previous DEB. Run these commands from the download folder to extract a separate copy.</p>
-<pre>dpkg-deb -x PocketBridge-USB-test-linux-x86_64.deb ./usb-preview
-./usb-preview/usr/lib/pocketbridge/PocketBridge --tether --open-dashboard</pre></details>
-<details><summary>Using Windows or the older AppImage?</summary><p>Choose the PC’s private tether or Wi-Fi address in the terminal and scan the QR from the Android app. These versions use manual pairing. <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/docs/README.md">Read the installation guide ↗</a></p></details>
-<details><summary>What if pairing fails?</summary><p>Check the code and scan the latest QR. For automatic pairing, keep the phone app visible and check the tether interface. Some phones isolate tethered clients. Try trusted Wi-Fi and rescan after restarting. Never forward port 8443 to the internet.</p></details>
-<details><summary>How do I stop sharing?</summary><p>Choose Stop sharing on either device. Exit the receiver with Ctrl+C. Closing the dashboard alone can leave the phone streaming. See <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/SECURITY.md">permissions and revocation</a>.</p></details>
+<details><summary>Which Linux download should I use?</summary><p>Run <code>uname -m</code>. Pick x86-64 for <code>x86_64</code> or ARM64 for <code>aarch64</code>. For the desktop app pick the DEB. From the download folder, check the downloaded files against SHA256SUMS before installing. Example for x86-64</p>
+<pre>sha256sum -c --ignore-missing SHA256SUMS
+sudo apt install ./PocketBridge-0.5.0-alpha-linux-x86_64.deb</pre>
+<p>Check that each file you need shows OK. The DEB conflicts with the original alpha package. Review changes before accepting. <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/DESKTOP.md">Desktop guide ↗</a></p></details>
+<details><summary>Why am I asked for a 16-character code?</summary><p>The Windows, Mac, AppImage and command-line receivers use the browser dashboard. Select the private address, scan its QR and enter its separate code. Keep the terminal open. For one scan, use the Linux DEB’s native window and the matching Android app. <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/docs/README.md">All setup steps ↗</a></p></details>
+<details><summary>What else can the Linux desktop do?</summary><p>Use Android as a touchpad, keyboard, document camera, media remote or second screen on supported Sway desktops. Send selected files or text. Each sensitive control requires approval. <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/DESKTOP.md#files-and-text">Explore the controls ↗</a></p></details>
+<details><summary>Can I use the phone’s Bluetooth and hotspot?</summary><p>Request a BLE scan, read a supported accessory’s battery or play PC audio through an already connected headset. Android controls the radio. The app can report hotspot status on Android 16+ when available. Hotspot and USB internet together depend on the device and carrier. <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/RADIOS.md">Radio limits ↗</a></p></details>
+<details><summary>How do I stop sharing?</summary><p>Tap <strong>Stop sharing</strong> on either device. For a console session, press Ctrl+C to exit. Closing a browser tab alone can leave sharing active. Never expose the receiver to the public internet. <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/SECURITY.md">Privacy and permissions ↗</a></p></details>
 </section>
 </main>
-<footer><span>PocketBridge &nbsp; · &nbsp; v0.1.1-alpha</span><a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/HARDWARE.md">Hardware checklist ↗</a></footer>
+<footer><span>PocketBridge &nbsp; · &nbsp; v0.5.0-alpha</span><a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/PROGRESS.md">Test evidence ↗</a><a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/HARDWARE.md">Hardware checklist ↗</a></footer>
 </body></html>

@@ -1,15 +1,15 @@
 # PocketBridge for Linux · Desktop preview
 
-Use an Android camera and microphone in a Linux call while the same USB cable carries internet. The native window supports pairing, preview, system output, reconnect and driver setup. The command-line receiver and browser dashboard remain available separately. **This is a test build.** The public v0.1.1-alpha downloads predate this window.
+Use an Android camera and microphone in a Linux call while the same USB cable carries internet. The native window supports pairing, preview, system output, reconnect and driver setup. The command-line receiver and browser dashboard remain available separately. **This is a test build.** Use v0.5.0-alpha for the native window.
 
 ## Install the matched pair
 
-1. On an x86-64 Ubuntu or Debian desktop with Python 3.10+, GTK 3 and glibc 2.35+, sign in to GitHub. Open a successful [USB tether and cable virtual tests run](https://github.com/hassanraza-ai/pocket_bridge/actions/workflows/usb-test.yml) on main. Choose the verified desktop test run linked from [the evidence log](PROGRESS.md). Extract **PocketBridge-Linux-AV-preview** to its own folder. These artifacts expire after 14 days.
-2. Stop the old receiver. Check the source revision in `TEST-MANIFEST.json` against the tested workflow, then verify both binaries in the extracted folder. The new test package conflicts with the original `pocketbridge` package. Review APT's proposed changes before proceeding. Cancel if you want to keep the old package installed.
+1. On Ubuntu or Debian with Python 3.10+, GTK 3 and glibc 2.35+, [download the Android APK, matching DEB and checksums](https://hassanraza-ai.github.io/pocket_bridge/#download). Check `uname -m` on Linux. Use x86-64 for `x86_64` or ARM64 for `aarch64`.
+2. Stop any old receiver. In the download folder, verify both files show OK before proceeding. The package conflicts with the original `pocketbridge` package. Review APT's proposed changes. For ARM64, replace `x86_64` with `arm64` in the file name below.
 
    ```sh
-   sha256sum -c SHA256SUMS
-   sudo apt install ./PocketBridge-USB-test-linux-x86_64.deb
+   sha256sum -c --ignore-missing SHA256SUMS
+   sudo apt install ./PocketBridge-0.5.0-alpha-linux-x86_64.deb
    ```
 
    To keep an existing installation in place, [extract the DEB and run the CLI](LINUX_AV.md) instead. The administrator helper is available only from the installed package.

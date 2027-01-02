@@ -1,6 +1,6 @@
 # Android USB tethering on Linux
 
-> For the new 30 fps target and system-wide Linux devices see the [call preview guide](LINUX_AV.md). The downloads here are the earlier public alpha.
+> This guide covers v0.1.1-alpha for rollback. Use the [v0.5.0-alpha desktop guide](DESKTOP.md) for one-scan pairing, system-wide devices and call checks.
 
 Use one data cable for the phone's mobile internet and PocketBridge. This preview needs **no USB debugging, ADB, root access on Android or cloud account for pairing**. The receiver leaves route selection and DNS to Linux. Android controls tethering.
 

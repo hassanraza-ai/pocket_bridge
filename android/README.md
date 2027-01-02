@@ -2,7 +2,7 @@
 
 Experimental foreground sender for Android 8 and newer. Kotlin, CameraX, AudioRecord, SensorManager and a pinned OkHttp WebSocket. See [alpha APK and setup](../docs/README.md).
 
-For the current [matched Android and Linux preview](../PROGRESS.md), start with the [native desktop guide](../DESKTOP.md). It covers the single-scan QR, explicit approval, radio access, desk view, Sway display, selected transfers, narrow remote modes and optional private Wi-Fi. Use the matching test APK and DEB together. The public alpha lacks these changes.
+For the current [matched Android and Linux preview](../PROGRESS.md), start with the [native desktop guide](../DESKTOP.md). It covers the single-scan QR, explicit approval, radio access, desk view, Sway display, selected transfers, narrow remote modes and optional private Wi-Fi. Use the matching test APK and DEB together. These changes are available in v0.5.0-alpha.
 
 ## Development checks
 
@@ -10,7 +10,7 @@ Use JDK 17, Gradle 8.11.1 and Android SDK 36. From this directory run `gradle :a
 
 ## Automatic USB tethering
 
-Use the [Linux call guide](../LINUX_AV.md) with the current debug APK and DEB. The [earlier tether guide](../TETHER.md) covers the published alpha. The dedicated `#pbt1=` QR carries the private endpoint and public certificate pin. Opt into one remembered PC for authenticated discovery while the app is visible. USB debugging is unnecessary. Sharing still requires a tap.
+Use the [Linux call guide](../LINUX_AV.md) with the current debug APK and DEB. The [earlier tether guide](../TETHER.md) covers v0.1.1-alpha. The dedicated `#pbt1=` QR carries the private endpoint and public certificate pin. Opt into one remembered PC for authenticated discovery while the app is visible. USB debugging is unnecessary. Sharing still requires a tap.
 
 ## Direct USB
 

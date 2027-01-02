@@ -5,7 +5,7 @@ Use a phone's camera, microphone and motion sensors on a computer over an existi
 | Component | Current scope |
 |---|---|
 | Phone | Foreground Android and iPhone apps or an HTTPS tab targeting Android Chrome and iOS Safari. Browser support and permissions determine available features. |
-| Desktop | Local dashboard targeting Linux, Windows and macOS. Shows video, microphone peak and six motion axes. |
+| Desktop | Native Linux GTK app and local dashboard targeting Linux, Windows and macOS. Shows video, microphone peak and six motion axes. |
 | Virtual webcam | Optional [pyvirtualcam](https://github.com/letmaik/pyvirtualcam) adapter. Requires an installed backend. |
 | Virtual microphone | Optional Linux adapter using pactl and pacat via PulseAudio or pipewire-pulse. Optional stereo playback into a preinstalled virtual cable on Windows or macOS. |
 
@@ -15,7 +15,22 @@ Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting
 
 [Development plan](PLAN.md) · [Product priorities](PRODUCT.md) · [Use Android as a mouse and keyboard](PERIPHERALS.md#mouse-and-keyboard)
 
-## Linux desktop · development preview
+## [Download v0.5.0-alpha](https://hassanraza-ai.github.io/pocket_bridge/)
+
+| Platform | Download | Pairing |
+|---|---|---|
+| Android 8+ | [APK](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-android.apk) | Foreground phone app |
+| Linux x86-64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-x86_64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-x86_64.AppImage) | One scan in GTK, manual in dashboard |
+| Linux ARM64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-arm64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-arm64.AppImage) | One scan in GTK, manual in dashboard |
+| Windows x64 | [Installer](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-windows-x64-setup.exe) · [Portable EXE](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-windows-x64.exe) | Manual |
+| macOS | [Apple silicon](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-macos-arm64.tar.gz) · [Intel](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-macos-x86_64.tar.gz) | Manual, terminal receiver |
+| Xcode on Apple silicon | [iOS Simulator ZIP](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-ios-simulator-arm64.zip) | Development only, no physical iPhone installer |
+
+[Checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/SHA256SUMS) · [Build manifest](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/TEST-MANIFEST.json) · [Release notes](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.5.0-alpha) · [Previous releases](https://github.com/hassanraza-ai/pocket_bridge/releases)
+
+For one-scan pairing and system-wide call devices use the Android APK and Linux DEB. The Android debug key is temporary. Reinstalling can clear saved pairing. Windows builds are unsigned and macOS builds lack notarization. See [installation and rollback](docs/README.md) and [hardware checks](HARDWARE.md).
+
+## Linux desktop · v0.5.0-alpha
 
 [Install and use the native GTK app](DESKTOP.md). Its setup window can prepare the camera driver and audio utilities on Ubuntu and Debian after administrator approval. Scan once, compare numbers and approve on Linux. The window monitors camera and microphone health automatically. Select **Use manual code** for older clients. The desktop has its own private receiver connection.
 
@@ -27,37 +42,17 @@ See the [phone radio guide](RADIOS.md) for Bluetooth accessory battery reads, he
 
 The same [matched test pair](PROGRESS.md) supports an [extended monitor on Sway](DISPLAY.md), [files and selected clipboard text](DESKTOP.md#files-and-text), [slide and media controls](DESKTOP.md#slide-and-media-controls) and a [desk view](DESKTOP.md#desk-view). USB remains the default. [Trusted Wi-Fi](DESKTOP.md#trusted-wi-fi) requires an explicit choice for each session.
 
-## Linux call preview · development branch
+## Linux call preview · v0.5.0-alpha
 
 [Set up the camera and microphone for websites and desktop apps](LINUX_AV.md). The Android preview targets 720p at 30 fps with a 480p option. On Linux, `--tether --system-devices` looks for a dedicated PocketBridge webcam and a working PulseAudio or PipeWire-Pulse session. The phone can still supply internet over USB. A desktop preview works even if the virtual devices are unavailable. See [measurements and limits](PROGRESS.md).
 
-**The published v0.1.1-alpha downloads below predate these changes.** The preview uses a matched test APK and DEB. USB debugging is unnecessary.
+The current alpha uses the native Linux receiver. The earlier tethering release uses the dashboard and a separate code.
 
 ## Automatic USB tethering for Linux and Android
 
-[Pair once and reconnect over USB tethering](TETHER.md). The test pair can share camera and sensor data while Android supplies internet through the same cable. No ADB or USB debugging is required. Leave both apps open and enable USB tethering on Android. You choose when to start capture.
+[Pair once and reconnect over USB tethering](DESKTOP.md#join-a-call). The test pair can share camera and sensor data while Android supplies internet through the same cable. No ADB or USB debugging is required. Leave both apps open and enable USB tethering on Android. You choose when to start capture.
 
-The [optional debugging tunnel](USB.md) remains available separately. Use the matching pair below for the earlier tethering release.
-
-## USB tethering downloads · v0.1.1-alpha
-
-[Android APK](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/PocketBridge-USB-test-android.apk) · [Linux x86-64 DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/PocketBridge-USB-test-linux-x86_64.deb) · [SHA-256 checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.1-alpha/SHA256SUMS) · [Release notes](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.1.1-alpha)
-
-The test DEB conflicts with the previous Linux package. Follow the [extraction guide](TETHER.md) to try it without replacing the old install. The APK is a debug build signed with a temporary key.
-
-## Manual pairing downloads · v0.1.0-alpha
-
-[Installation and pairing guide](docs/README.md) · [Download website](https://hassanraza-ai.github.io/pocket_bridge/)
-
-| Platform | Choose a file |
-|---|---|
-| Android 8+ | [APK](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/PocketBridge-0.1.0-alpha-android.apk) |
-| Linux x86-64 | [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/PocketBridge-0.1.0-alpha-linux-x86_64.AppImage) · [Debian package](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/PocketBridge-0.1.0-alpha-linux-x86_64.deb) |
-| Windows x64 | [Installer](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/PocketBridge-0.1.0-alpha-windows-x64-setup.exe) · [Portable EXE](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/PocketBridge-0.1.0-alpha-windows-x64.exe) |
-
-[SHA-256 checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.1.0-alpha/SHA256SUMS) · [Release notes](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.1.0-alpha)
-
-The Android APK uses a one-time alpha certificate. Windows binaries are unsigned. No virtual device drivers are installed automatically. Test only on your own trusted devices.
+The [optional debugging tunnel](USB.md) remains available separately. Keep older builds available for [rollback](docs/README.md#earlier-downloads-for-rollback).
 
 ## Try the preview from source
 
