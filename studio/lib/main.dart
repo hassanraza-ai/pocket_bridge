@@ -48,6 +48,7 @@ class Live extends StatefulWidget {
 
 class _LiveState extends State<Live> {
   Map<String, dynamic> data = {};
+  final preview = ValueNotifier<String?>(null);
   final level = ValueNotifier<double>(0);
   String previous = '';
   late final StreamSubscription<String> subscription;
@@ -72,6 +73,7 @@ class _LiveState extends State<Live> {
       if (!mounted) return;
       if (data.isEmpty) command('synced');
       session.observe(next['phase']);
+      preview.value = next.remove('preview');
       level.value = (next.remove('level') as num).toDouble();
       final stamp = dashboardStamp(widget.core, next);
       if (stamp != previous) {
@@ -85,10 +87,11 @@ class _LiveState extends State<Live> {
   @override
   void dispose() {
     subscription.cancel();
+    preview.dispose();
     level.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Dashboard(widget.core, data, command, level: level);
+  Widget build(BuildContext context) => Dashboard(widget.core, data, command, level: level, preview: preview);
 }

@@ -110,6 +110,7 @@ def main():
 
     class Host(panel.Window):
         def __init__(self, app, receiver):
+            self.photo = None
             self.latest = {"phase": "waiting"}
             self.sent = None
             self.ui = Controls()
@@ -124,6 +125,10 @@ def main():
 
         def render(self, event):
             super().render(event)
+            if event["phase"] != "live" or not self.preview.get_visible():
+                self.photo = None
+            elif event.get("jpeg"):
+                self.photo = event["jpeg"]
             self.latest = {key: event[key] for key in ("phase", "peak", "expected", "at", "arrivals",
                                                         "failed", "drops") if key in event}
 
@@ -136,6 +141,10 @@ def main():
             data["pending"] |= any(key in view["buttons"] for key in self.ui.approvals)
             data["headline"] = self.title_text.get_text()[:100]
             data["health"] = self.health.get_text()[:360]
+            if data["phase"] == "live":
+                data["readings"] = self.sensors.get_text()[:2048]
+                if self.photo and data["video"]["age"] < 2000:
+                    data["preview"] = self.photo
             data["notice"] = self.notice.get_text()[:240]
             data["detail"] = self.detail.get_text()[:360]
             if self.phase == "pair":
@@ -147,6 +156,7 @@ def main():
             if view["page"] == "radios":
                 data["extra"] = self.hotspot.get_text() + "\n" + self.radio_hint.get_text()
             if view["page"] == "parcel":
+                data["transfer"] = self.transfer_label.get_text()[:256]
                 data["progress"] = self.transfer_bar.get_fraction()
             if data != self.sent:
                 if self.frames.full():

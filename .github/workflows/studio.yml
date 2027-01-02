@@ -27,6 +27,8 @@ jobs:
           python3 -B studio/qa/test_host.py
           cargo test --manifest-path studio/core/Cargo.toml
           cargo build --manifest-path studio/core/Cargo.toml --release
+          javac -d "$RUNNER_TEMP" studio/qa/Wire.java
+          java -cp "$RUNNER_TEMP" ai.hassanraza.pocketbridge.Wire "$PWD/studio/core/target/release/libpocket_core.so"
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev xvfb xauth dbus-x11 libgl1-mesa-dri
           git clone --depth 1 -b 3.35.7 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"

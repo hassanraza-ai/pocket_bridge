@@ -59,7 +59,29 @@ source = source.replace(anchor, """
             .filterIsInstance<Button>().filterNot { it is Switch }
         val pickerButton = settings.getChildAt(settings.indexOfChild(presets) - 1) as? Button
         if (pickerButton != null && pairingActions.size >= 2) {
-            studioSession = SessionHost(this, root, status, summary, mapOf(
+            studioSession = SessionHost(this, root, status, summary,
+                sensorsPanel, playbackPanel, volume, bluetoothOutput, sound, {
+                    val choice = currentChoice
+                    when {
+                        choice == null -> "Session"
+                        choice.exchange -> "Files & text"
+                        choice.radios -> "Bluetooth & hotspot"
+                        choice.display -> "Extended display"
+                        choice.speaker -> "Phone speaker"
+                        choice.document -> "Document camera"
+                        choice.controller == "slides" -> "Slide remote"
+                        choice.controller == "media" -> "Media remote"
+                        choice.controller == "game" -> "Gamepad"
+                        choice.controller == "tablet" -> "Drawing tablet"
+                        choice.touch && choice.keyboard -> "Mouse & keyboard"
+                        choice.touch -> "Touchpad"
+                        choice.keyboard -> "Keyboard"
+                        choice.video && choice.mic -> "Video call"
+                        choice.video -> "Camera"
+                        choice.mic -> "Microphone"
+                        else -> "Sensors"
+                    }
+                }, mapOf(
                 "scan" to pairingActions[0], "manual" to pairingActions[1], "pick" to pickerButton,
                 "start" to startButton, "stop" to stopButton, "disconnect" to disconnectButton,
                 "remember" to remember, "biometric" to confirmSave, "forget" to forget,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketbridge/core.dart';
+import 'package:pocketbridge/phone.dart';
 import 'package:pocketbridge/dashboard.dart';
 import 'package:pocketbridge/picker.dart';
 import 'package:pocketbridge/style.dart';
@@ -48,6 +49,35 @@ void main() {
     await t.ensureVisible(find.text('Numbers match'));
     await t.tap(find.text('Numbers match'));
     expect(sent, ['ui/17/accept_pair/0']);
+  });
+
+  testWidgets('phone live commands carry revision and stop stays separate', (t) async {
+    final channel = t.binding.defaultBinaryMessenger;
+    final sent = <String>[];
+    final initial = <String, dynamic>{
+      'revision': 7, 'phase': 'live', 'status': 'Ready',
+      'panel': {'mode': 'Slide remote', 'lines': [], 'volume': -1, 'editor': false},
+      'actions': {
+        'tool0': {'label': 'Next slide'}, 'stop': {'label': 'Stop sharing'},
+        'disconnect': {'label': 'Disconnect'}
+      },
+    };
+    channel.setMockMethodCallHandler(phone, (call) async {
+      if (call.method == 'action') {
+        final args = call.arguments as Map;
+        expect(args['revision'], 7);
+        sent.add(args['id']);
+        return initial;
+      }
+      return null;
+    });
+    addTearDown(() => channel.setMockMethodCallHandler(phone, null));
+    await t.pumpWidget(Studio(Phone(core, initial)));
+    for (final label in ['Next slide', 'Stop sharing', 'Disconnect']) {
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+    }
+    expect(sent, ['tool0', 'stop', 'disconnect']);
   });
 
   testWidgets('picker applies only explicit choices', (t) async {

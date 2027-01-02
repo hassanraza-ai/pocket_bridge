@@ -16,8 +16,9 @@ String dashboardStamp(Core core, Map<String, dynamic> data) => jsonEncode({
 });
 
 class Dashboard extends StatelessWidget {
-  const Dashboard(this.core, this.data, this.command, {this.level, super.key});
+  const Dashboard(this.core, this.data, this.command, {this.level, this.preview, super.key});
   final ValueListenable<double>? level;
+  final ValueListenable<String?>? preview;
   final Core core;
   final Map<String, dynamic> data;
   final void Function(String) command;
@@ -68,7 +69,7 @@ class Dashboard extends StatelessWidget {
           'waiting' => ('Connect your phone', 'Plug in a USB cable and enable USB tethering on Android. Your internet connection can stay on.', 'Connection options'),
           'pair' => ('Pair your phone', 'Scan the code below using PocketBridge on Android.', 'Show pairing code'),
           'standby' => ('Ready to share', 'Choose your next tool on your phone. This session is still connected.', 'Manage session'),
-          'live' => ('Sharing is active', 'Manage your devices below. Open native controls for a live camera preview.', 'Live controls'),
+          'live' => ('Sharing is active', 'Manage active devices, check signal and review access below.', 'Live controls'),
           'stale' => ('Checking connection', 'The receiver has stopped reporting. Open it to check the connection.', 'Check receiver'),
           _ => ('Starting receiver', 'Checking your devices and network connection…', 'Open controls'),
         };
@@ -101,7 +102,7 @@ class Dashboard extends StatelessWidget {
             Padding(padding: const EdgeInsets.only(left: 28, right: 12), child:
               RepaintBoundary(child: CustomPaint(size: const Size(172, 146), painter: LinkDiagram(connected)))),
           ]), pad: wide ? 30 : 20, dark: true),
-          if (managed) Receiver(data, command),
+          if (managed) Receiver(data, command, preview),
           const SizedBox(height: 24),
           Wrap(spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
             const Text('Device activity', style: title),

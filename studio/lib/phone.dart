@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'style.dart';
@@ -17,7 +18,10 @@ class _PhoneState extends State<Phone> {
   late final session = Session(widget.core);
   late Map data;
   bool sending = false;
+  final draft = TextEditingController();
+  double? adjusting;
   void accept(Map value) {
+    if (value['phase'] != 'live' || value['panel']?['editor'] != true) draft.clear();
     data = value;
     session.observe(data['phase']);
   }
@@ -35,15 +39,22 @@ class _PhoneState extends State<Phone> {
   @override
   void dispose() {
     phone.setMethodCallHandler(null);
+    draft.dispose();
     super.dispose();
   }
 
-  Future<void> send(String id) async {
+  Future<void> send(String id, [int? value]) async {
     final event = const {'start': 11, 'pick': 10, 'stop': 12, 'disconnect': 13}[id] ?? 15;
-    if (sending || !session.request(event, 3)) return;
+    final device = id.startsWith('tool') || ['route', 'sound', 'volume'].contains(id);
+    final editing = device && data['panel']?['editor'] == true;
+    if (editing && utf8.encode(draft.text).length > 4096) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Text can be up to 4096 UTF-8 bytes.')));
+      return;
+    }
+    if (sending || !session.request(device ? 16 : event, 3)) return;
     sending = true;
     try {
-      final reply = await phone.invokeMapMethod<String, dynamic>('action', {'id': id, 'revision': data['revision']});
+      final reply = await phone.invokeMapMethod<String, dynamic>('action', {'id': id, 'revision': data['revision'], 'value': value, if (editing) 'draft': draft.text});
       if (mounted && reply != null && reply['revision'] >= data['revision']) setState(() => accept(reply));
     } on PlatformException {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Use native controls to retry.')));
@@ -71,9 +82,27 @@ class _PhoneState extends State<Phone> {
     final classic = IconButton(tooltip: 'Use native controls', onPressed: () => phone.invokeMethod<void>('classic'),
         icon: const Icon(Icons.open_in_new_rounded));
     if (phase == 3 || phase == 5) {
+      final panel = data['panel'] as Map;
+      final volume = panel['volume'] as int;
       return Material(color: canvas, child: ListView(padding: const EdgeInsets.all(8), children: [
+        Text(panel['mode'], style: title),
         Wrap(spacing: 8, children: [action('stop', primary: true), action('disconnect'), classic]),
         Text(data['status'], style: note),
+        if (panel['editor'] == true)
+          TextField(controller: draft, minLines: 2, maxLines: 6, maxLength: 4096,
+            decoration: const InputDecoration(labelText: 'Text to offer')),
+        if (volume >= 0) ...[
+          const Text('Playback volume', style: note),
+          Slider(value: adjusting ?? volume.toDouble(), max: 100,
+            onChanged: (v) => setState(() => adjusting = v),
+            onChangeEnd: (v) async {
+              await send('volume', v.round());
+              if (mounted) setState(() => adjusting = null);
+            }),
+          action('route'), action('sound', primary: true),
+        ],
+        for (final line in panel['lines']) Padding(padding: const EdgeInsets.all(6), child: Text(line)),
+        for (final key in actions.keys) if (key.startsWith('tool')) action(key, primary: key == 'tool0'),
       ]));
     }
     return Scaffold(

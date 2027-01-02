@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'style.dart';
 
 /// Privileged handles remain in the platform host. Every action carries its
 /// displayed revision, including actions invoked from a previously opened menu.
 class Receiver extends StatelessWidget {
-  const Receiver(this.data, this.send, {super.key});
+  const Receiver(this.data, this.send, this.preview, {super.key});
+  final ValueListenable<String?>? preview;
   final Map<String, dynamic> data;
   final void Function(String) send;
 
@@ -37,7 +39,13 @@ class Receiver extends StatelessWidget {
             filterQuality: FilterQuality.none, semanticLabel: 'Scan this code from PocketBridge on Android'))),
         if (data['compare'] != null || (data['manual'] ?? '').isNotEmpty)
           Center(child: Text(data['compare'] ?? data['manual'], style: title)),
-        lineOf('extra'),
+        if (preview != null && data['phase'] == 'live')
+          RepaintBoundary(child: ValueListenableBuilder<String?>(valueListenable: preview!,
+            builder: (context, photo, _) => photo == null ? const SizedBox.shrink() :
+              SizedBox(height: 240, child: Image.memory(base64Decode(photo), fit: BoxFit.contain,
+                gaplessPlayback: true, semanticLabel: 'Camera preview',
+                errorBuilder: (_, __, ___) => const Text('Preview unavailable'))))),
+        lineOf('readings'), lineOf('extra'), lineOf('transfer'),
         if (data['progress'] != null) LinearProgressIndicator(value: (data['progress'] as num).toDouble()),
         for (final key in options.keys)
           DropdownButton<int>(isExpanded: true, hint: Text(key == 'screen_size' ? 'Display size' : 'Bluetooth accessory'),

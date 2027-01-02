@@ -15,6 +15,9 @@ import io.flutter.plugin.common.MethodChannel
 class SessionHost(
     private val activity: MainActivity, private val root: LinearLayout,
     private val status: TextView, private val summary: TextView,
+    private val sensors: LinearLayout, private val playback: LinearLayout,
+    private val volume: SeekBar, private val bluetooth: Switch, private val sound: Button,
+    private val mode: () -> String,
     private val controls: Map<String, Button>, private val phase: () -> String
 ) : DefaultLifecycleObserver {
     private val engine = FlutterEngine(activity)
@@ -28,11 +31,42 @@ class SessionHost(
     private var revision = 0
     private var last: Map<String, Any>? = null
 
+    private var liveButtons = emptyMap<String, Button>()
+    private var draft: EditText? = null
+    private fun panelState(): Map<String, Any> {
+        val commands = linkedMapOf<String, Button>()
+        val lines = mutableListOf<String>()
+        var editor: EditText? = null
+        fun collect(view: View) {
+            if (view.visibility != View.VISIBLE) return
+            when (view) {
+                is Button -> if (view.isEnabled) commands["tool" + commands.size] = view
+                is EditText -> editor = view
+                is TextView -> lines.add(view.text.toString().take(4096))
+                is ViewGroup -> for (index in 0 until view.childCount) collect(view.getChildAt(index))
+            }
+        }
+        val active = phase() == "live"
+        if (active) {
+            collect(sensors)
+            if (playback.visibility == View.VISIBLE) {
+                if (bluetooth.isEnabled) commands["route"] = bluetooth
+                if (sound.isEnabled) commands["sound"] = sound
+            }
+        }
+        if (commands != liveButtons || editor !== draft) revision++
+        liveButtons = commands
+        draft = editor
+        return mapOf("mode" to mode(), "lines" to lines, "editor" to (editor != null),
+            "volume" to if (active && playback.visibility == View.VISIBLE) volume.progress else -1)
+    }
+
     private fun snapshot(): Map<String, Any> {
-        val actions = controls.filter { (id, button) -> (button.visibility == View.VISIBLE || id == "start") && button.isEnabled }
+        val panel = panelState()
+        val actions = (controls + liveButtons).filter { (id, button) -> (button.visibility == View.VISIBLE || id == "start") && button.isEnabled }
             .mapValues { (_, b) -> mapOf("label" to b.text.toString(), "on" to (b as? Switch)?.isChecked) }
         val next = mapOf("phase" to phase(), "status" to status.text.toString(),
-            "summary" to summary.text.toString(), "actions" to actions)
+            "summary" to summary.text.toString(), "actions" to actions, "panel" to panel)
         if (next != last) {
             revision++
             last = next
@@ -45,10 +79,19 @@ class SessionHost(
         val enabled = visible && !fallback
         surface.visibility = if (enabled) View.VISIBLE else View.GONE
         header.forEach { it.visibility = if (enabled) View.GONE else View.VISIBLE }
-        scroll.visibility = if (!enabled || live) View.VISIBLE else View.GONE
+        val nativeSurface = live && mode() in listOf("Gamepad", "Drawing tablet", "Mouse & keyboard",
+            "Keyboard", "Touchpad", "Video call", "Camera", "Document camera")
+        scroll.visibility = if (!enabled || nativeSurface) View.VISIBLE else View.GONE
+        sensors.alpha = if (enabled) 0f else 1f
+        sensors.layoutParams = sensors.layoutParams.apply { height = if (enabled) 0 else -2 }
+        sensors.importantForAccessibility = if (enabled) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         val start = controls.getValue("start")
         if (enabled) start.visibility = View.GONE
-        val height = if (live) (146 * activity.resources.displayMetrics.density).toInt() else -1
+        val height = if (nativeSurface) {
+            val dp = if (mode() == "Document camera") 300 else 180
+            minOf((dp * activity.resources.displayMetrics.density).toInt(), activity.resources.displayMetrics.heightPixels / 2)
+        } else -1
         if (surface.layoutParams.height != height) surface.layoutParams = LinearLayout.LayoutParams(-1, height)
     }
 
@@ -98,11 +141,19 @@ class SessionHost(
                 "action" -> {
                     val id = call.argument<String>("id") ?: ""
                     snapshot()
-                    val button = controls[id]
+                    val button = controls[id] ?: liveButtons[id]
+                    if (id == "volume" && resumed && !fallback && phase() == "live" &&
+                        playback.visibility == View.VISIBLE && call.argument<Int>("revision") == revision) {
+                        volume.progress = (call.argument<Int>("value") ?: volume.progress).coerceIn(0, 100)
+                    }
                     if (resumed && !fallback && call.argument<Int>("revision") == revision &&
                         button != null && button.isEnabled && (button.visibility == View.VISIBLE || id == "start") &&
                         (phase() == "live" || id != "stop") &&
                         (id != "start" || phase() in listOf("pair", "standby"))) {
+                        if (liveButtons.containsKey(id)) {
+                            val value = call.argument<String>("draft")
+                            if (value != null && value.toByteArray().size <= 4096) draft?.setText(value)
+                        }
                         button.performClick()
                     }
                     result.success(snapshot())
