@@ -1,0 +1,60 @@
+{
+  "source": "302295940173533514a757e92307bfa1c775da6cc46afc8bf0aedc65021c9ce3",
+  "jobs": [
+    {
+      "id": 53246473405,
+      "file": "usb-test.yml",
+      "revision": "ec5b42f9b3a4f7456abab01cfbb4dba36e6360b64a77298bc739d35b754ffff0",
+      "artifacts": [
+        {
+          "id": 18443764769,
+          "name": "PocketBridge-Linux-AV-preview",
+          "digest": "sha256:78b4c404f0a22811465e47aa3930fba9357ed9471aedaec46ff4ba39cddec0e7",
+          "files": [
+            "LINUX-NOTICES.txt",
+            "PocketBridge-USB-test-android.apk",
+            "PocketBridge-USB-test-linux-x86_64.deb",
+            "SHA256SUMS",
+            "TEST-MANIFEST.json"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 53246473475,
+      "file": "linux-desktop.yml",
+      "revision": "ec5b42f9b3a4f7456abab01cfbb4dba36e6360b64a77298bc739d35b754ffff0",
+      "artifacts": []
+    },
+    {
+      "id": 53246473425,
+      "file": "check.yml",
+      "revision": "ec5b42f9b3a4f7456abab01cfbb4dba36e6360b64a77298bc739d35b754ffff0",
+      "artifacts": []
+    },
+    {
+      "id": 53247429213,
+      "file": "linux-arm.yml",
+      "revision": "302295940173533514a757e92307bfa1c775da6cc46afc8bf0aedc65021c9ce3",
+      "artifacts": [
+        {
+          "id": 18444892300,
+          "name": "linux-arm64",
+          "digest": "sha256:b754a61540e31e172bd6e3a8c4712954738efa792b0acf570b5d65a88d48fd06",
+          "files": [
+            "PocketBridge-0.5.1-alpha-linux-arm64.AppImage",
+            "PocketBridge-0.5.1-alpha-linux-arm64.deb",
+            "LINUX-ARM64-NOTICES.txt"
+          ]
+        }
+      ]
+    }
+  ],
+  "expected": [
+    "LINUX-NOTICES.txt",
+    "LINUX-ARM64-NOTICES.txt",
+    "PocketBridge-0.5.1-alpha-android.apk",
+    "PocketBridge-0.5.1-alpha-linux-x86_64.deb",
+    "PocketBridge-0.5.1-alpha-linux-arm64.deb"
+  ]
+}

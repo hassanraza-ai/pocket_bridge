@@ -5,11 +5,14 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import zipfile
 
 REPO = "hassanraza-ai/pocket_bridge"
 LOGIN = REPO.split("/")[0]
-VERSION = "0.5.0-alpha"
+PATCH = sys.argv[1:] == ["--android-linux-051"]
+VERSION = "0.5.1-alpha" if PATCH else "0.5.0-alpha"
+CONFIG = "approved-0.5.1.json" if PATCH else "approved-0.5.json"
 ROOT = Path("packages")
 PROJECT = "https://github.com/" + REPO
 PREFIX = "PocketBridge-" + VERSION + "-"
@@ -66,6 +69,8 @@ def collect(artifact, files, revision, run):
     for name, data in content.items():
         if name in ("TEST-MANIFEST.json", "SHA256SUMS"):
             continue
+        if PATCH and name == PREFIX + "linux-arm64.AppImage":
+            continue  # Only the APK, DEBs and their notices were approved.
         target = PAIR.get(name, name)
         check(data and Path(target).name == target and not (ROOT / target).exists(), "Unsafe or duplicate package")
         (ROOT / target).write_bytes(data)
@@ -73,7 +78,7 @@ def collect(artifact, files, revision, run):
 
 
 def assemble():
-    config = json.loads(Path("distribution/approved-0.5.json").read_text())
+    config = json.loads((Path("distribution") / CONFIG).read_text())
     commit(os.environ["GITHUB_SHA"])
     commit(config["source"])
     ROOT.mkdir()
@@ -90,6 +95,9 @@ def assemble():
             collect(artifact, artifact["files"], job["revision"], job["id"])
     files = {f.name: {"sha256": sha(f.read_bytes()), "bytes": f.stat().st_size} for f in sorted(ROOT.iterdir())}
     check(sorted(files) == sorted(config["expected"]), "Incomplete package set")
+    if PATCH:
+        check(set(files) == {*PAIR.values(), PREFIX + "linux-arm64.deb",
+                             "LINUX-NOTICES.txt", "LINUX-ARM64-NOTICES.txt"}, "Unexpected patch payload")
     record = dict(version=VERSION, revision=config["source"], packages=files,
                   builds=[dict(revision=j["revision"], url=f"{PROJECT}/actions/runs/{j['id']}") for j in config["jobs"]],
                   android="Temporary debug key. A fresh installation may be required.",
