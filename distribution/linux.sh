@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-base=PocketBridge-0.1.0-alpha-linux-x86_64
+base=PocketBridge-0.5.0-alpha-linux-x86_64
 if [[ "${PB_USB_TEST:-}" == 1 ]]; then base=PocketBridge-USB-test-linux-x86_64; fi
 root=work/AppDir
 mkdir -p "$root"/usr/{bin,lib,share/applications,share/icons/hicolor/scalable/apps}
@@ -21,7 +21,7 @@ cp -a "$root/usr" work/deb/
 cat > work/deb/DEBIAN/control <<'EOF'
 Package: pocketbridge
 Architecture: amd64
-Version: 0.1.0~alpha1
+Version: 0.5.0~alpha1
 Maintainer: PocketBridge (github.com/hassanraza-ai/pocket_bridge)
 Section: video
 Priority: optional
@@ -31,7 +31,7 @@ Description: Use phone peripherals on a computer over a trusted local connection
  Experimental receiver with a local browser dashboard.
 EOF
 if [[ "${PB_USB_TEST:-}" == 1 ]]; then
-  sed -i 's/^Package: pocketbridge$/Package: pocketbridge-usb-test/;s/^Version:.*/Version: 0.2.0~av1/;s/^Recommends:.*/Conflicts: pocketbridge\nRecommends: pulseaudio-utils\nSuggests: v4l2loopback-dkms/' work/deb/DEBIAN/control
+  sed -i 's/^Package: pocketbridge$/Package: pocketbridge-usb-test/;s/^Version:.*/Version: 0.5.0~alpha1/;s/^Recommends:.*/Conflicts: pocketbridge\nRecommends: pulseaudio-utils\nSuggests: v4l2loopback-dkms/' work/deb/DEBIAN/control
   bash distribution/install-desktop.sh
 fi
 dpkg-deb --root-owner-group -Zxz --build work/deb "packages/$base.deb"

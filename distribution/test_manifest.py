@@ -25,7 +25,7 @@ def create(directory, revision, run):
         "revision": revision, "workflow": f"{project}/actions/runs/{run}",
         "packages": items,
         "linuxBuildEnvironment": {d.name: d.version for d in metadata.distributions() if d.name},
-        "distribution": "Temporary test artifacts only. Physical acceptance and release approval pending.",
+        "distribution": "Test packages. Physical acceptance pending. Check GitHub Releases for approved public versions.",
         "android": "Development package with a temporary debug signing key.",
         "rollback": f"{project}/blob/{revision}/SUPPORT.md",
     }

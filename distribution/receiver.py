@@ -18,7 +18,7 @@ def addresses():
 
 
 def interactive():
-    print("PocketBridge  USB preview  |  Android quick start\n")
+    print("PocketBridge 0.5.0-alpha  |  Local device sharing\n")
     if sys.platform.startswith("linux"):
         print("  T. Automatic USB tethering  |  Android internet + peripherals. No debugging.")
     print("  U. Direct USB cable  |  Requires adb and USB debugging on a trusted PC.")
@@ -55,7 +55,7 @@ def interactive():
     if sys.platform.startswith("linux"):
         if input("Create a Pulse-compatible microphone? [y/N] ").strip().lower() == "y":
             args.append("--mic")
-    print("Scan the dashboard QR in PocketBridge for Android. Keep this window open.")
+    print("Scan the dashboard QR and enter its separate pairing code. Keep this window open.")
     sys.argv[1:] = args
     cli()
 

@@ -59,6 +59,11 @@ jobs:
       - name: Collect tested binaries only
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk packages/PocketBridge-USB-test-android.apk
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          "$bt/apksigner" verify --verbose packages/*.apk
+          "$bt/aapt" dump badging packages/*.apk > "$RUNNER_TEMP/package-info"
+          grep -F "package: name='ai.hassanraza.pocketbridge.dev' versionCode='3' versionName='0.5.0-alpha-usb-test'" "$RUNNER_TEMP/package-info"
+          test "$(dpkg-deb -f packages/*.deb Version)" = '0.5.0~alpha1'
           python distribution/test_manifest.py "$GITHUB_SHA" "$GITHUB_RUN_ID"
           cp work/THIRD-PARTY.txt packages/LINUX-NOTICES.txt
           cd packages

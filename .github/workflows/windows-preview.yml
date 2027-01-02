@@ -55,3 +55,15 @@ jobs:
           $process = Start-Process -FilePath "$install\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
           if ($process.ExitCode -or (Test-Path "$install\PocketBridge.exe") -or !(Test-Path $marker)) { throw 'Uninstall failed' }
           Write-Output 'Removed app and preserved user file'
+      - name: Collect verified Windows x64 builds
+        shell: pwsh
+        run: |
+          Copy-Item dist/PocketBridge.exe packages/PocketBridge-0.5.0-alpha-windows-x64.exe
+          Copy-Item work/THIRD-PARTY.txt packages/WINDOWS-NOTICES.txt
+          Get-FileHash packages/* -Algorithm SHA256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64
+          path: packages/
+          if-no-files-found: error
+          compression-level: 0

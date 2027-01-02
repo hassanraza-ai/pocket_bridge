@@ -1,0 +1,78 @@
+name: Apple development builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/apple-preview.yml', 'distribution/freeze.py', 'ios/project.yml']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Package and check the terminal receiver
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "$ARCH"
+          python -m pip install -r requirements-camera.txt "pyinstaller>=6.15,<7" "pynput>=1.7.7,<2" "sounddevice>=0.5,<1"
+          python -m pip check
+          python -m unittest
+          python distribution/freeze.py
+          archive="PocketBridge-0.5.0-alpha-macos-$ARCH.tar.gz"
+          COPYFILE_DISABLE=1 tar -C dist -czf "$archive" PocketBridge
+          mkdir extracted
+          tar -xzf "$archive" -C extracted
+          lipo -verify_arch "$ARCH" extracted/PocketBridge/PocketBridge
+          PYTHONPATH=. python distribution/check_bundle.py extracted/PocketBridge/PocketBridge
+          shasum -a 256 "$archive"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ matrix.arch }}
+          path: PocketBridge-*.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build local iOS simulator app and check device compilation without signing
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          cat PocketBridge/Wire.swift Tests/Protocol.swift | swift -
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          xcodebuild -quiet -project PocketBridge.xcodeproj -scheme PocketBridge -configuration Release -derivedDataPath build -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -quiet -project PocketBridge.xcodeproj -scheme PocketBridge -configuration Release -derivedDataPath build -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
+          app=build/Build/Products/Release-iphonesimulator/PocketBridge.app
+          test -x "$app/PocketBridge"
+          lipo -verify_arch arm64 "$app/PocketBridge"
+          plutil -lint "$app/Info.plist"
+          ditto -c -k --keepParent "$app" PocketBridge-0.5.0-alpha-ios-simulator-arm64.zip
+          unzip -tq PocketBridge-*.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios-simulator
+          path: ios/PocketBridge-*.zip
+          compression-level: 0
+          if-no-files-found: error

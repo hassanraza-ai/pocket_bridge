@@ -9,7 +9,7 @@ out = Path("work")
 out.mkdir(exist_ok=True)
 notices = out / "THIRD-PARTY.txt"
 with notices.open("w", encoding="utf-8") as stream:
-    print("PocketBridge 0.1.0-alpha | Desktop build environment", file=stream)
+    print("PocketBridge 0.5.0-alpha | Desktop build environment", file=stream)
     print("This inventory includes build tools and optional components.", file=stream)
     for dist in sorted(metadata.distributions(), key=lambda d: d.name.lower()):
         print("\n", dist.name, dist.version, file=stream)
@@ -31,6 +31,9 @@ cmd = [
 if windows:
     cmd.extend(["--collect-all", "_sounddevice_data", "--hidden-import", "pynput.mouse._win32",
                 "--hidden-import", "pynput.keyboard._win32"])
+elif sys.platform == "darwin":
+    cmd.extend(["--collect-all", "_sounddevice_data", "--hidden-import", "pynput.mouse._darwin",
+                "--hidden-import", "pynput.keyboard._darwin"])
 else:
     cmd.extend(["--hidden-import", "pynput.mouse._xorg", "--hidden-import", "pynput.keyboard._xorg",
                 "--hidden-import", "evdev"])

@@ -65,7 +65,7 @@ jobs:
           $env:PYTHONPATH = $PWD.Path
           python distribution/check_bundle.py dist/PocketBridge.exe
           if ($LASTEXITCODE) { throw 'Portable test failed' }
-          Copy-Item dist/PocketBridge.exe packages/PocketBridge-0.1.0-alpha-windows-x64.exe
+          Copy-Item dist/PocketBridge.exe packages/PocketBridge-0.5.0-alpha-windows-x64.exe
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" distribution/PocketBridge.iss
           if ($LASTEXITCODE) { throw 'Inno Setup failed' }
           $install = Join-Path $env:RUNNER_TEMP 'PBTest'

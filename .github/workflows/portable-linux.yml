@@ -1,0 +1,34 @@
+name: Portable Linux
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/portable-linux.yml', 'distribution/linux.sh', 'distribution/freeze.py']
+permissions:
+  contents: read
+jobs:
+  appimage:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends squashfs-tools
+          python -m pip install -r requirements-camera.txt "pyinstaller>=6.15,<7" "pynput>=1.7.7,<2" "evdev>=1.7,<2"
+          python -m pip check
+          mkdir packages
+          python distribution/freeze.py
+          bash distribution/linux.sh
+          sha256sum packages/*.AppImage
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-appimage
+          path: packages/*.AppImage
+          if-no-files-found: error
+          compression-level: 0
