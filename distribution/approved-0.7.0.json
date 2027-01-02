@@ -1,0 +1,22 @@
+{
+  "version": "0.7.0-alpha",
+  "source": "6a91a2ab6491374d29daa385741128462c01c1da09f7d23b77d954b0da84cd97",
+  "run": 53305178217,
+  "archives": [
+    {
+      "name": "PocketBridge-Studio-android",
+      "id": 18469282698,
+      "sha256": "5ac4623aa81528c4a852a37e07f4659b2267164c53a7369251fd1de3f1d9803a"
+    },
+    {
+      "name": "PocketBridge-Studio-linux",
+      "id": 18468881572,
+      "sha256": "83cf6c64edba6208307e9b3bb4347538bcbb4e80040acf040b96667c141f1805"
+    },
+    {
+      "name": "PocketBridge-Studio-linux-arm64",
+      "id": 18468567316,
+      "sha256": "310b199ad2fa3eb8d80b79ab41dcd1a91e86f815db0a5310579b3bde8ab986b8"
+    }
+  ]
+}
