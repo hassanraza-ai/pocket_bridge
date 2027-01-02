@@ -104,7 +104,7 @@ class Controls:
 
 def main():
     if os.geteuid() == 0 or not (UI / "panel.py").is_file():
-        raise SystemExit("Install PocketBridge 0.5.2 Linux DEB. Launch Studio as the desktop user.")
+        raise SystemExit("Launch PocketBridge as the desktop user. Reinstall the Studio DEB if files are missing.")
     sys.path.insert(0, str(UI))
     import panel
 
@@ -199,7 +199,7 @@ def main():
             return False
 
     receiver = panel.Receiver
-    panel.Receiver = lambda _command: receiver([str(HERE / "receiver/PocketBridge")])
+    panel.Receiver = lambda _command: receiver([str(UI.parent / "PocketBridge")])
     panel.Window = Host
     return panel.main()
 

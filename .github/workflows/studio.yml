@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [linux, android]
-    runs-on: ubuntu-22.04
+        platform: [linux, linux-arm64, android]
+    runs-on: ${{ matrix.platform == 'linux-arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
@@ -52,7 +52,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Test and package the Rust-backed receiver
-        if: matrix.platform == 'linux'
+        if: matrix.platform != 'android'
         run: |
           mkdir "$RUNNER_TEMP/receiver"
           git archive HEAD | tar -x -C "$RUNNER_TEMP/receiver"
@@ -63,23 +63,21 @@ jobs:
           python distribution/freeze.py
           cp libpocket_core.so dist/PocketBridge/
           cp work/THIRD-PARTY.txt dist/PocketBridge/
-      - name: Run Linux preview with installed GTK adapter
-        if: matrix.platform == 'linux'
+      - name: Build and clean-install standalone Studio DEB
+        if: matrix.platform != 'android'
         run: |
-          curl -fsSL https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.2-alpha/PocketBridge-0.5.2-alpha-linux-x86_64.deb -o /tmp/pocket.deb
-          echo 'edf0fc123b8f497652521b606104fca77a7596d18a16e475272b4076788893d4  /tmp/pocket.deb' | sha256sum -c -
-          sudo apt-get install -y --no-install-recommends /tmp/pocket.deb
           cd "$APP"
           flutter build linux --release
-          cd build/linux/x64/release/bundle
-          cp "$GITHUB_WORKSPACE/studio/core/target/release/libpocket_core.so" lib/
-          cp "$GITHUB_WORKSPACE/studio/linux_host.py" .
-          cp -a "$RUNNER_TEMP/receiver/dist/PocketBridge" receiver
-          printf '%s\n' '#!/bin/sh' 'exec /usr/bin/python3 -I "$(dirname "$(realpath "$0")")/linux_host.py"' > studio
-          chmod +x studio
-          xvfb-run -a dbus-run-session -- bash "$GITHUB_WORKSPACE/studio/qa/linux.sh"
+          bundle=$(realpath build/linux/*/release/bundle)
+          cp "$GITHUB_WORKSPACE/studio/core/target/release/libpocket_core.so" "$bundle/lib/"
           mkdir "$GITHUB_WORKSPACE/output"
-          tar -czf "$GITHUB_WORKSPACE/output/PocketBridge-Studio-linux-x86_64.tar.gz" .
+          cd "$RUNNER_TEMP/receiver"
+          bash studio/package.sh "$bundle" "$GITHUB_WORKSPACE/output"
+          if [ "$(dpkg --print-architecture)" = arm64 ]; then
+            cp work/THIRD-PARTY.txt "$GITHUB_WORKSPACE/output/LINUX-ARM64-NOTICES.txt"
+          else
+            cp work/THIRD-PARTY.txt "$GITHUB_WORKSPACE/output/LINUX-NOTICES.txt"
+          fi
       - name: Build isolated Android preview
         if: matrix.platform == 'android'
         run: |
@@ -105,11 +103,11 @@ jobs:
           cd "$APP"
           flutter build apk --release
           mkdir "$GITHUB_WORKSPACE/output"
-          apk="$GITHUB_WORKSPACE/output/PocketBridge-Studio-android.apk"
+          apk="$GITHUB_WORKSPACE/output/PocketBridge-0.6.0-alpha-android.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='ai.hassanraza.pocketbridge.studio'" "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='ai.hassanraza.pocketbridge.studio' versionCode='6' versionName='0.6.0-alpha-studio'" "$RUNNER_TEMP/badging.txt"
           for abi in arm64-v8a x86_64 armeabi-v7a; do
             unzip -tq "$apk" "lib/$abi/libpocket_core.so" "lib/$abi/libapp.so" "lib/$abi/libflutter.so"
           done
@@ -125,7 +123,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
           script: |
-            python3 studio/qa/android.py output/PocketBridge-Studio-android.apk
+            python3 studio/qa/android.py output/PocketBridge-0.6.0-alpha-android.apk
             python3 studio/qa/session.py "$RUNNER_TEMP/receiver"
       - name: Require the full widget suite before keeping a build
         if: steps.widgets.outcome != 'success'

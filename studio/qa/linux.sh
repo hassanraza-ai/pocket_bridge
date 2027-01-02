@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 export LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11
-./studio > "$RUNNER_TEMP/dashboard.log" 2>&1 &
+/usr/bin/pocketbridge-desktop > "$RUNNER_TEMP/dashboard.log" 2>&1 &
 host=$!
 trap 'kill "$host" 2>/dev/null || true' EXIT
 for i in {1..40}; do
