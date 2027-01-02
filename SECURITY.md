@@ -19,13 +19,17 @@ The desktop runs without root privileges. The installed DEB provides a root-owne
 
 ### Mouse and keyboard
 
-Typing and dragging require matching development apps. **Allow keyboard** lets the phone type in any focused application, including a terminal. **Allow mouse and keyboard** also lets it click controls. An approved phone could execute commands with your privileges. Approve only a device you control. Keep sensitive windows closed and never type credentials through this preview. **Stop sharing** revokes the session. A fresh pairing or reconnect needs fresh approval.
+Typing and dragging require matching development apps. **Allow keyboard** lets the phone type in any focused application, including a terminal. **Allow mouse and keyboard** also lets it click controls. An approved phone could execute commands with your privileges. Approve only a device you control. Keep sensitive windows closed and never type credentials through this preview. **Stop sharing** pauses control. **Disconnect** revokes all input grants. A fresh pairing or reconnect needs fresh approval.
 
 The GTK app grants typing using a one-use request on its private receiver channel. A touchpad grant alone cannot authorize a keystroke. The receiver checks text length and key operations, releases modifiers and times out held drags. The phone waits for acknowledgement without resending text. The input mode keeps no keystroke log and does not use the clipboard. The Android keyboard and target PC application may independently store input.
 
 ### Native speaker and controls
 
-[Linux peripheral sessions](PERIPHERALS.md) need a fresh approval in the native window. Phone speaker receives whatever is routed to its output, even when muted on Android. Input control can interact with unrelated programs. Press **Stop sharing** to revoke the session. Neither permission survives reconnect. The driver installer does not grant access to /dev/uinput.
+[Linux peripheral sessions](PERIPHERALS.md) remember each explicitly approved input mode only on the same connection. Phone speaker receives whatever is routed to its output, even when muted on Android. Input control can interact with unrelated programs. Use **Forget control approvals** while idle, or disconnect to revoke all remembered control grants. These do not survive reconnect. Portal and helper-backed controllers may remain open in a neutral state while idle. The controller helper creates only the selected device and drops administrator privileges before reading reports. It does not grant ongoing access to /dev/uinput.
+
+### Background sessions
+
+Opting into background mode can keep the mic, camera or selected sensors active after leaving the phone screen. The [Android foreground service](https://developer.android.com/develop/background-work/services/fgs/service-types) uses the selected service types, starts while the app is visible and offers a notification action to disconnect. On Linux, closing a connected window can minimize it. Use Disconnect or Quit to stop sharing.
 
 ### Sensor and pairing choices
 

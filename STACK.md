@@ -4,7 +4,7 @@
 
 I recommend **Flutter for the product UI, Rust for the connection core, and platform code for devices**. Start with the Linux desktop as a pilot and keep shipping the working Kotlin and GTK apps during the transition. This is a proposed architecture. The current test build still uses Kotlin, Python and GTK.
 
-A single experience matters most where people switch devices. A phone and PC should agree on who is connected, what is live, what needs consent, and how to stop. Keep these as separate states. A paired phone can have zero active devices. No input grant should survive a tool switch.
+A single experience matters most where people switch devices. A phone and PC should agree on who is connected, what is live, what needs consent, and how to stop. Keep these as separate states. A paired phone can have zero active devices. Only the same connection may reuse a previously approved input mode.
 
 | Layer | Choice | Responsibility |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ Rust is worth introducing for a shared protocol, bounded buffers and predictable
 
 ## Delivery sequence
 
-1. **Stabilize tool switching.** A single local connection survives Stop sharing. Revoke all old capabilities before acknowledging idle. Test delayed approvals, lost responses, unplugging, phone or PC locking and expired sessions.
+1. **Stabilize tool switching.** A single local connection survives Stop sharing. Stop all input before acknowledging idle and clear saved grants on disconnect. Test delayed approvals, lost responses, unplugging, phone or PC locking and expired sessions.
 2. **Prototype the desktop UI.** Start with one Linux window connected to the current private receiver channel. Show connected phone, connection type and active devices at the top. Give each pending device a clear Allow and Decline action. Show a microphone meter in mic-only mode and preview plus actual output fps for a call. Include a visible Disconnect button.
 3. **Extract the core incrementally.** Build a Rust library behind a versioned interface and replay synthetic protocol traces against it. Migrate session state before media. Keep an immediate fallback to the existing receiver until disconnect and consent behavior match.
 4. **Measure media before changing codecs.** Compare the existing JPEG and PCM path with a prototype using hardware video encoding and [WebRTC](https://webrtc.org/) with Opus. Keep discovery and connections local. Measure end-to-end capture latency, input delay, audio gaps, actual website fps, battery use, heat and dropped frames while tethering carries an internet download. Do not send raw frame buffers over the UI bridge.

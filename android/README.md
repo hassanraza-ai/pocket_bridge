@@ -1,10 +1,10 @@
 # PocketBridge Android source
 
-Experimental foreground sender for Android 8 and newer. Kotlin, CameraX, AudioRecord, SensorManager and a pinned OkHttp WebSocket. See [alpha APK and setup](../docs/README.md).
+Experimental sender for Android 8 and newer. Kotlin, CameraX, AudioRecord, SensorManager and a pinned OkHttp WebSocket. See [alpha APK and setup](../docs/README.md).
 
-For the current [matched Android and Linux preview](../PROGRESS.md), start with the [native desktop guide](../DESKTOP.md). It covers the single-scan QR, explicit approval, radio access, desk view, Sway display, selected transfers, narrow remote modes and optional private Wi-Fi. Use the matching test APK and DEB together. Use v0.5.1-alpha.
+For the current [matched Android and Linux preview](../PROGRESS.md), start with the [native desktop guide](../DESKTOP.md). It covers the single-scan QR, explicit approval, radio access, desk view, Sway display, selected transfers, narrow remote modes and optional private Wi-Fi. Use the matching test APK and DEB together. Use v0.5.2-alpha.
 
-The 0.5.1-alpha test pair adds [tool switching](../DESKTOP.md#switch-tools-without-scanning-again). Stop sharing on the phone to release devices while keeping the connection. Disconnect ends it. The connected picker can stay idle for 30 minutes in the foreground.
+The 0.5.2-alpha test pair adds [tool switching](../DESKTOP.md#switch-tools-without-scanning-again). Stop sharing on the phone to release devices while keeping the connection. Disconnect ends it. The connected picker can stay idle for 30 minutes. [Background sharing](../DESKTOP.md#keep-sharing-in-the-background) uses an opt-in foreground notification.
 
 ## Development checks
 
@@ -23,7 +23,7 @@ Follow the [USB guide](../USB.md) and use the matching test receiver. A dedicate
 1. Run the desktop receiver with `python bridge.py --bind 192.168.42.10 --ephemeral --open-dashboard`, replacing the address with the computer's private IPv4 address. Alternatively supply a certificate with a matching IP subject alternative name. A private CA does not have to be installed on Android for this client.
 2. Scan the QR directly from the local dashboard on a computer you trust. Never scan a forwarded image. The scanner uses the camera locally. It does not enable camera streaming.
 3. Check the computer address, select devices and tap Start sharing. Compare the six digits and approve on Linux. Only manual mode and older receivers require a typed code. Android permissions are requested for selected capture features. The computer receives no media until pairing succeeds.
-4. Keep the app visible. Stop on either device, lock the phone or leave the app to end sharing. A new manual pairing needs a fresh code.
+4. Start while visible. With background mode enabled, use the notification or **Disconnect** to stop sharing. A new manual pairing needs a fresh code.
 
 The QR encodes `https://<private IPv4>:8443/#pb1=<lowercase SHA-256 of leaf certificate DER>`. Network mode accepts only RFC 1918 addresses. The client verifies the scanned leaf fingerprint, date and hostname. Redirects and system proxies are disabled for this connection. The scan is trusted only in memory. Rescan after certificate rotation or process restart. No long-term pairing credential is stored.
 

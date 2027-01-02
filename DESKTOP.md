@@ -1,6 +1,6 @@
 # PocketBridge for Linux · Desktop preview
 
-Use an Android camera and microphone in a Linux call while the same USB cable carries internet. The native window supports pairing, preview, system output, reconnect and driver setup. The command-line receiver and browser dashboard remain available separately. **This is a test build.** Use v0.5.1-alpha for the native window.
+Use an Android camera and microphone in a Linux call while the same USB cable carries internet. The native window supports pairing, preview, system output, reconnect and driver setup. The command-line receiver and browser dashboard remain available separately. **This is a test build.** Use v0.5.2-alpha for the native window.
 
 ## Install the matched pair
 
@@ -9,7 +9,7 @@ Use an Android camera and microphone in a Linux call while the same USB cable ca
 
    ```sh
    sha256sum -c --ignore-missing SHA256SUMS
-   sudo apt install ./PocketBridge-0.5.1-alpha-linux-x86_64.deb
+   sudo apt install ./PocketBridge-0.5.2-alpha-linux-x86_64.deb
    ```
 
    To keep an existing installation in place, [extract the DEB and run the CLI](LINUX_AV.md) instead. The administrator helper is available only from the installed package.
@@ -27,20 +27,20 @@ Choose **Set up devices**. The window explains missing packages and offers **Pre
 
 ## Join a call
 
-1. Connect a data cable and enable **USB tethering** in Android settings. Keep the app visible on the phone. USB debugging and ADB are unnecessary. Confirm Linux can browse. `ip route get 1.1.1.1` identifies the interface Linux would use.
+1. Connect a data cable and enable **USB tethering** in Android settings. Keep the app visible for pairing. USB debugging and ADB are unnecessary. Confirm Linux can browse. `ip route get 1.1.1.1` identifies the interface Linux would use.
 2. Scan the QR **in the native window**. Keep the QR private. If an older app cannot read it, select **Use manual code**, scan again and enter all four groups. **Reconnect to this PC automatically** is optional and should be used only on a personal PC.
 3. Turn on **Camera** and **Microphone** on Android. Leave HD enabled for 720p. Tap **Start sharing**, grant Android permissions, compare both six-digit numbers and approve on Linux only if they match. There is no number to type in one-scan mode. If the request expires, scan again. Mouse and keyboard access requires a separate desktop approval.
-4. Grant camera and microphone access to your call site and select **PocketBridge** for both inputs. If the app listed devices before sharing started, reopen its device menu. Keep desktop playback on headphones or speakers. Choose **Stop sharing** to release the outputs. Closing the desktop app also shuts down its receiver.
+4. Grant camera and microphone access to your call site and select **PocketBridge** for both inputs. If the app listed devices before sharing started, reopen its device menu. Keep desktop playback on headphones or speakers. Choose **Stop sharing** to release the outputs. Use **Quit** to exit the desktop app.
 
 The camera counter measures writes to the virtual device. The desktop preview refreshes at up to eight frames per second to reduce CPU work. The separate call stream targets 30 fps. The microphone meter measures incoming audio. Approximately 50 blocks/s means the receiver is writing 20 ms blocks. The [optional Chrome check](LINUX_AV.md#optional-website-check-on-the-pc) measures what a website actually receives.
 
 ## Switch tools without scanning again
 
-Use the matching **0.5.1-alpha test APK and Linux DEB** for this flow. The older 0.5.0-alpha pair predates this change. Keep the Android app visible.
+Use the matching **0.5.2-alpha test APK and Linux DEB** for this flow. The older 0.5.0-alpha pair predates this change. Start sharing while the Android app is visible.
 
 1. Scan the native Linux QR, select a tool and tap **Start sharing**. Compare the six digits and approve the phone.
 2. For **Touchpad** or **Mouse & keyboard**, approve the separate control request on Linux. Some desktops then show a system dialog. Wait for the enabled message before trying the pad.
-3. Tap **Stop sharing** on Android. The PC releases the current devices, including any input permission. The phone shows **Still connected** and clears your previous selection.
+3. Tap **Stop sharing** on Android. The PC stops accepting input and releases held keys, buttons and pen contact. It remembers approved controls until disconnect. The phone shows **Still connected** and clears your previous selection.
 4. Choose **Gamepad**, **Microphone only** or another combination, then tap **Start sharing**. There is no new scan or number comparison. Grant new control permissions on Linux if requested.
 
 | Shortcut | Selected on Android |
@@ -54,7 +54,21 @@ Use the matching **0.5.1-alpha test APK and Linux DEB** for this flow. The older
 
 Switches below the shortcuts let you build other combinations. The standalone tools run separately. Selecting a shortcut does not start capture.
 
-The connected picker expires after **30 idle minutes**. Active sharing has no 30-minute cutoff. **Disconnect** on Android or **Stop and disconnect** on Linux ends the connection. Leaving the app, a detected desktop lock or losing the network can also end it. A saved USB pairing can reconnect in standby. The browser dashboard and older versions retain their previous behavior.
+The connected picker expires after **30 idle minutes**. Active sharing has no 30-minute cutoff. **Disconnect** on Android or **Stop and disconnect** on Linux ends the connection. Leaving the app with background mode off, a detected desktop lock or losing the network can also end it. A saved USB pairing can reconnect in standby. The browser dashboard and older versions retain their previous behavior.
+
+## Keep sharing in the background
+
+On Android turn on **Keep sharing in background** before you start. Allow notifications, choose your devices and start sharing while the phone app is visible. Use Home or Back to minimize it. The notification lists active devices. Tap to reopen or choose **Disconnect** to end the connection. This setting is optional and saved locally. Without it, leaving the app ends sharing.
+
+Simple camera, microphone and call sessions can continue while the foreground service is running, even if Android recreates the activity. Keep interactive tools in Recents. Force stop, OS restrictions, a lost connection or another app taking the mic or camera can interrupt a session. Do not rely on a screen lock to end capture. Disconnect explicitly.
+
+On Linux, **Keep running on close** minimizes the connected window. Reopen PocketBridge from your taskbar or app menu. **Quit** exits the receiver. Clear the checkbox to make closing the window exit. A detected desktop lock or suspend still ends the session.
+
+## Control approvals
+
+Choose **Allow** once on Linux for each input mode. You can return to that same tool without approving again on this connection. A different tool like **Drawing tablet** needs its own first approval. When Android is at the connected picker, use **Forget control approvals** on Linux to clear all remembered input decisions. Disconnecting also clears them, even for a remembered phone.
+
+For drawing tablet and gamepad, confirm the Linux system prompt if shown. The DEB can create the selected controller without giving your user account unrestricted input access. See [controller setup](PERIPHERALS.md).
 
 ## Use the phone as a remote
 
@@ -104,7 +118,7 @@ Choose **Slide remote** or **Media remote** on the phone. Approve only the reque
 
 ## Desk view
 
-While sharing camera or microphone, tap **Show desk view** on Android. The display shows time, local battery and charging state, connection type and recent Linux output rates. Microphone blocks are 20 ms each. A delayed reading means no recent desktop report. These counters measure device writes. Use the browser probe to check capture. **Hide desk view** leaves the call running. Stop sharing to end the call devices. Keep the app in the foreground.
+While sharing camera or microphone, tap **Show desk view** on Android. The display shows time, local battery and charging state, connection type and recent Linux output rates. Microphone blocks are 20 ms each. A delayed reading means no recent desktop report. These counters measure device writes. Use the browser probe to check capture. **Hide desk view** leaves the call running. Stop sharing to end the call devices. Keep the app visible or enable background sharing.
 
 ## Call diagnostics
 

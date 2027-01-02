@@ -4,7 +4,7 @@ Use a phone's camera, microphone and motion sensors on a computer over an existi
 
 | Component | Current scope |
 |---|---|
-| Phone | Foreground Android and iPhone apps or an HTTPS tab targeting Android Chrome and iOS Safari. Browser support and permissions determine available features. |
+| Phone | Android and iPhone apps or an HTTPS tab targeting Android Chrome and iOS Safari. Browser support and permissions determine available features. |
 | Desktop | Native Linux GTK app and local dashboard targeting Linux, Windows and macOS. Shows video, microphone peak and six motion axes. |
 | Virtual webcam | Optional [pyvirtualcam](https://github.com/letmaik/pyvirtualcam) adapter. Requires an installed backend. |
 | Virtual microphone | Optional Linux adapter using pactl and pacat via PulseAudio or pipewire-pulse. Optional stereo playback into a preinstalled virtual cable on Windows or macOS. |
@@ -15,30 +15,30 @@ Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting
 
 [Development plan](PLAN.md) · [Product priorities](PRODUCT.md) · [Use Android as a mouse and keyboard](PERIPHERALS.md#mouse-and-keyboard)
 
-**Android and Linux DEB · v0.5.1-alpha** · [Switch tools after one scan](DESKTOP.md#switch-tools-without-scanning-again) · [Input approval help](PERIPHERALS.md#if-the-phone-still-asks-for-approval) · [Recommended cross-platform stack](STACK.md)
+**Android and Linux DEB · v0.5.2-alpha** · [Switch tools after one scan](DESKTOP.md#switch-tools-without-scanning-again) · [Input approval help](PERIPHERALS.md#if-the-phone-still-asks-for-approval) · [Recommended cross-platform stack](STACK.md)
 
 ## [Download PocketBridge](https://hassanraza-ai.github.io/pocket_bridge/)
 
 | Platform | Download | Pairing |
 |---|---|---|
-| Android 8+ | [APK](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.1-alpha/PocketBridge-0.5.1-alpha-android.apk) | Foreground phone app |
-| Linux x86-64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.1-alpha/PocketBridge-0.5.1-alpha-linux-x86_64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-x86_64.AppImage) | One scan in GTK, manual in dashboard |
-| Linux ARM64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.1-alpha/PocketBridge-0.5.1-alpha-linux-arm64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-arm64.AppImage) | One scan in GTK, manual in dashboard |
+| Android 8+ | [APK](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.2-alpha/PocketBridge-0.5.2-alpha-android.apk) | Optional background sharing |
+| Linux x86-64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.2-alpha/PocketBridge-0.5.2-alpha-linux-x86_64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-x86_64.AppImage) | One scan in GTK, manual in dashboard |
+| Linux ARM64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.2-alpha/PocketBridge-0.5.2-alpha-linux-arm64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-arm64.AppImage) | One scan in GTK, manual in dashboard |
 | Windows x64 | [Installer](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-windows-x64-setup.exe) · [Portable EXE](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-windows-x64.exe) | Manual |
 | macOS | [Apple silicon](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-macos-arm64.tar.gz) · [Intel](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-macos-x86_64.tar.gz) | Manual, terminal receiver |
 | Xcode on Apple silicon | [iOS Simulator ZIP](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-ios-simulator-arm64.zip) | Development only, no physical iPhone installer |
 
-[Android and DEB checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.1-alpha/SHA256SUMS) · [Android and DEB manifest](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.1-alpha/TEST-MANIFEST.json) · [Release notes](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.5.1-alpha) · [Previous releases](https://github.com/hassanraza-ai/pocket_bridge/releases)
+[Android and DEB checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.2-alpha/SHA256SUMS) · [Android and DEB manifest](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.2-alpha/TEST-MANIFEST.json) · [Release notes](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.5.2-alpha) · [Previous releases](https://github.com/hassanraza-ai/pocket_bridge/releases)
 
 AppImages, Windows and Apple downloads use v0.5.0-alpha. [Checksums for those files](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/SHA256SUMS) · [Build manifest](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/TEST-MANIFEST.json)
 
 For one-scan pairing and system-wide call devices use the Android APK and Linux DEB. The Android debug key is temporary. Reinstalling can clear saved pairing. Windows builds are unsigned and macOS builds lack notarization. See [installation and rollback](docs/README.md) and [hardware checks](HARDWARE.md).
 
-## Linux desktop · v0.5.1-alpha
+## Linux desktop · v0.5.2-alpha
 
 [Install and use the native GTK app](DESKTOP.md). Its setup window can prepare the camera driver and audio utilities on Ubuntu and Debian after administrator approval. Scan once, compare numbers and approve on Linux. The window monitors camera and microphone health automatically. Select **Use manual code** for older clients. The desktop has its own private receiver connection.
 
-The [Android and Linux peripheral preview](PERIPHERALS.md) offers **Microphone only**, **Camera only**, **Call**, **Mic + controls**, **Mouse & keyboard** and **Speaker**. Tap **Stop sharing** on the phone to change tools without scanning. The idle connection expires in 30 minutes. It supports a separate phone playback output, a touchpad with tap and drag, explicit text entry, gamepad and a pressure-aware drawing tablet. New control grants require fresh desktop approval.
+The [Android and Linux peripheral preview](PERIPHERALS.md) offers **Microphone only**, **Camera only**, **Call**, **Mic + controls**, **Mouse & keyboard** and **Speaker**. Tap **Stop sharing** on the phone to change tools without scanning. The idle connection expires in 30 minutes. It supports a separate phone playback output, a touchpad with tap and drag, explicit text entry, gamepad and a pressure-aware drawing tablet. Approve each input mode once per connection. The desktop can set up the drawing tablet or gamepad through a system prompt. [Keep sharing in the background](DESKTOP.md#keep-sharing-in-the-background) on Android and Linux.
 
 The browser sender in the latest source also offers **Pointer speed**, two-finger scrolling and a configurable gamepad stick dead zone. Touchpad and gamepad control require desktop consent for each session. During a PC-to-phone audio session, **Phone volume** appears on browsers that support programmatic volume changes. Playback starts muted until you tap **Enable sound**.
 
@@ -46,7 +46,7 @@ See the [phone radio guide](RADIOS.md) for Bluetooth accessory battery reads, he
 
 The same [matched test pair](PROGRESS.md) supports an [extended monitor on Sway](DISPLAY.md), [files and selected clipboard text](DESKTOP.md#files-and-text), [slide and media controls](DESKTOP.md#slide-and-media-controls) and a [desk view](DESKTOP.md#desk-view). USB remains the default. [Trusted Wi-Fi](DESKTOP.md#trusted-wi-fi) requires an explicit choice for each session.
 
-## Linux call preview · v0.5.1-alpha
+## Linux call preview · v0.5.2-alpha
 
 [Set up the camera and microphone for websites and desktop apps](LINUX_AV.md). The Android preview targets 720p at 30 fps with a 480p option. On Linux, `--tether --system-devices` looks for a dedicated PocketBridge webcam and a working PulseAudio or PipeWire-Pulse session. The phone can still supply internet over USB. A desktop preview works even if the virtual devices are unavailable. See [measurements and limits](PROGRESS.md).
 
@@ -54,7 +54,7 @@ The current alpha uses the native Linux receiver. The earlier tethering release 
 
 ## Automatic USB tethering for Linux and Android
 
-[Pair once and reconnect over USB tethering](DESKTOP.md#join-a-call). The test pair can share camera and sensor data while Android supplies internet through the same cable. No ADB or USB debugging is required. Leave both apps open and enable USB tethering on Android. You choose when to start capture.
+[Pair once and reconnect over USB tethering](DESKTOP.md#join-a-call). The test pair can share camera and sensor data while Android supplies internet through the same cable. No ADB or USB debugging is required. Enable USB tethering on Android and start sharing while the phone app is visible. You choose when to start capture.
 
 The [optional debugging tunnel](USB.md) remains available separately. Keep older builds available for [rollback](docs/README.md#earlier-downloads-for-rollback).
 
@@ -119,7 +119,7 @@ For first-time pairing, the phone opens WSS at `/ws` and sends the 16 hex digit 
 | 10 | [Negotiated sensor extensions](SENSORS.md), orientation metadata and individual revocation |
 | 11 | [Approved Linux keyboard](PERIPHERALS.md#wire-format) text, editing keys and shortcuts |
 
-The loopback dashboard uses a separate socket. It receives JPEGs and JSON events for pairing, peak level and motion. Any local process with access to loopback can potentially view or control this session. Use a trusted single-user PC. The receiver does not record media. Optional tether reconnection stores one pairing key. This prototype has no production DoS protection, A/V drift correction, native background capture or automatic driver installation.
+The loopback dashboard uses a separate socket. It receives JPEGs and JSON events for pairing, peak level and motion. Any local process with access to loopback can potentially view or control this session. Use a trusted single-user PC. The receiver does not record media. Optional tether reconnection stores one pairing key. This prototype lacks production DoS protection and A/V drift correction. Background sharing is optional on Android. Linux device setup requires explicit confirmation.
 
 ## Development
 
