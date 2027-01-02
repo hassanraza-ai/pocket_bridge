@@ -201,6 +201,14 @@ class MainActivity : ComponentActivity() {
     private var paused: Peer? = null
     private val trusted by lazy { TrustedPc(this) }
     private var pending: Selection? = null
+    private var pickingTools = false
+    private var applyTools: ((Int) -> Unit)? = null
+    private val toolsResult = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        pickingTools = false
+        if (!sharing && result.resultCode == RESULT_OK) {
+            result.data?.getIntExtra("mask", -1)?.let { applyTools?.invoke(it) }
+        }
+    }
 
     private fun description(p: Peer): String =
         if (p.tether) "USB tether · " + p.address else if (p.usb) "Direct USB" else "Local network · " + p.address
@@ -492,7 +500,18 @@ class MainActivity : ComponentActivity() {
         }
         settings.addView(forget)
         settings.addView(heading("02    CHOOSE WHAT TO SHARE"))
-        var refreshChoices: () -> Unit = {}
+        var rendering = false
+        var renderChoices: () -> Unit = {}
+        fun refreshChoices() {
+            if (!rendering) renderChoices()
+        }
+        fun changeSelection(change: () -> Unit) {
+            rendering = true
+            try { change() } finally {
+                rendering = false
+                refreshChoices()
+            }
+        }
         val presets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         settings.addView(presets)
         backgroundChoice = Switch(this).apply {
@@ -643,11 +662,12 @@ class MainActivity : ComponentActivity() {
                 setCompoundDrawablesWithIntrinsicBounds(0, icon, 0, 0)
                 compoundDrawablePadding = dp(5)
                 setOnClickListener {
-                    exclusive.forEach { it.isChecked = false }
-                    document.isChecked = false
-                    devices.forEach { it.isChecked = it in selected }
-                    selected.forEach { it.isChecked = true }
-                    refreshChoices()
+                    changeSelection {
+                        exclusive.forEach { it.isChecked = false }
+                        document.isChecked = false
+                        devices.forEach { it.isChecked = it in selected }
+                        selected.forEach { it.isChecked = true }
+                    }
                 }
             }
             profiles[option] = selected.toSet()
@@ -661,10 +681,12 @@ class MainActivity : ComponentActivity() {
         preset("Mouse & keyboard", R.drawable.ic_pointer, touch, keyboard)
         preset("Mic + controls", R.drawable.ic_keyboard, audio, touch, keyboard)
         preset("Speaker", R.drawable.ic_speaker, speaker)
-        refreshChoices = {
+        renderChoices = {
             val chosen = (devices + exclusive).filter { it.isChecked }.toSet()
             profiles.forEach { (option, group) ->
                 val on = chosen == group && !document.isChecked
+                if (option.tag == on) return@forEach
+                option.tag = on
                 option.isSelected = on
                 option.background = android.graphics.drawable.RippleDrawable(
                     ColorStateList.valueOf(0x3347d6b6),
@@ -680,8 +702,49 @@ class MainActivity : ComponentActivity() {
         }
         refreshChoices()
         clearSelection = {
-            (devices + exclusive).forEach { it.isChecked = false }
-            front.isChecked = false
+            changeSelection {
+                (devices + exclusive).forEach { it.isChecked = false }
+                front.isChecked = false
+            }
+        }
+        // Only the Studio build declares this private Flutter activity.
+        val picker = android.content.Intent().setClassName(this, "ai.hassanraza.pocketbridge.StudioPicker")
+        if (picker.resolveActivityInfo(packageManager, 0) != null) {
+            val tools = devices + exclusive
+            fun mask(test: (Switch) -> Boolean) = tools.foldIndexed(0) { index, bits, item ->
+                if (test(item)) bits or (1 shl index) else bits
+            }
+            fun available() = mask { it.visibility != View.GONE }
+            applyTools = { bits ->
+                val valid = bits >= 0 && (bits and available()) == bits &&
+                    ((bits ushr devices.size) == 0 || Integer.bitCount(bits) == 1)
+                if (valid && !sharing) {
+                    changeSelection {
+                        // Switch out of an exclusive mode before enabling any other tool.
+                        exclusive.forEachIndexed { i, item ->
+                            if ((bits and (1 shl (devices.size + i))) == 0) item.isChecked = false
+                        }
+                        tools.forEachIndexed { i, item -> item.isChecked = (bits and (1 shl i)) != 0 }
+                    }
+                    status.text = if (bits == 0) "Choose devices to share" else "Selection ready · Review and tap Start sharing"
+                }
+            }
+            val open = Button(this).apply {
+                style(icon = R.drawable.ic_monitor)
+                text = "Open device picker"
+                setOnClickListener {
+                    if (sharing || pickingTools || pending != null || choosing) return@setOnClickListener
+                    pickingTools = true
+                    runCatching {
+                        toolsResult.launch(picker.putExtra("mask", mask { it.isChecked })
+                            .putExtra("available", available()).putExtra("paired", standby))
+                    }.onFailure {
+                        pickingTools = false
+                        status.text = "Use the device switches below."
+                    }
+                }
+            }
+            settings.addView(open, settings.indexOfChild(presets))
         }
         val start = Button(this).apply {
             style(primary = true)
@@ -1521,7 +1584,7 @@ class MainActivity : ComponentActivity() {
         pending = null
         code.text.clear()
         if (connection != null) {
-            if (!inService) finishSession("Sharing stopped")
+            if (!inService && !(pickingTools && standby && !sharing)) finishSession("Sharing stopped")
             else {
                 releasePointer()
                 controller.neutral()

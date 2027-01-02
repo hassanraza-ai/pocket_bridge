@@ -1,0 +1,47 @@
+"""Exercise the installed Flutter activity and the native result on an emulator."""
+import re
+import subprocess
+import sys
+import time
+from xml.etree import ElementTree as ET
+
+
+def adb(*args):
+    return subprocess.check_output(["adb", "-e", *args], timeout=35)
+
+
+def nodes():
+    adb("shell", "uiautomator", "dump", "/sdcard/picker.xml")
+    return list(ET.fromstring(adb("exec-out", "cat", "/sdcard/picker.xml")).iter("node"))
+
+
+def click(label, scroll=False):
+    for attempt in range(7):
+        for node in nodes():
+            if label in (node.get("text") + node.get("content-desc")):
+                a, b, c, d = map(int, re.findall(r"\d+", node.get("bounds")))
+                adb("shell", "input", "tap", str((a+c)//2), str((b+d)//2))
+                time.sleep(1)
+                return
+        if scroll:
+            adb("shell", "input", "swipe", "450", "1600", "450", "900", "500")
+    raise AssertionError(label + " unavailable")
+
+
+adb("install", "-t", sys.argv[1])
+adb("shell", "am", "start", "-W", "-n", "ai.hassanraza.pocketbridge.studio/ai.hassanraza.pocketbridge.MainActivity")
+click("Open device picker", True)
+click("Mic + controls")
+click("Apply selection (3)")
+for attempt in range(7):
+    tree = nodes()
+    if any("Selection ready" in n.get("text") for n in tree):
+        break
+    if any("Microphone + Touchpad + Keyboard" in n.get("text") for n in tree):
+        break
+    adb("shell", "input", "swipe", "450", "900", "450", "1550", "400")
+else:
+    raise AssertionError("Native selection did not return")
+click("Open device picker", True)
+click("Apply selection (3)")
+print("Studio applied and restored three devices without capture")

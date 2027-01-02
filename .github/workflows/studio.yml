@@ -1,0 +1,95 @@
+name: Studio migration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['studio/**', 'android/app/**', '.github/workflows/studio.yml']
+permissions:
+  contents: read
+jobs:
+  preview:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux, android]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare standalone Flutter runners
+        run: |
+          cargo test --manifest-path studio/core/Cargo.toml
+          cargo build --manifest-path studio/core/Cargo.toml --release
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev xvfb xauth dbus-x11 libgl1-mesa-dri
+          git clone --depth 1 -b 3.35.7 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          flutter config --no-analytics
+          app="$RUNNER_TEMP/pocketbridge"
+          echo "APP=$app" >> "$GITHUB_ENV"
+          flutter create --no-pub --org ai.hassanraza --project-name pocketbridge --platforms=linux,android "$app"
+          python3 studio/prepare.py "$app"
+          cd "$app"
+          flutter pub get
+          flutter analyze
+          PB_TEST_CORE="$GITHUB_WORKSPACE/studio/core/target/release/libpocket_core.so" flutter test
+      - name: Run Linux preview with installed receiver
+        if: matrix.platform == 'linux'
+        run: |
+          curl -fsSL https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.2-alpha/PocketBridge-0.5.2-alpha-linux-x86_64.deb -o /tmp/pocket.deb
+          echo 'edf0fc123b8f497652521b606104fca77a7596d18a16e475272b4076788893d4  /tmp/pocket.deb' | sha256sum -c -
+          sudo apt-get install -y --no-install-recommends /tmp/pocket.deb
+          cd "$APP"
+          flutter build linux --release
+          cd build/linux/x64/release/bundle
+          cp "$GITHUB_WORKSPACE/studio/core/target/release/libpocket_core.so" lib/
+          cp "$GITHUB_WORKSPACE/studio/linux_host.py" .
+          printf '%s\n' '#!/bin/sh' 'exec /usr/bin/python3 -I "$(dirname "$(realpath "$0")")/linux_host.py"' > studio
+          chmod +x studio
+          xvfb-run -a dbus-run-session -- bash "$GITHUB_WORKSPACE/studio/qa/linux.sh"
+          mkdir "$GITHUB_WORKSPACE/output"
+          tar -czf "$GITHUB_WORKSPACE/output/PocketBridge-Studio-linux-x86_64.tar.gz" .
+      - name: Build isolated Android preview
+        if: matrix.platform == 'android'
+        run: |
+          sdkmanager 'platforms;android-36' 'ndk;27.0.12077973'
+          ndk="$ANDROID_HOME/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ndk/aarch64-linux-android26-clang"
+          export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$ndk/x86_64-linux-android26-clang"
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$ndk/armv7a-linux-androideabi26-clang"
+          rustup target add aarch64-linux-android x86_64-linux-android armv7-linux-androideabi
+          for mapping in aarch64-linux-android:arm64-v8a x86_64-linux-android:x86_64 armv7-linux-androideabi:armeabi-v7a; do
+            target="${mapping%:*}"
+            cargo build --manifest-path studio/core/Cargo.toml --release --target "$target"
+            install -Dm644 "studio/core/target/$target/release/libpocket_core.so" "$APP/android/app/src/main/jniLibs/${mapping#*:}/libpocket_core.so"
+          done
+          cd "$APP"
+          flutter build apk --debug
+          mkdir "$GITHUB_WORKSPACE/output"
+          cp build/app/outputs/flutter-apk/app-debug.apk "$GITHUB_WORKSPACE/output/PocketBridge-Studio-android.apk"
+          sudo chown "$(id -u)" /dev/kvm
+      - name: Verify native and Flutter round trip
+        if: matrix.platform == 'android'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
+          script: python3 studio/qa/android.py output/PocketBridge-Studio-android.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PocketBridge-Studio-${{ matrix.platform }}
+          path: output/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

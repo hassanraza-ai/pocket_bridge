@@ -1,0 +1,13 @@
+[package]
+name = "pocket_core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+lto = true
+panic = "abort"
+strip = true
