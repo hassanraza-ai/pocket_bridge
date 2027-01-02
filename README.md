@@ -2,12 +2,12 @@
 
 Use a phone's camera, microphone and motion sensors on a computer over an existing USB tether or local network. No cloud relay. **Experimental developer preview.** The Python receiver supports browser clients and native [Android](android/README.md) and [iPhone](ios/README.md) client source. See [test evidence](PROGRESS.md), [phone testing checklist](HARDWARE.md) and [cross-platform plan](ROADMAP.md).
 
-**Standalone desktop preview** · [Try PocketBridge Studio on Linux and Android](STUDIO.md). Studio is an optional test build with Flutter session screens and Rust lifecycle code shared by the Android client and Linux receiver.
+**Standalone desktop preview** · [Try PocketBridge Studio on Linux and Android](STUDIO.md). The 0.7 development build pairs the Flutter Android client with a standalone Rust Linux receiver. Public downloads below still point to 0.6.
 
 | Component | Current scope |
 |---|---|
 | Phone | Android and iPhone apps or an HTTPS tab targeting Android Chrome and iOS Safari. Browser support and permissions determine available features. |
-| Desktop | Linux Studio app with GTK fallback and local dashboard targeting Linux, Windows and macOS. Shows video, microphone peak and six motion axes. |
+| Desktop | Flutter Linux Studio app and separate legacy dashboard targeting Linux, Windows and macOS. Shows video, microphone peak and six motion axes. |
 | Virtual webcam | Optional [pyvirtualcam](https://github.com/letmaik/pyvirtualcam) adapter. Requires an installed backend. |
 | Virtual microphone | Optional Linux adapter using pactl and pacat via PulseAudio or pipewire-pulse. Optional stereo playback into a preinstalled virtual cable on Windows or macOS. |
 
