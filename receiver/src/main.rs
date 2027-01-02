@@ -1,3 +1,4 @@
+mod call;
 mod setup;
 mod cast;
 mod parcel;
@@ -55,6 +56,7 @@ async fn live(mut ws:Socket,ui:&mut Ui,auto:bool,route:&Route)->Result<()>{
                     break
                 }
                 if input.poll(&mut ws).await?{ui.rotate();}
+                tools.poll().await;
                 let mut view=if phase==3{screen("standby","Still connected","Choose another device on the phone.")}else{tools.screen()};
                 view["lan"]=json!(route.lan.is_some());
                 input.present(&mut view);

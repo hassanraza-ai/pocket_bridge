@@ -58,10 +58,12 @@ async fn output(video:bool,mut rx:mpsc::Receiver<Vec<u8>>)->Result<()>{
         c.args(["-nostdin","-loglevel","error","-f","mjpeg","-framerate","30","-probesize","32","-analyzeduration","0","-i","pipe:0","-pix_fmt","yuyv422","-f","v4l2"]).arg(&nodes[0]);c
     }else{
         let name=format!("pb_{}",std::process::id());
-        modules.load(&["module-null-sink",&format!("sink_name={name}"),"channels=1","channel_map=mono","rate=48000"]).await?;
+        let sink=format!("sink_name={name}");
+        let args=["module-null-sink",&sink,"channels=1","channel_map=mono","rate=48000","norewinds=true"];
+        if modules.load(&args).await.is_err(){modules.load(&args[..5]).await?;}
         modules.load(&["module-remap-source",&format!("master={name}.monitor"),&format!("source_name={name}_mic"),"source_properties=device.description=PocketBridge"]).await?;
         let mut c=Command::new("pacat");
-        c.args(["--playback","--raw","--format=s16le","--rate=48000","--channels=1","--latency-msec=50","--device",&name]);c
+        c.args(["--playback","--raw","--format=s16le","--rate=48000","--channels=1","--latency-msec=40","--process-time-msec=10","--device",&name]);c
     };
     let mut child=cmd.kill_on_drop(true).stdin(Stdio::piped()).stdout(Stdio::null()).spawn()?;
     let mut input=child.stdin.take().unwrap();
@@ -71,10 +73,12 @@ async fn output(video:bool,mut rx:mpsc::Receiver<Vec<u8>>)->Result<()>{
 #[derive(Default)]
 pub struct Devices {
     parcel:Option<crate::parcel::Parcel>,radio:Option<crate::radio::Radio>,
+    call:crate::call::Call,
     audio:Option<Stream>,video:Option<Stream>,level:f64,photo:Option<(Instant,String)>,
     readings:BTreeMap<String,(Instant,String)>,
 }
 impl Devices {
+    pub async fn poll(&mut self){self.call.poll().await;}
     pub fn reset(&mut self){*self=Self::default();}
     pub fn screen(&mut self)->Value{
         let mut view=screen("live","Connected","Share only the devices you need.");
@@ -83,11 +87,16 @@ impl Devices {
         if let Some(a)=&self.audio{view["audio"]=a.status();view["level"]=json!(self.level);}
         if let Some(v)=&self.video{view["video"]=v.status();}
         if let Some((at,image))=&self.photo{if at.elapsed().as_secs()<2{view["preview"]=json!(image);}}
+        if self.audio.is_some()&&self.video.is_some(){self.call.show(&mut view);}
+        for (stream,message) in [(&self.audio,"Check PulseAudio or PipeWire and restart sharing."),(&self.video,"Stop sharing and install the virtual camera in settings.")]{
+            if stream.as_ref().is_some_and(|s|s.job.is_finished()){view["notice"]=json!(message);}
+        }
         if let Some(r)=&self.radio{r.render(&mut view);}
         if let Some(p)=&self.parcel{p.view(&mut view);}
         view
     }
     pub async fn command(&mut self,action:&str,ws:&mut Socket)->Result<()>{
+        if action=="call_button"&&self.audio.is_some()&&self.video.is_some(){self.call.toggle();}
         let (key,arg)=action.split_once('/').unwrap_or((action,""));
         if let Some(r)=self.radio.as_mut(){r.command(key,arg,ws).await?;}
         if let Some(p)=self.parcel.as_mut(){p.command(key,arg,ws).await?;}

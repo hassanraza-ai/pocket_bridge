@@ -50,7 +50,7 @@ async def exercise():
                     for _ in range(25):
                         state = await view("live")
                         if key in state["buttons"]:
-                            proc.stdin.write(f"PB1:ui/{state['revision']}/{key}/{arg}\\n".encode())
+                            proc.stdin.write(f"PB1:ui/{state['revision']}/{key}/{arg}\n".encode())
                             return
                     raise AssertionError(key)
 
