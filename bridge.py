@@ -90,6 +90,8 @@ class Session:
         self.setup = []
         self.trust = None
         self.standby = False
+        self.idle_timeout = 30 * 60
+        self.idle_until = None
         self.pair_error = False
         self.sender = None
         self.connecting = 0
@@ -129,6 +131,7 @@ class Session:
             self.invitations.reset()
         self.nonce = secrets.token_hex(16)
         self.standby = False
+        self.idle_until = None
         self.pair_error = False
         self.code = secrets.token_hex(8)
         self.expires = time.monotonic() + 300
@@ -210,6 +213,45 @@ class Session:
             except ConnectionError:
                 pass
 
+    def reset_inputs(self):
+        self.pad.reset()
+        self.pad.allow_drag = bool(self.remote.factory)
+        self.remote.reset()
+        self.game.reset()
+        self.tablet.reset()
+
+    async def stop_tools(self):
+        # Revoke control synchronously before waiting for any media worker.
+        if self.input_request:
+            self.input_request.finish("closed")
+            self.input_request = None
+        self.pad.revoke()
+        self.remote.revoke()
+        self.game.revoke()
+        self.tablet.revoke()
+        if self.parcel:
+            await self.parcel.stop()
+            self.parcel = None
+        if self.extension:
+            await self.extension.stop()
+            self.display_warning = self.extension.cleanup_failed
+            self.extension = None
+        if self.speaker:
+            await self.speaker.stop()
+        self.display_id = self.presenter = None
+        self.answered = False
+        relay, self.relay = self.relay, None
+        if relay:
+            await relay.stop()
+        for clients in (self.motion_clients, self.location_clients):
+            self.forward_sensor(clients, None)
+            clients.clear()
+        self.readings.clear()
+        self.radios = self.document = self.preview_size = None
+        self.expected = ()
+        self.arrivals.clear()
+        await self.outputs.stop()
+
     async def receive(self, request):
         if self.connecting >= 8:
             raise web.HTTPServiceUnavailable()
@@ -228,6 +270,7 @@ class Session:
         ws.headers["X-PocketBridge-Sensors"] = "1"
         if self.native_input:
             ws.headers["X-PocketBridge-Approval"] = "1"
+            ws.headers["X-PocketBridge-Session"] = "1"
         if self.remote.factory:
             ws.headers["X-PocketBridge-Input"] = "1"
         try:
@@ -269,13 +312,11 @@ class Session:
                     self.publish(None)
                 return await close(ws, 1008)
             self.pair_error = False
-            self.pad.reset()
-            self.pad.allow_drag = bool(self.remote.factory)
-            self.remote.reset()
-            self.game.reset()
-            self.tablet.reset()
+            self.reset_inputs()
             self.sender = ws
             self.standby = auto
+            if auto and self.native_input:
+                self.idle_until = time.monotonic() + self.idle_timeout
             self.nonce = secrets.token_hex(16)
             if enroll:
                 try:
@@ -296,8 +337,21 @@ class Session:
                         and time.monotonic() >= self.extension.deadline):
                     await ws.send_str("screen:expired")
                     return await close(ws, 1008)
+                if self.idle_until is not None and time.monotonic() >= self.idle_until:
+                    return await close(ws, 4002)
                 if msg.type == WSMsgType.TEXT and msg.data == "ping":
                     await ws.send_str("pong")
+                    continue
+                if (self.native_input and not self.standby and msg.type == WSMsgType.TEXT
+                        and msg.data == "session:idle"):
+                    await self.stop_tools()
+                    self.reset_inputs()
+                    video_size = desk = None
+                    first_payload = True
+                    self.standby = True
+                    self.idle_until = time.monotonic() + self.idle_timeout
+                    self.publish(None)
+                    await ws.send_str("session:idle")
                     continue
                 if (self.input_request and msg.type == WSMsgType.TEXT
                         and msg.data == "input:check"):
@@ -307,6 +361,7 @@ class Session:
                     if msg.type != WSMsgType.TEXT or msg.data != "start":
                         return await close(ws, 1008)
                     self.standby = False
+                    self.idle_until = None
                     self.publish(None)
                     continue
                 if self.parcel:
@@ -484,6 +539,8 @@ class Session:
                     return await close(ws, 1003)
                 if self.remote.requested and msg.data[:1] in (b"\x04", b"\x0b"):
                     if self.remote.owner is None:
+                        if self.input_request and self.input_request.phase == "revoked":
+                            continue  # Ignore input already in flight while media continues.
                         return await close(ws, 1008)
                     try:
                         self.remote.dispatch(msg.data)
@@ -542,33 +599,8 @@ class Session:
             return await close(ws, 1007)
         finally:
             if self.sender is ws:
-                if self.input_request:
-                    self.input_request.finish("closed")
-                    self.input_request = None
-                if self.parcel:
-                    await self.parcel.stop()
-                    self.parcel = None
-                if self.extension:
-                    await self.extension.stop()
-                    self.display_warning = self.extension.cleanup_failed
-                    self.extension = None
-                if self.speaker:
-                    await self.speaker.stop()
-                self.display_id = self.presenter = None
-                self.answered = False
-                self.pad.revoke()
-                self.remote.revoke()
-                self.game.revoke()
-                self.tablet.revoke()
-                relay, self.relay = self.relay, None
-                if relay:
-                    await relay.stop()
-                for clients in (self.motion_clients, self.location_clients):
-                    self.forward_sensor(clients, None)
-                    clients.clear()
-                self.readings.clear()
                 try:
-                    await self.outputs.stop()
+                    await self.stop_tools()
                 finally:
                     self.lan_done = self.lan is not None
                     self.sender = None

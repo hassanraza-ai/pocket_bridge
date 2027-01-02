@@ -309,7 +309,7 @@ class Window(Gtk.ApplicationWindow):
         self.call_button.set_visible(self.check_ready or self.check is not None)
         self.stop.set_visible(paired)
         self.stop.set_sensitive(self.ready and not self.busy)
-        self.stop.set_label("_Disconnect" if self.phase == "standby" else "_Stop sharing")
+        self.stop.set_label("_Disconnect" if self.phase == "standby" else "_Stop and disconnect")
         idle = not self.busy and not paired and not self.pair_ticket
         self.network.set_sensitive(idle and not self.paused)
         self.retry.set_sensitive(idle and not self.local_link)
@@ -799,7 +799,7 @@ class Window(Gtk.ApplicationWindow):
                                   "standby": "Connected · Idle", "live": "Sharing"}[phase])
             self.title_text.set_text({"waiting": "Connect your phone", "pair": "Scan to pair",
                                       "standby": "Phone connected", "live": "Live preview"}[phase])
-            self.placeholder.set_text("Nothing shared yet" if phase == "standby" else "Camera off")
+            self.placeholder.set_text("Connected · No devices active" if phase == "standby" else "Camera off")
             self.drops.set_text("Waiting for media")
             if self.devices:
                 node, video, audio = self.devices[:3]
@@ -895,7 +895,7 @@ class Window(Gtk.ApplicationWindow):
                 "active": "Route your app to PocketBridge Phone, then tap Enable sound on Android.",
             }.get(mode, "Check your audio service and default output. Stop and retry."))
         elif phase == "standby":
-            self.detail.set_text("Choose devices on your phone, then tap Start sharing.")
+            self.detail.set_text("Choose another tool on your phone without scanning again. Disconnects after 30 minutes idle.")
         else:
             self.health.set_text(diagnosis)
             if "jpeg" in event:

@@ -44,11 +44,11 @@ class Link(
     }
 
     internal fun parcel(message: String) {
-        if (!ended.get() && socket?.send("parcel:$message") != true) fail("Transfer interrupted")
+        if (!idle && !ended.get() && socket?.send("parcel:$message") != true) fail("Transfer interrupted")
     }
 
     internal fun parcelBytes(block: ByteArray) {
-        if (!ended.get() && socket?.send(block.toByteString()) != true) fail("Transfer interrupted")
+        if (!idle && !ended.get() && socket?.send(block.toByteString()) != true) fail("Transfer interrupted")
     }
 
     private var displayProtocol = false
@@ -67,7 +67,41 @@ class Link(
     private var requested = false
     private var granted = false
 
-    fun beginSharing() = paired && !ended.get() && socket?.send("start") == true
+    var canSwitch = false
+        private set
+    @Volatile private var idle = false
+    private var onIdle: (() -> Unit)? = null
+    private val idleTimeout = Runnable { fail("PC did not confirm stop. Disconnected.") }
+
+    @Synchronized
+    fun beginSharing(): Boolean {
+        if (!paired || ended.get() || onIdle != null || socket?.send("start") != true) return false
+        idle = false
+        return true
+    }
+
+    @Synchronized
+    fun pauseSharing(ready: () -> Unit) {
+        if (!paired || ended.get() || idle || !canSwitch) return fail("Disconnected")
+        idle = true
+        onIdle = ready
+        waiting = false
+        handler.removeCallbacks(checkApproval)
+        handler.removeCallbacks(inputTimeout)
+        approved = false
+        granted = false
+        requested = false
+        inputEnded = false
+        inputProblem = null
+        inputProgress = null
+        mode = null
+        lastButton = -200L
+        drawing.set(false)
+        nextFrame = 1
+        clearTools()
+        handler.postDelayed(idleTimeout, 10000)
+        if (socket?.send("session:idle") != true) fail("Could not stop sharing. Disconnected.")
+    }
 
     internal fun requestSpeaker(start: () -> PhoneAudio) {
         if (!paired || ended.get() || playback != null || awaitingSpeaker != null) return
@@ -76,7 +110,7 @@ class Link(
     }
 
     override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) {
-        if (ended.get()) return
+        if (ended.get() || idle) return
         val sharing = exchange
         if (sharing != null) {
             if (bytes.size !in 2..65537 || bytes[0].toInt() != 13) return fail("Invalid transfer block")
@@ -294,6 +328,7 @@ class Link(
 
     override fun onOpen(webSocket: WebSocket, response: Response) {
         handler.post {
+            canSwitch = response.header("X-PocketBridge-Session") == "1"
             approvalProtocol = response.header("X-PocketBridge-Approval") == "1"
             deskProtocol = response.header("X-PocketBridge-Desk") == "1"
             buttonProtocol = response.header("X-PocketBridge-Buttons") == "1"
@@ -332,6 +367,13 @@ class Link(
                     ready()
                 }
                 text == "pong" && paired -> arm()
+                text == "session:idle" && paired && onIdle != null -> {
+                    handler.removeCallbacks(idleTimeout)
+                    val done = onIdle
+                    onIdle = null
+                    done?.invoke()
+                }
+                idle -> Unit // Discard queued messages from the tool that is closing.
                 paired && deskProtocol && text.matches(Regex("desk:-?[0-9]{1,3},-?[0-9]{1,3}")) -> {
                     val values = text.substringAfter(':').split(',')
                     health?.invoke(values[0].toInt(), values[1].toInt())
@@ -381,6 +423,7 @@ class Link(
             mode in listOf("slides", "media") && delivered != null -> "Remote stopped. Check the focused app."
             delivered != null -> "Typing interrupted. Check the PC layout and Caps Lock before retrying."
             exchange != null && code !in listOf(1000, 1001) -> "Transfer stopped. Check the file or destination."
+            code == 4002 -> "Disconnected after 30 minutes idle. Reconnect to resume."
             code == 4001 -> "Pairing cancelled or expired. Scan the new QR on your PC."
             code == 1008 && !paired -> "Check the current code on the computer"
             else -> "Computer stopped sharing"
@@ -401,7 +444,9 @@ class Link(
 
     fun congested() = ended.get() || (socket?.queueSize() ?: Long.MAX_VALUE) > 32768
 
+    @Synchronized
     fun send(packet: ByteArray) {
+        if (idle) return
         val ws = socket ?: return
         // A single large JPEG may still be draining when the next 20 ms
         // microphone block arrives. Preserve that audio, but bound the queue.
@@ -410,8 +455,7 @@ class Link(
             fail("Unable to send data")
     }
 
-    fun stop() {
-        if (!ended.compareAndSet(false, true)) return
+    private fun clearTools() {
         awaitingSpeaker = null
         health = null
         exchange?.stop()
@@ -422,6 +466,12 @@ class Link(
         controllerReady = null
         playback?.stop()
         playback = null
+    }
+
+    fun stop() {
+        if (!ended.compareAndSet(false, true)) return
+        onIdle = null
+        clearTools()
         handler.removeCallbacksAndMessages(null)
         code = ""
         socket?.cancel()

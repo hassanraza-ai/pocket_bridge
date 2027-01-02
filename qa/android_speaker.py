@@ -219,7 +219,29 @@ async def exercise(window=None, radios=False, document=False, parcel=None, slide
                             if current.get("inputState") == "active":
                                 if slides or "audio" in current["arrivals"]:
                                     assert "video" not in current["arrivals"]
-                                    return
+                                    if slides:
+                                        return
+                                    break
+                        # Same phone connection. No second scan or pairing approval.
+                        phase = "stop"
+                        while True:
+                            current = await state()
+                            assert current["phase"] in ("live", "standby")
+                            if current["phase"] == "standby":
+                                assert not current["expected"] and not current["arrivals"]
+                                assert not current.get("input") and not current.get("permission")
+                                if phase == "stop":
+                                    phase = "mic"
+                                elif phase == "audio":
+                                    phase = "game"
+                            elif phase == "mic" and "audio" in current["arrivals"]:
+                                assert current["expected"] == ["audio"] and not current.get("input")
+                                assert "video" not in current["arrivals"]
+                                phase = "audio"
+                            elif phase == "game" and current.get("input") == "game":
+                                assert len(current["permission"]) == 24 and not current["arrivals"]
+                                print("One scan: controls + mic, mic alone, fresh gamepad request", flush=True)
+                                return
             permit = asyncio.create_task(authorize())
             async with asyncio.timeout(85):
                 while not result.done():

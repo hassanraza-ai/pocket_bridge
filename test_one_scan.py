@@ -95,3 +95,71 @@ class OneScan(unittest.IsolatedAsyncioTestCase):
         ws = await self.send(self.session.code)
         self.assertEqual(await ws.receive_str(timeout=2), "ready")
         await ws.close()
+
+    async def open_native(self):
+        self.session.native_input = True
+        ws = await self.scan()
+        self.assertTrue(self.invite.decide(self.invite.ticket, True))
+        self.assertEqual(await ws.receive_str(timeout=2), "ready")
+        return ws
+
+    async def test_switch_touchpad_gamepad_and_audio_without_new_pair(self):
+        phone = self.session
+        phone.pad.factory = Mock()
+        phone.game.factory = Mock()
+        ws = await self.open_native()
+        identity = phone.sender
+        await ws.send_str("touch:request")
+        await ws.send_str("input:check")
+        self.assertEqual(await ws.receive_str(timeout=2), "input:pending")
+        grant = phone.input_request
+        old = phone.pad.nonce
+        grant.decide(self, "touch", old, True)
+        self.assertEqual(await ws.receive_str(timeout=2), "input:opening")
+        self.assertEqual(await ws.receive_str(timeout=2), "touch:on")
+        await ws.send_bytes(bytes([4, 0, 3, 1]))
+        await ws.send_str("session:idle")
+        self.assertEqual(await ws.receive_str(timeout=2), "session:idle")
+        phone.pad.factory.return_value.close.assert_called_once()
+        self.assertIsNone(phone.pad.status())
+        self.assertTrue(phone.standby)
+        self.assertIs(phone.sender, identity)
+        stranger = await self.send("scan:" + self.invite.token)
+        refusal = await stranger.receive(timeout=2)
+        self.assertEqual((refusal.type, refusal.data), (WSMsgType.CLOSE, 1008))
+        await ws.send_str("start")
+        await ws.send_str("game:request")
+        await ws.send_str("ping")
+        self.assertEqual(await ws.receive_str(timeout=2), "pong")
+        self.assertFalse(phone.game.approve(self, old))
+        self.assertTrue(phone.game.approve(self, phone.game.nonce))
+        await ws.send_bytes(bytes([7, 1, 5, 3]))
+        await ws.send_str("session:idle")
+        self.assertEqual(await ws.receive_str(timeout=2), "session:idle")
+        phone.game.factory.return_value.apply.assert_called_with(0, 0, 0)
+        phone.game.factory.return_value.close.assert_called_once()
+        self.assertIsNone(phone.game.deadline)
+        await ws.send_str("start")
+        await ws.send_str("call:audio")
+        await ws.send_str("ping")
+        self.assertEqual(await ws.receive_str(timeout=2), "pong")
+        self.assertIs(phone.sender, identity)
+        self.assertEqual(phone.expected, ("audio",))
+        self.assertIsNone(phone.idle_until)
+        await ws.close()
+
+    async def test_idle_refuses_data_and_ping_cannot_extend_deadline(self):
+        for expire in (False, True):
+            ws = await self.open_native()
+            await ws.send_str("session:idle")
+            self.assertEqual(await ws.receive_str(timeout=2), "session:idle")
+            self.assertEqual(self.session.idle_timeout, 1800)
+            if expire:
+                self.session.idle_until = 0
+                await ws.send_str("ping")
+            else:
+                await ws.send_bytes(bytes([6, 54, 1]))
+            msg = await ws.receive(timeout=2)
+            self.assertEqual((msg.type, msg.data), (WSMsgType.CLOSE, 4002 if expire else 1008))
+            self.assertFalse(self.session.readings.last)
+            await ws.close()

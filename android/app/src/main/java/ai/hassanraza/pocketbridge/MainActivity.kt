@@ -33,6 +33,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var settings: LinearLayout
     private lateinit var stopButton: Button
+    private lateinit var disconnectButton: Button
+    private lateinit var scroller: ScrollView
+    private lateinit var clearSelection: () -> Unit
     private lateinit var startButton: Button
     private lateinit var code: EditText
     private lateinit var pad: LinearLayout
@@ -333,11 +336,21 @@ class MainActivity : ComponentActivity() {
             background = card(Color.rgb(115, 45, 48))
             text = "Stop sharing"
             visibility = View.GONE
-            setOnClickListener { finishSession("Stopped") }
+            setOnClickListener { stopSharing() }
         }
-        root.addView(stopButton)
+        disconnectButton = Button(this).apply {
+            style()
+            text = "Disconnect"
+            visibility = View.GONE
+            setOnClickListener { finishSession("Disconnected") }
+        }
+        root.addView(LinearLayout(this).apply {
+            addView(stopButton, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+            addView(disconnectButton, LinearLayout.LayoutParams(0, -2, 1f))
+        })
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(ScrollView(this).apply { addView(content) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        scroller = ScrollView(this).apply { addView(content) }
+        root.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
         settings = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(settings)
         pairing = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -598,6 +611,10 @@ class MainActivity : ComponentActivity() {
             device.setOnCheckedChangeListener { _, _ -> refreshChoices() }
         }
         refreshChoices()
+        clearSelection = {
+            (devices + exclusive).forEach { it.isChecked = false }
+            front.isChecked = false
+        }
         val start = Button(this).apply {
             style(primary = true)
             text = "Start sharing"
@@ -904,7 +921,10 @@ class MainActivity : ComponentActivity() {
         val active = connection ?: return
         standby = false
         sharing = true
+        stopButton.visibility = View.VISIBLE
         stopButton.text = "Stop sharing"
+        disconnectButton.visibility = if (active.canSwitch) View.VISIBLE else View.GONE
+        scroller.scrollTo(0, 0)
         settings.visibility = View.GONE
         startButton.visibility = View.GONE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -925,7 +945,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (selection.display) {
-            val viewer = MonitorView(this) { finishSession("Stopped") }
+            val viewer = MonitorView(this) { stopSharing() }
             monitor = viewer
             if (!active.requestDisplay(viewer)) {
                 finishSession("Extended display needs a matching Linux desktop app.")
@@ -1033,7 +1053,7 @@ class MainActivity : ComponentActivity() {
                 typing?.clearDraft()
                 typing = null
                 typingArea.removeAllViews()
-                if (media.isEmpty() && names.isEmpty()) finishSession(reason)
+                if (media.isEmpty() && names.isEmpty()) stopSharing(reason)
                 else {
                     refresh()
                     padStatus.text = "$reason · Other devices are still sharing."
@@ -1262,8 +1282,8 @@ class MainActivity : ComponentActivity() {
         automatic = proof != null
         startButton.visibility = View.GONE
         settings.visibility = View.GONE
-        stopButton.visibility = View.VISIBLE
-        stopButton.text = if (automatic) "Disconnect" else "Stop sharing"
+        stopButton.visibility = View.GONE
+        disconnectButton.visibility = View.VISIBLE
         status.text = if (target.usb) "Checking USB connection…" else "Connecting to " + target.address
         val enroll = proof == null && target.tether && remember.isChecked
         val credential = proof ?: (if (enroll) "enroll:" else "") +
@@ -1304,9 +1324,29 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) { finishSession("Unable to start the secure connection") }
     }
 
+    private fun stopSharing(reason: String = "Stopped") {
+        val active = connection ?: return
+        if (!sharing || !active.canSwitch) return finishSession(reason)
+        sharing = false
+        stopButton.visibility = View.GONE
+        status.text = "Stopping devices…"
+        clearTools()
+        clearSelection()
+        active.pauseSharing {
+            if (active === connection) {
+                standby = true
+                pairing.visibility = View.GONE
+                settings.visibility = View.VISIBLE
+                startButton.visibility = View.VISIBLE
+                scroller.scrollTo(0, 0)
+                status.text = "$reason · Still connected\nPick another tool. Disconnects after 30 min idle."
+            }
+        }
+    }
+
     private fun finishSession(reason: String) {
         cancelProbe()
-        if (reason == "Stopped" || reason == "Computer stopped sharing") {
+        if (reason == "Stopped" || reason.startsWith("Disconnected") || reason == "Computer stopped sharing") {
             paused = peer?.takeIf { it.tether && trusted.saved }
         }
         if (peer?.invitation != null || automatic || (sharing && peer?.tether == true && trusted.saved)) {
@@ -1319,6 +1359,18 @@ class MainActivity : ComponentActivity() {
         sharing = false
         pairing.visibility = View.VISIBLE
         code.visibility = View.VISIBLE
+        clearTools()
+        connection?.stop()
+        connection = null
+        disconnectButton.visibility = View.GONE
+        stopButton.visibility = View.GONE
+        startButton.visibility = View.VISIBLE
+        settings.visibility = View.VISIBLE
+        status.text = if (paused != null) "$reason · Replug or reopen the app to reconnect"
+            else reason + (peer?.let { "\n" + description(it) } ?: "")
+    }
+
+    private fun clearTools() {
         releasePointer()
         typing?.clearDraft()
         typing = null
@@ -1330,8 +1382,6 @@ class MainActivity : ComponentActivity() {
         radios?.stop()
         radios = null
         radioMode.isChecked = false
-        connection?.stop()
-        connection = null
         capture?.stop()
         capture = null
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -1357,11 +1407,6 @@ class MainActivity : ComponentActivity() {
         light.isChecked = false
         proximity.isChecked = false
         battery.isChecked = false
-        stopButton.visibility = View.GONE
-        startButton.visibility = View.VISIBLE
-        settings.visibility = View.VISIBLE
-        status.text = if (paused != null) "$reason · Replug or reopen the app to reconnect"
-            else reason + (peer?.let { "\n" + description(it) } ?: "")
     }
 
     override fun onStop() {
