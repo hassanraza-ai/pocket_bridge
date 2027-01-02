@@ -10,9 +10,11 @@ import zipfile
 
 REPO = "hassanraza-ai/pocket_bridge"
 LOGIN = REPO.split("/")[0]
-PATCH = sys.argv[1:] == ["--android-linux-051"]
-VERSION = "0.5.1-alpha" if PATCH else "0.5.0-alpha"
-CONFIG = "approved-0.5.1.json" if PATCH else "approved-0.5.json"
+RELEASES = {(): "0.5.0", ("--android-linux-051",): "0.5.1", ("--android-linux-052",): "0.5.2"}
+NUMBER = RELEASES[tuple(sys.argv[1:])] if __name__ == "__main__" else "0.5.0"
+PATCH = NUMBER != "0.5.0"
+VERSION = NUMBER + "-alpha"
+CONFIG = f"approved-{NUMBER}.json" if PATCH else "approved-0.5.json"
 ROOT = Path("packages")
 PROJECT = "https://github.com/" + REPO
 PREFIX = "PocketBridge-" + VERSION + "-"
