@@ -1,3 +1,4 @@
+mod cast;
 mod parcel;
 mod radio;
 mod controller;
@@ -27,6 +28,7 @@ async fn send(ws:&mut Socket,text:&str)->Result<()>{
 }
 async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
     let mut phase=pb_link(0,if auto{2}else{1},0,0);
+    let mut cast=cast::Cast::default();
     let mut tools=devices::Devices::default();
     let mut input=input::Input::default();
     let result:Result<()> = async {
@@ -48,15 +50,18 @@ async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
                 if input.poll(&mut ws).await?{ui.rotate();}
                 let mut view=if phase==3{screen("standby","Still connected","Choose another device on the phone.")}else{tools.screen()};
                 input.present(&mut view);
+                cast.action("",&mut ws).await?;
+                cast.view(&mut view);
                 if phase==3 && input.remembered(){view["buttons"]["clear_inputs"]=json!("Forget control approvals");}
                 view["disconnect"]=json!(true);
                 view["buttons"]["stop"]=json!("Disconnect");
                 ui.show(view);
             }
+            out=cast.next()=>cast::Cast::transmit(&mut ws,out).await?,
             action=ui.command()=>match action.as_str(){
                 "quit"=>bail!("quit"),
                 "stop"=>break,
-                _=>{ui.rotate();input.action(&action,&mut ws).await?;tools.command(&action,&mut ws).await?;}
+                _=>{ui.rotate();cast.action(&action,&mut ws).await?;input.action(&action,&mut ws).await?;tools.command(&action,&mut ws).await?;}
             },
             msg=ws.next()=>{
                 let Some(msg)=msg else{break};
@@ -67,7 +72,7 @@ async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
                     Message::Text(s) if s=="ping"=>send(&mut ws,"pong").await?,
                     Message::Text(s) if s=="session:idle"=>{
                         ensure!(pb_link(phase,3,0,0)==2);
-                        input.reset().await;tools.reset();
+                        input.reset().await;tools.reset();cast=cast::Cast::default();
                         phase=pb_link(2,4,0,10);
                         entered=Instant::now();ui.rotate();
                         send(&mut ws,"session:idle").await?;
@@ -75,6 +80,9 @@ async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
                     Message::Text(s) if s=="start"=>{
                         phase=pb_link(phase,5,entered.elapsed().as_secs() as u32,1800);
                         ensure!(phase==1);entered=Instant::now();ui.rotate();
+                    }
+                    Message::Text(s) if phase==1 && (s=="screen:request"||s=="speaker:request"||s.starts_with("screen:ack:"))=>{
+                        cast.request(&s)?;if s.ends_with(":request"){ui.rotate();}
                     }
                     Message::Text(s) if phase==1 && s=="input:check"=>input.action(&s,&mut ws).await?,
                     Message::Text(s) if phase==1 && matches!(s.as_str(),"touch:request"|"remote:request"|"keys:request"|"game:request"|"tablet:request"|"slides:request"|"media:request")=>{

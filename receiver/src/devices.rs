@@ -28,9 +28,9 @@ impl Stream {
     }
 }
 #[derive(Default)]
-struct Modules(Vec<u32>);
+pub(crate) struct Modules(Vec<u32>);
 impl Modules{
-    async fn load(&mut self,args:&[&str])->Result<()>{
+    pub(crate) async fn load(&mut self,args:&[&str])->Result<()>{
         let result=Command::new("pactl").arg("load-module").args(args).kill_on_drop(true).output().await?;
         ensure!(result.status.success());
         self.0.push(std::str::from_utf8(&result.stdout)?.trim().parse()?);
