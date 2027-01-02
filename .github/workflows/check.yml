@@ -25,6 +25,9 @@ jobs:
       - run: python -m pip check
       - run: python bridge.py --help
       - run: python -m unittest -v
+      - name: Test the input portal on an isolated D-Bus session
+        if: runner.os == 'Linux'
+        run: dbus-run-session -- env PB_TEST_BUS=private python -m qa.portal_session
       - if: runner.os == 'Linux'
         run: python stream_load.py --seconds 5
       - run: node --check web/phone.js

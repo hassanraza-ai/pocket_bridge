@@ -148,18 +148,23 @@ class OneScan(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(phone.idle_until)
         await ws.close()
 
-    async def test_idle_refuses_data_and_ping_cannot_extend_deadline(self):
-        for expire in (False, True):
-            ws = await self.open_native()
-            await ws.send_str("session:idle")
-            self.assertEqual(await ws.receive_str(timeout=2), "session:idle")
-            self.assertEqual(self.session.idle_timeout, 1800)
-            if expire:
-                self.session.idle_until = 0
-                await ws.send_str("ping")
-            else:
-                await ws.send_bytes(bytes([6, 54, 1]))
-            msg = await ws.receive(timeout=2)
-            self.assertEqual((msg.type, msg.data), (WSMsgType.CLOSE, 4002 if expire else 1008))
-            self.assertFalse(self.session.readings.last)
-            await ws.close()
+    async def test_idle_refuses_data(self):
+        ws = await self.open_native()
+        await ws.send_str("session:idle")
+        self.assertEqual(await ws.receive_str(timeout=2), "session:idle")
+        await ws.send_bytes(bytes([6, 54, 1]))
+        msg = await ws.receive(timeout=2)
+        self.assertEqual((msg.type, msg.data), (WSMsgType.CLOSE, 1008))
+        self.assertFalse(self.session.readings.last)
+        await ws.close()
+
+    async def test_ping_cannot_extend_idle_deadline(self):
+        ws = await self.open_native()
+        await ws.send_str("session:idle")
+        self.assertEqual(await ws.receive_str(timeout=2), "session:idle")
+        self.assertEqual(self.session.idle_timeout, 1800)
+        self.session.idle_until = 0
+        await ws.send_str("ping")
+        msg = await ws.receive(timeout=2)
+        self.assertEqual((msg.type, msg.data), (WSMsgType.CLOSE, 4002))
+        await ws.close()
