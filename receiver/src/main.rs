@@ -15,7 +15,7 @@ use network::{Endpoint,Route,Socket,secret};
 use trust::Trust;
 use ui::{Ui,screen,qr};
 use serde_json::json;
-use tokio::{net::{TcpListener,UdpSocket},time::{interval,Instant,Duration,timeout}};
+use tokio::{net::{UdpSocket},time::{interval,Instant,Duration,timeout}};
 use tokio_tungstenite::tungstenite::Message;
 use futures_util::{SinkExt,StreamExt};
 use subtle::ConstantTimeEq;
@@ -27,7 +27,7 @@ async fn send(ws:&mut Socket,text:&str)->Result<()>{
     timeout(Duration::from_secs(3),ws.send(Message::Text(text.into()))).await??;
     Ok(())
 }
-async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
+async fn live(mut ws:Socket,ui:&mut Ui,auto:bool,route:&Route)->Result<()>{
     let mut phase=pb_link(0,if auto{2}else{1},0,0);
     let mut cast=cast::Cast::default();
     let mut tools=devices::Devices::default();
@@ -35,6 +35,7 @@ async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
     let result:Result<()> = async {
     let mut entered=Instant::now();
     let mut last=entered;
+    let mut checked=entered;
     let mut tick=interval(Duration::from_millis(200));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     ui.rotate();
@@ -42,6 +43,11 @@ async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
     loop {
         tokio::select!{
             _=tick.tick()=>{
+                if checked.elapsed().as_secs()>=2{
+                    let current=route.clone();
+                    ensure!(tokio::task::spawn_blocking(move||current.current()).await?);
+                    checked=Instant::now();
+                }
                 ensure!(last.elapsed().as_secs()<18,"phone lost");
                 if pb_link(phase,7,entered.elapsed().as_secs() as u32,1800)==4 {
                     let _=ws.close(Some(tokio_tungstenite::tungstenite::protocol::CloseFrame{
@@ -50,6 +56,7 @@ async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
                 }
                 if input.poll(&mut ws).await?{ui.rotate();}
                 let mut view=if phase==3{screen("standby","Still connected","Choose another device on the phone.")}else{tools.screen()};
+                view["lan"]=json!(route.lan.is_some());
                 input.present(&mut view);
                 cast.action("",&mut ws).await?;
                 cast.view(&mut view);
@@ -105,7 +112,9 @@ async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
 
 async fn listen(route:&Route,ui:&mut Ui,trust:&mut Trust,test:bool)->Result<()> {
     let ep=Endpoint::new(route)?;
-    let listener=TcpListener::bind((route.local,8443)).await?;
+    let listener=route.bind().await?;
+    let lan=route.lan.is_some();
+    let opened=Instant::now();
     let udp=UdpSocket::bind((route.local,0)).await?;
     let mut manual=test;
     let mut retry=interval(Duration::from_secs(2));
@@ -119,7 +128,12 @@ async fn listen(route:&Route,ui:&mut Ui,trust:&mut Trust,test:bool)->Result<()> 
         if manual{view["manual"]=json!(token);}
         if test{view["address"]=json!(ep.url);}
         view["buttons"]["switch_pair"]=json!(if manual{"Use one scan"}else{"Use manual code"});
-        if trust.key.is_some(){
+        if lan{
+            view["lan"]=json!(true);
+            view["detail"]=json!("One session on the selected private network. Expires after five minutes without a connection.");
+            view["buttons"]["network"]=json!("Return to USB");
+        }
+        if !lan && trust.key.is_some(){
             view["buttons"]["forget"]=json!("Forget phone");
             if trust.item.is_none(){view["buttons"]["protect"]=json!("Protect pairing");}
         }
@@ -129,9 +143,9 @@ async fn listen(route:&Route,ui:&mut Ui,trust:&mut Trust,test:bool)->Result<()> 
             tokio::select!{
                 _=retry.tick()=>{
                     ui.refresh();
-                    if !test && network::tether().as_ref()!=Some(route){return Ok(())}
+                    if !route.current() || (lan&&opened.elapsed().as_secs()>=300){return Ok(())}
                     if issued.elapsed().as_secs()>=300{continue 'pair}
-                    if !test{
+                    if !test&&!lan{
                         let notice=format!("pbt1|{}|{nonce}",ep.url);
                         if let Some(tag)=trust.tag(&notice){
                             let _=udp.send_to(format!("{notice}|{tag}").as_bytes(),(route.peer,38441)).await;
@@ -142,20 +156,22 @@ async fn listen(route:&Route,ui:&mut Ui,trust:&mut Trust,test:bool)->Result<()> 
                     match action.as_str(){
                         "quit"=>bail!("quit"),
                         "switch_pair" if !test=>manual=!manual,
-                        "forget" if !test=>trust.forget()?,
-                        "protect" if !test=>if let Some(key)=trust.key.clone(){trust.save(key,true)?},
+                        "network" if lan=>return Ok(()),
+                        "forget" if !test&&!lan=>trust.forget()?,
+                        "protect" if !test&&!lan=>if let Some(key)=trust.key.clone(){trust.save(key,true)?},
                         _=>{}
                     }
                     continue 'pair
                 }
                 incoming=listener.accept()=>{
                     let (stream,from)=incoming?;
-                    if from.ip()!=route.peer{continue}
+                    if !route.permits(from.ip()){continue}
                     let Ok(Ok(Some(mut ws)))=timeout(Duration::from_secs(4),ep.open(stream)).await else{continue};
                     let Ok(Some(Ok(Message::Text(cred))))=timeout(Duration::from_secs(8),ws.next()).await else{continue};
+                    if lan && cred.starts_with("enroll:"){continue}
                     let enroll=cred.starts_with("enroll:")&&!test;
                     let proof=cred.strip_prefix("enroll:").unwrap_or(&cred);
-                    let auto=!test&&!enroll&&trust.tag(&format!("join|{}|{nonce}",ep.url))
+                    let auto=!test&&!lan&&!enroll&&trust.tag(&format!("join|{}|{nonce}",ep.url))
                         .is_some_and(|mac|eq(proof,&format!("auto:{mac}")));
                     if issued.elapsed().as_secs()>=300 || (!auto && !eq(proof,&if manual{token.clone()}else{format!("scan:{token}")})){
                         let _=ws.close(Some(tokio_tungstenite::tungstenite::protocol::CloseFrame{code:1008.into(),reason:"pair again".into()})).await;
@@ -185,7 +201,9 @@ async fn listen(route:&Route,ui:&mut Ui,trust:&mut Trust,test:bool)->Result<()> 
                         trust.save(key.clone(),trust.item.is_some())?;
                         send(&mut ws,&format!("remembered:{key}")).await?;
                     }
-                    if live(ws,ui,auto).await.is_err_and(|e|e.to_string()=="quit"){bail!("quit")}
+                    if !route.current(){return Ok(())}
+                    if live(ws,ui,auto,route).await.is_err_and(|e|e.to_string()=="quit"){bail!("quit")}
+                    if lan{return Ok(())}
                     manual=test;
                     continue 'pair
                 }
@@ -214,7 +232,7 @@ async fn run()->Result<()> {
         if ui.command().await=="quit"{return Ok(())}
     };
     loop {
-        let route=if test{Some(Route{local:[127,0,0,1].into(),peer:[127,0,0,1].into(),interface:"lo".into()})}else{network::tether()};
+        let route=if test{Some(Route{local:[127,0,0,1].into(),peer:[127,0,0,1].into(),interface:"lo".into(),lan:None})}else{network::tether()};
         let mut text="Enable USB tethering on Android.";
         if let Some(route)=route{
             if let Err(e)=listen(&route,&mut ui,&mut trust,test).await{
@@ -223,10 +241,20 @@ async fn run()->Result<()> {
             }
         }
         ui.rotate();
-        ui.show(screen("waiting","Connect your phone",text));
+        let routes=if test{vec![]}else{network::available()};
+        let mut waiting=screen("waiting","Connect your phone",text);
+        for (i,link) in routes.iter().enumerate(){
+            waiting["buttons"][format!("lan_{i}")]=json!(format!("Use trusted network · {} ({})",link.interface,link.local));
+        }
+        ui.show(waiting);
         tokio::select!{
             _=tokio::time::sleep(Duration::from_secs(2))=>{},
-            action=ui.command()=>if action=="quit"{break},
+            action=ui.command()=>{
+                if action=="quit"{break}
+                if let Some(route)=action.strip_prefix("lan_").and_then(|n|n.parse::<usize>().ok()).and_then(|n|routes.get(n)){
+                    if route.current() && listen(route,&mut ui,&mut trust,false).await.is_err_and(|e|e.to_string()=="quit"){break}
+                }
+            },
         }
     }
     Ok(())
