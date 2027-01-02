@@ -32,14 +32,15 @@ def click(label, scroll=False, inspect_only=False):
 
 adb("install", "-t", sys.argv[1])
 adb("shell", "am", "start", "-W", "-n", "ai.hassanraza.pocketbridge.studio/ai.hassanraza.pocketbridge.MainActivity")
+click("Scan computer QR", inspect_only=True)
 click("Open device picker", True)
 click("Mic + controls")
 click("Apply selection (3)")
 for attempt in range(7):
     tree = nodes()
-    if any("Selection ready" in n.get("text") for n in tree):
+    if any("Selection ready" in (n.get("text") + n.get("content-desc")) for n in tree):
         break
-    if any("Microphone + Touchpad + Keyboard" in n.get("text") for n in tree):
+    if any("Microphone + Touchpad + Keyboard" in (n.get("text") + n.get("content-desc")) for n in tree):
         break
     adb("shell", "input", "swipe", "450", "900", "450", "1550", "400")
 else:

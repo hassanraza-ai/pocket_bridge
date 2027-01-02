@@ -46,3 +46,40 @@ gradle = gradle.replace('buildTypes {', '''buildTypes {
             versionNameSuffix = "-studio"
         }''')
 (app / "build.gradle.kts").write_text(gradle + '\nflutter { source = "../.." }\n')
+
+# Only the isolated Studio build embeds the session surface.
+package = src / "java/ai/hassanraza/pocketbridge"
+shutil.copy(studio / "android/SessionHost.kt", package)
+main = package / "MainActivity.kt"
+source = main.read_text()
+anchor = "    }\\n\\n    private fun normalizedCode()".replace("\\n", "\n")
+assert source.count(anchor) == 1
+source = source.replace(anchor, """
+        val pairingActions = (0 until pairing.childCount).map { pairing.getChildAt(it) }
+            .filterIsInstance<Button>().filterNot { it is Switch }
+        val pickerButton = settings.getChildAt(settings.indexOfChild(presets) - 1) as? Button
+        if (pickerButton != null && pairingActions.size >= 2) {
+            studioSession = SessionHost(this, root, status, summary, mapOf(
+                "scan" to pairingActions[0], "manual" to pairingActions[1], "pick" to pickerButton,
+                "start" to startButton, "stop" to stopButton, "disconnect" to disconnectButton,
+                "remember" to remember, "biometric" to confirmSave, "forget" to forget,
+                "background" to backgroundChoice, "front" to front, "hd" to hd, "document" to document,
+                "precise" to precise, "file" to chooseFile
+            )) {
+                when {
+                    sharing -> "live"
+                    standby -> "standby"
+                    connection != null || pending != null -> "busy"
+                    peer != null -> "pair"
+                    else -> "waiting"
+                }
+            }.also { it.mount() }
+        }
+""" + anchor)
+# Manual pairing uses the existing protected input field.
+source = source.replace('                    promptCode()', '''                    run {
+                        studioSession?.classic()
+                        promptCode()
+                    }''').replace('class MainActivity : ComponentActivity() {',
+                    'class MainActivity : ComponentActivity() {\\n    private var studioSession: SessionHost? = null'.replace('\\n', '\n'))
+main.write_text(source)

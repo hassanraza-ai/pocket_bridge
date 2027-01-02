@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'style.dart';
+import 'phone.dart';
 import 'core.dart';
 import 'picker.dart';
 import 'dashboard.dart';
@@ -14,16 +15,21 @@ const channel = MethodChannel('pocketbridge/picker/v1');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final embedded = Platform.isAndroid && WidgetsBinding.instance.platformDispatcher.defaultRouteName == '/session';
   try {
     final core = Core.load();
-    if (Platform.isAndroid) {
+    if (embedded) {
+      runApp(Studio(Phone(core, await phone.invokeMapMethod<String, dynamic>('read') ?? {})));
+    } else if (Platform.isAndroid) {
       final data = (await channel.invokeMapMethod<String, dynamic>('read'))!;
       runApp(Studio(Picker(core, data, (mask) => channel.invokeMethod<void>('apply', mask))));
     } else {
       runApp(Studio(Live(core)));
     }
   } catch (_) {
-    if (Platform.isAndroid) {
+    if (embedded) {
+      await phone.invokeMethod<void>('classic');
+    } else if (Platform.isAndroid) {
       runApp(Studio(Scaffold(body: Center(child: FilledButton(
         onPressed: () => channel.invokeMethod<void>('cancel'),
         child: const Text('Return to device switches'))))));

@@ -18,7 +18,7 @@ class Studio extends StatelessWidget {
   final Widget home;
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'PocketBridge Studio',
+    title: 'PocketBridge Studio', initialRoute: '/',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       useMaterial3: true,

@@ -85,3 +85,58 @@ mod tests {
         assert_eq!(pb_stream(1, 0, 1), 4);
     }
 }
+
+// Session reducer. Low byte = phase, next byte = pending command.
+// Lifecycle observations are authoritative. A request never grants itself.
+const IDLE: u32 = 0;
+const PAIRING: u32 = 1;
+const READY: u32 = 2;
+const ACTIVE: u32 = 3;
+const STALE: u32 = 4;
+const BUSY: u32 = 5;
+const PICK: u32 = 10;
+const START: u32 = 11;
+const STOP: u32 = 12;
+const DISCONNECT: u32 = 13;
+const REVIEW: u32 = 14;
+const CONFIGURE: u32 = 15;
+const DEVICE: u32 = 16;
+const CANCEL: u32 = 17;
+
+#[no_mangle]
+pub extern "C" fn pb_session(state: u32, event: u32, flags: u32) -> u32 {
+    let phase = state & 255;
+    if phase > BUSY || state > 0xffff { return INVALID; }
+    if event <= BUSY { return event; }
+    if event == CANCEL { return phase; }
+    if state >> 8 != 0 && event != DISCONNECT { return INVALID; }
+    let allowed = match event {
+        PICK => matches!(phase, IDLE | PAIRING | READY),
+        START => matches!(phase, PAIRING | READY) && flags & 1 != 0,
+        STOP => phase == ACTIVE,
+        DISCONNECT => matches!(phase, READY | ACTIVE | STALE | BUSY) && flags & 2 != 0,
+        REVIEW => matches!(phase, PAIRING | ACTIVE | READY) && flags & 4 != 0,
+        CONFIGURE => matches!(phase, IDLE | PAIRING | READY | ACTIVE),
+        DEVICE => phase == ACTIVE,
+        _ => false,
+    };
+    if allowed { phase | (event << 8) } else { INVALID }
+}
+
+#[test]
+fn lifecycle_and_double_dispatch() {
+    let start = pb_session(PAIRING, START, 1);
+    assert_ne!(start, INVALID);
+    assert_eq!(pb_session(start, START, 1), INVALID);
+    let active = pb_session(start, ACTIVE, 0);
+    assert_eq!(pb_session(active, PICK, 0), INVALID);
+    let paused = pb_session(pb_session(active, STOP, 0), READY, 0);
+    assert_ne!(pb_session(paused, PICK, 0), INVALID);
+    assert_eq!(pb_session(paused, START, 0), INVALID);
+    assert_ne!(pb_session(paused, START, 1), INVALID);
+    assert_eq!(pb_session(paused, REVIEW, 0), INVALID);
+    assert_eq!(pb_session(STALE, REVIEW, 4), INVALID);
+    let closing = pb_session(paused, DISCONNECT, 2);
+    assert_eq!(pb_session(closing, IDLE, 0), IDLE);
+    assert_eq!(pb_session(IDLE, START, 1), INVALID);
+}
