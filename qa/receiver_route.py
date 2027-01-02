@@ -15,9 +15,11 @@ from pyzbar.pyzbar import decode
 
 
 async def wait(name):
-    async with asyncio.timeout(40):
-        while not (root/name).exists():
-            await asyncio.sleep(.05)
+    deadline = time.monotonic() + 40
+    while not (root/name).exists():
+        if time.monotonic() >= deadline:
+            raise TimeoutError(name)
+        await asyncio.sleep(.05)
     return (root/name).read_text()
 
 
@@ -94,7 +96,7 @@ async def desktop():
     ui = root/"pocketbridge"
     ui.write_text("#!/bin/sh\nexec " + sys.executable + " " + str(Path(__file__).resolve()) + " dashboard " + str(root) + "\n")
     ui.chmod(0o700)
-    proc = await asyncio.create_subprocess_exec(root/"receiver", env=dict(os.environ, HOME=str(root)))
+    proc = await asyncio.create_subprocess_exec(root/"receiver", env=dict(os.environ, HOME=str(root), PYTHONPATH=os.pathsep.join(sys.path)))
     try:
         await wait("received")
         async with aiohttp.ClientSession() as client:
