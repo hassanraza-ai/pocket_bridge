@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -40,6 +40,11 @@ jobs:
           cd "$app"
           flutter pub get
           flutter analyze
+      - name: Test staged Flutter UI with real Rust library
+        id: widgets
+        continue-on-error: true
+        run: |
+          cd "$APP"
           PB_TEST_CORE="$GITHUB_WORKSPACE/studio/core/target/release/libpocket_core.so" flutter test
       - name: Run Linux preview with installed receiver
         if: matrix.platform == 'linux'
@@ -94,6 +99,9 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
           script: python3 studio/qa/android.py output/PocketBridge-Studio-android.apk
+      - name: Require the full widget suite before keeping a build
+        if: steps.widgets.outcome != 'success'
+        run: exit 1
       - uses: actions/upload-artifact@v7
         with:
           name: PocketBridge-Studio-${{ matrix.platform }}

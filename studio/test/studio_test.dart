@@ -26,8 +26,13 @@ void main() {
     await t.pumpWidget(Studio(MediaQuery(
       data: const MediaQueryData(size: Size(320, 700), textScaler: TextScaler.linear(1.8), disableAnimations: true),
       child: Picker(core, {'mask': 2, 'available': 3}, (_) async {}))));
+    final list = find.byType(Scrollable).first;
+    await t.scrollUntilVisible(find.text('Mic only'), 130, scrollable: list);
     expect(find.text('Mic only'), findsOneWidget);
+    expect(find.text('Video call'), findsOneWidget);
     expect(find.text('Mic + controls'), findsNothing);
+    await t.scrollUntilVisible(find.text('Clear'), -90, scrollable: list);
+    await t.ensureVisible(find.text('Clear'));
     await t.tap(find.text('Clear'));
     await t.pumpAndSettle();
     expect(find.text('Apply selection (0)'), findsOneWidget);
