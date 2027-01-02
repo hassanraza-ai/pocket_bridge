@@ -34,6 +34,28 @@ Choose **Set up devices**. The window explains missing packages and offers **Pre
 
 The camera counter measures writes to the virtual device. The desktop preview refreshes at up to eight frames per second to reduce CPU work. The separate call stream targets 30 fps. The microphone meter measures incoming audio. Approximately 50 blocks/s means the receiver is writing 20 ms blocks. The [optional Chrome check](LINUX_AV.md#optional-website-check-on-the-pc) measures what a website actually receives.
 
+## Switch tools without scanning again
+
+Use the matching **0.5.1-alpha test APK and Linux DEB** for this flow. The public 0.5.0-alpha pair predates this change. Keep the Android app visible.
+
+1. Scan the native Linux QR, select a tool and tap **Start sharing**. Compare the six digits and approve the phone.
+2. For **Touchpad** or **Mouse & keyboard**, approve the separate control request on Linux. Some desktops then show a system dialog. Wait for the enabled message before trying the pad.
+3. Tap **Stop sharing** on Android. The PC releases the current devices, including any input permission. The phone shows **Still connected** and clears your previous selection.
+4. Choose **Gamepad**, **Microphone only** or another combination, then tap **Start sharing**. There is no new scan or number comparison. Grant new control permissions on Linux if requested.
+
+| Shortcut | Selected on Android |
+| --- | --- |
+| Microphone only | Microphone |
+| Camera only | Camera |
+| Call | Camera and microphone for a PC call app |
+| Mic + controls | Microphone, touchpad and keyboard |
+| Mouse & keyboard | Touchpad and keyboard |
+| Speaker | PC audio playback on the phone |
+
+Switches below the shortcuts let you build other combinations. The standalone tools run separately. Selecting a shortcut does not start capture.
+
+The connected picker expires after **30 idle minutes**. Active sharing has no 30-minute cutoff. **Disconnect** on Android or **Stop and disconnect** on Linux ends the connection. Leaving the app, a detected desktop lock or losing the network can also end it. A saved USB pairing can reconnect in standby. The browser dashboard and older versions retain their previous behavior.
+
 ## Use the phone as a remote
 
 On the matching development pair, select **Mouse & keyboard** on the phone, tap **Start sharing**, then approve the matching request on Linux. Try pointing and typing in an empty text editor. [Gestures, keyboard shortcuts and limitations](PERIPHERALS.md#mouse-and-keyboard) explain both X11 and Wayland. Use **Call** for camera and microphone or **Speaker** for PC playback. These presets update selections and never start sharing by themselves.

@@ -15,6 +15,8 @@ Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting
 
 [Development plan](PLAN.md) · [Product priorities](PRODUCT.md) · [Use Android as a mouse and keyboard](PERIPHERALS.md#mouse-and-keyboard)
 
+**0.5.1-alpha development pair** · [Switch tools after one scan](DESKTOP.md#switch-tools-without-scanning-again) · [Input approval help](PERIPHERALS.md#if-the-phone-still-asks-for-approval) · [Recommended cross-platform stack](STACK.md)
+
 ## [Download v0.5.0-alpha](https://hassanraza-ai.github.io/pocket_bridge/)
 
 | Platform | Download | Pairing |

@@ -1,6 +1,6 @@
 # Phone speaker and input on Linux
 
-These controls require a matching development APK and desktop DEB. [Set up USB tethering and pair](DESKTOP.md) as usual. Leave mobile data on. Each session needs a fresh choice on Android and approval in the Linux window, even for remembered phones. Keep both screens in view. To refuse or revoke, press **Stop sharing** on the PC. Close the phone app to disconnect.
+These controls require a matching development APK and desktop DEB. [Set up USB tethering and pair](DESKTOP.md) as usual. Leave mobile data on. Each session needs a fresh choice on Android and approval in the Linux window, even for remembered phones. Keep both screens in view. Choose **Decline control** when available, or **Stop and disconnect** on the PC. Close the phone app to disconnect.
 
 ## Mouse and keyboard
 
@@ -9,9 +9,13 @@ In the matching Android and Linux development builds, choose **Mouse & keyboard*
 1. Focus a blank text editor. Move a finger to point. Tap to click, tap with two fingers to right-click, and slide two fingers to scroll. Hold still until the pad says **Dragging**, move your finger and lift to release. Dedicated click and scroll buttons and pointer speed remain available.
 2. Tap **Type on your PC** and compose a line on the phone. **Send** types up to 96 printable ASCII characters into the focused PC application. **Enter** is separate. If the connection drops before confirmation, check the PC before sending again. The app does not retry text.
 3. Use arrows, Backspace, Delete, Tab, Escape, Home, End and page keys. The editing shortcuts send Ctrl+A, C, X, V, Z and F. Copy and paste use the PC clipboard. PocketBridge does not read it. Close the phone keyboard to get back to the full touch area.
-4. Press **Stop sharing** from either side to revoke the whole session. Reconnecting never restores input permission. A drag needs renewal every 120 ms and the receiver releases after 500 ms without renewal.
+4. Tap **Stop sharing** on Android to revoke control and [choose a different tool](DESKTOP.md#switch-tools-without-scanning-again). Choose **Disconnect** to end the pairing session. Reconnecting never restores input permission. A drag needs renewal every 120 ms and the receiver releases after 500 ms without renewal.
 
-Prefer X11 for the first trial. It uses XTEST and the PC's base and Shift layout levels. Release modifier keys and turn off Caps Lock. Wayland uses a virtual US keyboard through uinput and needs existing write access to /dev/uinput. Set a matching US layout and turn off Caps Lock first. Unicode text, secure login prompts, native Windows typing and browser keyboard control are outside this preview. Use a trusted phone keyboard and avoid typing secrets. The phone keyboard app may have its own suggestions or retention policy.
+Prefer X11 for the first trial. It uses XTEST and the PC's base and Shift layout levels. Release modifier keys and turn off Caps Lock. On Wayland, an accessible /dev/uinput uses a virtual US keyboard. Use the matching layout. When that device is unavailable, the 0.5.1 test receiver requests the selected devices through the [Remote Desktop portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.RemoteDesktop.html). Confirm the system dialog if shown. This fallback depends on your desktop and does not cover gamepad or drawing tablet. Unicode text, secure login prompts, native Windows typing and browser keyboard control are outside this preview. Use a trusted phone keyboard and avoid typing secrets. The phone keyboard app may have its own suggestions or retention policy.
+
+### If the phone still asks for approval
+
+Pairing confirms the phone. **Allow mouse and keyboard** grants control for that tool. The phone rechecks the request without repeating keystrokes. An unanswered request expires after 45 seconds. Check the Linux window for a system prompt, a declined request or an unavailable device. If Linux cannot provide the requested input, the matching phone can continue an accompanying mic stream. Stop sharing to retry. Use the matching test versions on both devices.
 
 ## Send one app's audio to the phone
 
