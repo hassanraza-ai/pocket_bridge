@@ -1,12 +1,12 @@
 # PocketBridge Studio
 
-**Development build 0.7.0-alpha** uses a Rust receiver and Flutter interface on Linux x86-64 and ARM64. The standalone DEB runs without Python or an older PocketBridge installation. GTK 3 supplies Flutter’s Linux window and system dialogs. The matching Android APK uses Flutter, the shared Rust session library and Kotlin device adapters.
+**Public prerelease 0.7.0-alpha** uses a Rust receiver and Flutter interface on Linux x86-64 and ARM64. The standalone DEB runs without Python or an older PocketBridge installation. GTK 3 supplies Flutter’s Linux window and system dialogs. The matching Android APK uses Flutter, the shared Rust session library and Kotlin device adapters.
 
-**Public release 0.6.0-alpha** still uses the previous runtime. [Installation instructions for that release](https://github.com/hassanraza-ai/pocket_bridge/blob/v0.6.0-alpha/STUDIO.md) apply to the website downloads. Development packages are temporary [Studio workflow artifacts](https://github.com/hassanraza-ai/pocket_bridge/actions/workflows/studio.yml). Use a successful run and take both packages from that run.
+[Download the APK, Linux DEBs and SHA256SUMS](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.7.0-alpha). Use both packages from this release. Check them against SHA256SUMS before installing.
 
-## Test the development build
+## Install the prerelease
 
-1. Stop previous receivers. Extract the artifact for your CPU. On a Debian or Ubuntu desktop with glibc 2.35 or later run `sudo apt install ./PocketBridge-0.7.0-alpha-linux-x86_64.deb` or substitute `arm64`. Review the proposed changes. The package upgrades the existing Studio DEB. Open PocketBridge from Applications as your desktop user.
+1. Stop previous receivers. Download the DEB for your CPU. On a Debian or Ubuntu desktop with glibc 2.35 or later run `sudo apt install ./PocketBridge-0.7.0-alpha-linux-x86_64.deb` or substitute `arm64`. Review the proposed changes. The package upgrades the existing Studio DEB. Open PocketBridge from Applications as your desktop user.
 2. Install the matching Android Studio APK. CI test signatures can change. An incompatible signature may require uninstalling the earlier Studio app, which removes its saved pairing. Avoid running two phone clients together.
 3. Plug in the cable and enable USB tethering. Internet traffic continues to use the existing route. The normal connection needs neither ADB nor USB debugging. If using a trusted private LAN instead, select its interface on the waiting screen. A LAN invite expires after five minutes and ends after one session.
 4. Scan the PC QR, choose devices and tap **Start sharing**. Approve only matching numbers on the PC. For manual entry select **Use manual code** and enter the address and separate code on Android. Automatic reconnect is optional on USB. It returns to standby with no devices sharing.

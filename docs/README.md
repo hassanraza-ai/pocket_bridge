@@ -1,19 +1,19 @@
 # PocketBridge downloads
 
-## Android and Linux DEB · v0.6.0-alpha
+## Android and Linux DEB · v0.7.0-alpha
 
-[Download website](https://hassanraza-ai.github.io/pocket_bridge/) · [Setup and troubleshooting](https://github.com/hassanraza-ai/pocket_bridge/blob/main/DESKTOP.md) · [Automated evidence](https://github.com/hassanraza-ai/pocket_bridge/blob/main/PROGRESS.md)
+[Download website](https://hassanraza-ai.github.io/pocket_bridge/) · [Setup and troubleshooting](https://github.com/hassanraza-ai/pocket_bridge/blob/main/STUDIO.md) · [Automated evidence](https://github.com/hassanraza-ai/pocket_bridge/blob/main/PROGRESS.md)
 
 | Platform | Download | Pairing |
 |---|---|---|
-| Android 8+ | [APK](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.6.0-alpha/PocketBridge-0.6.0-alpha-android.apk) | Optional background sharing |
-| Linux x86-64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.6.0-alpha/PocketBridge-0.6.0-alpha-linux-x86_64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-x86_64.AppImage) | One scan in Studio, manual in dashboard |
-| Linux ARM64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.6.0-alpha/PocketBridge-0.6.0-alpha-linux-arm64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-arm64.AppImage) | One scan in Studio, manual in dashboard |
+| Android 8+ | [APK](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.7.0-alpha/PocketBridge-0.7.0-alpha-android.apk) | Optional background sharing |
+| Linux x86-64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.7.0-alpha/PocketBridge-0.7.0-alpha-linux-x86_64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-x86_64.AppImage) | One scan in Studio, manual in dashboard |
+| Linux ARM64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.7.0-alpha/PocketBridge-0.7.0-alpha-linux-arm64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-arm64.AppImage) | One scan in Studio, manual in dashboard |
 | Windows x64 | [Installer](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-windows-x64-setup.exe) · [Portable EXE](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-windows-x64.exe) | Manual |
 | macOS | [Apple silicon](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-macos-arm64.tar.gz) · [Intel](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-macos-x86_64.tar.gz) | Manual, terminal receiver |
 | Xcode on Apple silicon | [iOS Simulator ZIP](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-ios-simulator-arm64.zip) | Development only, no physical iPhone installer |
 
-[Android and DEB checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.6.0-alpha/SHA256SUMS) · [Android and DEB manifest](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.6.0-alpha/TEST-MANIFEST.json) · [Release notes](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.6.0-alpha) · [Previous releases](https://github.com/hassanraza-ai/pocket_bridge/releases)
+[Android and DEB checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.7.0-alpha/SHA256SUMS) · [Android and DEB manifest](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.7.0-alpha/TEST-MANIFEST.json) · [Release notes](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.7.0-alpha) · [Previous releases](https://github.com/hassanraza-ai/pocket_bridge/releases)
 
 AppImages, Windows and Apple downloads use v0.5.0-alpha. [Checksums for those files](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/SHA256SUMS) · [Build manifest](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/TEST-MANIFEST.json)
 
@@ -26,8 +26,8 @@ Download SHA256SUMS for the version of each file. Check the complete file name a
 ### Android and Linux desktop
 
 1. Install **PocketBridge Studio**. This test APK uses a temporary signature. If a previous Studio installation has a different key, remove only Studio and pair again. Revoke temporary APK installation permissions after use.
-2. On Ubuntu or Debian, use `uname -m` to select x86-64 for `x86_64` or ARM64 for `aarch64`. Use the matching DEB with glibc 2.35+, GTK 3 and Python 3.10+. No older PocketBridge installation is required. Quit any running receivers first. The DEB conflicts with the original alpha package. Review changes in APT before proceeding.
-3. Enable **USB tethering** in Android settings. Launch **PocketBridge** from Applications. Choose **Set up devices** if needed. Approve driver installation only after reviewing the prompt.
+2. On Ubuntu or Debian, use `uname -m` to select x86-64 for `x86_64` or ARM64 for `aarch64`. Use the matching DEB with glibc 2.35+ and GTK 3. No Python runtime or older PocketBridge installation is required. Quit any running receivers first. The DEB conflicts with the original alpha package. Review changes in APT before proceeding.
+3. Enable **USB tethering** in Android settings. Launch **PocketBridge** from Applications. Choose **Connection & device settings** → **Install virtual camera** if needed. Approve driver installation only after reviewing the prompt.
 4. Scan the QR with the phone app. Select Camera and Microphone, tap **Start sharing** and compare the six digits. Approve on Linux if they match. Choose PocketBridge in your call app. Use **Test my call** for a separate browser check.
 5. On Android tap **Stop sharing** and pick another tool without a new scan. For Home or Back, turn on **Keep sharing in background** before starting and allow notifications. The app disconnects after 30 idle minutes or when you choose **Disconnect**. Approve each input mode once per connection. For the tablet or gamepad confirm any Linux system prompt.
 6. Use **Disconnect** on the phone or **Stop and disconnect** on Linux when finished. Close minimizes the connected PC window by default. Use **Quit** to exit. Optional USB reconnect starts idle. [More modes and Trusted Wi-Fi](https://github.com/hassanraza-ai/pocket_bridge/blob/main/DESKTOP.md) · [Radio capabilities](https://github.com/hassanraza-ai/pocket_bridge/blob/main/RADIOS.md)

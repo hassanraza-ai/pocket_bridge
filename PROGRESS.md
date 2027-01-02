@@ -2,7 +2,7 @@
 
 Source preview for supervised testing. Physical phone, USB cable, carrier internet, battery and long-call checks remain open. [Alpha packages and setup](docs/README.md) are for supervised testing only.
 
-## Studio 0.7.0-alpha development build
+## Studio 0.7.0-alpha prerelease
 
 The [matched Studio build](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53305178217) passed on Android 14, Linux x86-64 and Linux ARM64. Both DEBs installed cleanly and launched Flutter with the standalone Rust receiver. Package and dependency checks excluded Python from the runtime. The emulator exercised picker restoration, battery sharing, standby, resume and disconnect. It sent a key from Flutter, switched to standby, selected the same controls again and received another acknowledgement without a second approval.
 
@@ -10,7 +10,7 @@ The [receiver checks](https://github.com/hassanraza-ai/pocket_bridge/actions/run
 
 The [virtual call tests](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53305271010) fed synthetic 1280 × 720 JPEG frames and mono PCM into the Rust receiver. In five seconds of Chromium measurement on each sound server, PulseAudio and PipeWire both recorded 30.0 distinct fps, a 35 ms 95th percentile frame gap and audible signal. Both receiver queue drop counters were zero in the final sample. This short check does not establish sustained performance on physical hardware.
 
-See [Studio setup](STUDIO.md) and the [hardware checklist](HARDWARE.md). Physical USB pairing and reconnect, Wayland portal consent, uinput gamepad and stylus behavior, Sway display capture, phone audio routing, Bluetooth accessories, device setup, long calls and battery use still need testing. Website downloads remain on the previous release.
+See [Studio setup](STUDIO.md) and the [hardware checklist](HARDWARE.md). Physical USB pairing and reconnect, Wayland portal consent, uinput gamepad and stylus behavior, Sway display capture, phone audio routing, Bluetooth accessories, device setup, long calls and battery use still need testing. [Public packages and checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.7.0-alpha) are available for hardware testing.
 
 ## Historical public prerelease · v0.5.0-alpha
 
