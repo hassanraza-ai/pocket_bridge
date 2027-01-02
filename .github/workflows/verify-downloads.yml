@@ -61,15 +61,17 @@ jobs:
               assert page.locator("pre").first.is_visible()
               links = page.locator('a[href*="/releases/download/"]').evaluate_all("els => els.map(e => e.href)")
               browser.close()
-          assert len(set(links)) == len(links) == 12 and all(url.startswith(prefix) for url in links)
+          assert len(set(links)) == len(links) == 14 and all(url.startswith(prefix) for url in links)
           digests = {}
           sizes = {}
-          for version in ("v0.5.0-alpha",):
+          for version in ("v0.5.0-alpha", "v0.5.1-alpha"):
               with urllib.request.urlopen("https://api.github.com/repos/hassanraza-ai/pocket_bridge/releases/tags/" + version, timeout=30) as r:
                   assets = json.load(r)["assets"]
               digests.update({a["browser_download_url"]: a["digest"] for a in assets})
               sizes.update({a["browser_download_url"]: a["size"] for a in assets})
-          public_files = {u for u in digests if not u.endswith("NOTICES.txt")}
+          public_files = {u for u in digests if not u.endswith("NOTICES.txt")
+                          and not ("/v0.5.0-alpha/" in u and u.endswith((".deb", ".apk")))}
+          assert len([u for u in public_files if "/v0.5.1-alpha/" in u]) == 5
           assert set(links) == public_files, (set(links) ^ public_files)
           for url in links:
               assert url in digests

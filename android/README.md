@@ -2,7 +2,7 @@
 
 Experimental foreground sender for Android 8 and newer. Kotlin, CameraX, AudioRecord, SensorManager and a pinned OkHttp WebSocket. See [alpha APK and setup](../docs/README.md).
 
-For the current [matched Android and Linux preview](../PROGRESS.md), start with the [native desktop guide](../DESKTOP.md). It covers the single-scan QR, explicit approval, radio access, desk view, Sway display, selected transfers, narrow remote modes and optional private Wi-Fi. Use the matching test APK and DEB together. These changes are available in v0.5.0-alpha.
+For the current [matched Android and Linux preview](../PROGRESS.md), start with the [native desktop guide](../DESKTOP.md). It covers the single-scan QR, explicit approval, radio access, desk view, Sway display, selected transfers, narrow remote modes and optional private Wi-Fi. Use the matching test APK and DEB together. Use v0.5.1-alpha.
 
 The 0.5.1-alpha test pair adds [tool switching](../DESKTOP.md#switch-tools-without-scanning-again). Stop sharing on the phone to release devices while keeping the connection. Disconnect ends it. The connected picker can stay idle for 30 minutes in the foreground.
 

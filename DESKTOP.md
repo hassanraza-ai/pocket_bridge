@@ -1,6 +1,6 @@
 # PocketBridge for Linux · Desktop preview
 
-Use an Android camera and microphone in a Linux call while the same USB cable carries internet. The native window supports pairing, preview, system output, reconnect and driver setup. The command-line receiver and browser dashboard remain available separately. **This is a test build.** Use v0.5.0-alpha for the native window.
+Use an Android camera and microphone in a Linux call while the same USB cable carries internet. The native window supports pairing, preview, system output, reconnect and driver setup. The command-line receiver and browser dashboard remain available separately. **This is a test build.** Use v0.5.1-alpha for the native window.
 
 ## Install the matched pair
 
@@ -9,7 +9,7 @@ Use an Android camera and microphone in a Linux call while the same USB cable ca
 
    ```sh
    sha256sum -c --ignore-missing SHA256SUMS
-   sudo apt install ./PocketBridge-0.5.0-alpha-linux-x86_64.deb
+   sudo apt install ./PocketBridge-0.5.1-alpha-linux-x86_64.deb
    ```
 
    To keep an existing installation in place, [extract the DEB and run the CLI](LINUX_AV.md) instead. The administrator helper is available only from the installed package.
@@ -36,7 +36,7 @@ The camera counter measures writes to the virtual device. The desktop preview re
 
 ## Switch tools without scanning again
 
-Use the matching **0.5.1-alpha test APK and Linux DEB** for this flow. The public 0.5.0-alpha pair predates this change. Keep the Android app visible.
+Use the matching **0.5.1-alpha test APK and Linux DEB** for this flow. The older 0.5.0-alpha pair predates this change. Keep the Android app visible.
 
 1. Scan the native Linux QR, select a tool and tap **Start sharing**. Compare the six digits and approve the phone.
 2. For **Touchpad** or **Mouse & keyboard**, approve the separate control request on Linux. Some desktops then show a system dialog. Wait for the enabled message before trying the pad.

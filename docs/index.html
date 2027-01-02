@@ -13,9 +13,9 @@
 <nav aria-label="Main"><a href="#setup">Setup</a><a href="https://github.com/hassanraza-ai/pocket_bridge">GitHub ↗</a></nav></header>
 <main>
 <section class="hero">
-<div><small>TEST RELEASE &nbsp; / &nbsp; v0.5.0-alpha</small>
+<div><small>ANDROID + LINUX DEB &nbsp; / &nbsp; v0.5.1-alpha</small>
 <h1>One cable. <em>Camera, mic and internet.</em></h1>
-<p>Pair Android with Linux in one scan. Join calls, control slides or send a file while your phone supplies internet over USB tethering. No USB debugging or ADB required.</p>
+<p>Scan once. Switch from microphone to touchpad or gamepad while your phone supplies internet over USB tethering. No USB debugging or ADB required.</p>
 <a class="button" href="#download">Get PocketBridge ↓</a><a class="guide" href="#setup">How to pair →</a>
 </div>
 <svg aria-hidden="true" class="scene" viewBox="0 0 520 370">
@@ -43,16 +43,16 @@
 <section id="download">
 <small>CHOOSE YOUR DEVICES</small>
 <h2>Downloads</h2>
-<p>For one-scan pairing and system-wide call devices, start with <strong>Android + Linux DEB</strong>. This alpha passed virtual tests. Physical testing is still pending.</p>
+<p>For one-scan pairing and system-wide call devices, start with <strong>Android + Linux DEB</strong>. Use v0.5.1-alpha for both. AppImage, Windows and Apple downloads remain on v0.5.0-alpha. Tested virtually. Physical testing is pending.</p>
 <div class="grid">
 <article class="match"><small>01 &nbsp; PHONE</small><h3>Android</h3>
 <p>Android 8+. Install PocketBridge USB Test. A temporary signature may require removing the old test app, which clears its pairing.</p>
-<a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-android.apk">Download APK ↓</a>
+<a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.1-alpha/PocketBridge-0.5.1-alpha-android.apk">Download APK ↓</a>
 <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/android/README.md">Phone guide ↗</a></article>
 <article class="match"><small>02 &nbsp; LINUX DESKTOP</small><h3>Ubuntu &amp; Debian</h3>
 <p>Native desktop with setup, pairing, call checks and remote controls. Requires glibc 2.35+, Python 3.10+ and GTK 3.</p>
-<a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-x86_64.deb">DEB · x86-64 ↓</a>
-<a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-arm64.deb">DEB · ARM64 ↓</a></article>
+<a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.1-alpha/PocketBridge-0.5.1-alpha-linux-x86_64.deb">DEB · x86-64 ↓</a>
+<a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.1-alpha/PocketBridge-0.5.1-alpha-linux-arm64.deb">DEB · ARM64 ↓</a></article>
 <article><small>LINUX &nbsp; / &nbsp; PORTABLE</small><h3>AppImage</h3>
 <p>Use the terminal and browser dashboard on a compatible Linux system. Pair with a QR and separate code. Drivers are configured separately.</p>
 <a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-x86_64.AppImage">AppImage · x86-64 ↓</a>
@@ -70,24 +70,26 @@
 <a class="button" href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-ios-simulator-arm64.zip">Simulator ZIP ↓</a>
 <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/ios/README.md">iPhone source guide ↗</a></article>
 </div>
-<div class="checks"><a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/SHA256SUMS">SHA-256 checksums ↓</a><a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/TEST-MANIFEST.json">Build manifest ↓</a><a href="https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.5.0-alpha">Release notes ↗</a><a href="https://github.com/hassanraza-ai/pocket_bridge/releases">All versions ↗</a></div>
+<div class="checks"><a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.1-alpha/SHA256SUMS">0.5.1 checksums ↓</a><a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.1-alpha/TEST-MANIFEST.json">0.5.1 manifest ↓</a><a href="https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.5.1-alpha">Release notes ↗</a><a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/SHA256SUMS">0.5.0 checksums ↓</a><a href="https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/TEST-MANIFEST.json">0.5.0 manifest ↓</a><a href="https://github.com/hassanraza-ai/pocket_bridge/releases">All versions ↗</a></div>
 </section>
 <section id="setup"><small>ANDROID + LINUX DEB</small><h2>Connect your devices</h2>
 <ol>
 <li><b>Connect a USB data cable</b><p>Install the matching APK and DEB. Turn on USB tethering in Android settings and check that the PC can browse. Some phones require enabling it again after unplugging.</p></li>
 <li><b>Open PocketBridge on Linux</b><p>Launch it from Applications or run <code>pocketbridge-desktop</code>. Choose <strong>Set up devices</strong> to review the camera and microphone dependencies. Installation needs your approval.</p></li>
-<li><b>Scan once and compare</b><p>Scan the window’s QR inside PocketBridge USB Test. Choose Camera and Microphone, then tap <strong>Start sharing</strong>. Compare the six digits on both screens and approve on Linux. No typing needed. Keep the phone app visible.</p></li>
+<li><b>Scan once and compare</b><p>Scan the window’s QR inside PocketBridge USB Test. Choose <strong>Microphone only</strong>, <strong>Call</strong> or another combination, then tap <strong>Start sharing</strong>. Compare the six digits on both screens and approve on Linux. No typing needed. Keep the phone app visible.</p></li>
 <li><b>Choose PocketBridge in your call</b><p>Grant website permissions and choose PocketBridge for both inputs. Check the Linux status panel or run <strong>Test my call</strong>. The small preview refreshes more slowly than the call stream, which targets 720p at 30 fps.</p></li>
 </ol>
-<details><summary>Which Linux download should I use?</summary><p>Run <code>uname -m</code>. Pick x86-64 for <code>x86_64</code> or ARM64 for <code>aarch64</code>. For the desktop app pick the DEB. From the download folder, check the downloaded files against SHA256SUMS before installing. Example for x86-64</p>
+<details><summary>Which Linux download should I use?</summary><p>Run <code>uname -m</code>. Pick x86-64 for <code>x86_64</code> or ARM64 for <code>aarch64</code>. For the desktop app pick the DEB. From the download folder, check the downloaded files against the 0.5.1 SHA256SUMS before installing. Example for x86-64</p>
 <pre>sha256sum -c --ignore-missing SHA256SUMS
-sudo apt install ./PocketBridge-0.5.0-alpha-linux-x86_64.deb</pre>
+sudo apt install ./PocketBridge-0.5.1-alpha-linux-x86_64.deb</pre>
 <p>Check that each file you need shows OK. The DEB conflicts with the original alpha package. Review changes before accepting. <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/DESKTOP.md">Desktop guide ↗</a></p></details>
+<details><summary>How do I switch tools without scanning again?</summary><p>Tap <strong>Stop sharing</strong> on Android, choose your next tool and tap <strong>Start sharing</strong>. Keep the app visible. The connection stays open for 30 idle minutes. Choose <strong>Disconnect</strong> when finished.</p></details>
+<details><summary>I approved my phone. Why is the touchpad still waiting?</summary><p>Compare the six digits to pair. Then choose <strong>Allow mouse and keyboard</strong> on Linux. Confirm any system prompt. Input expires after 45 seconds without approval. Check that both apps are on 0.5.1 and restart sharing to retry. <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/PERIPHERALS.md#if-the-phone-still-asks-for-approval">Input help ↗</a></p></details>
 <details><summary>Why am I asked for a 16-character code?</summary><p>The Windows, Mac, AppImage and command-line receivers use the browser dashboard. Select the private address, scan its QR and enter its separate code. Keep the terminal open. For one scan, use the Linux DEB’s native window and the matching Android app. <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/docs/README.md">All setup steps ↗</a></p></details>
 <details><summary>What else can the Linux desktop do?</summary><p>Use Android as a touchpad, keyboard, document camera, media remote or second screen on supported Sway desktops. Send selected files or text. Each sensitive control requires approval. <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/DESKTOP.md#files-and-text">Explore the controls ↗</a></p></details>
 <details><summary>Can I use the phone’s Bluetooth and hotspot?</summary><p>Request a BLE scan, read a supported accessory’s battery or play PC audio through an already connected headset. Android controls the radio. The app can report hotspot status on Android 16+ when available. Hotspot and USB internet together depend on the device and carrier. <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/RADIOS.md">Radio limits ↗</a></p></details>
-<details><summary>How do I stop sharing?</summary><p>Tap <strong>Stop sharing</strong> on either device. For a console session, press Ctrl+C to exit. Closing a browser tab alone can leave sharing active. Never expose the receiver to the public internet. <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/SECURITY.md">Privacy and permissions ↗</a></p></details>
+<details><summary>How do I stop sharing?</summary><p>Tap <strong>Stop sharing</strong> on Android to release the current devices. Choose <strong>Disconnect</strong> on Android or <strong>Stop and disconnect</strong> on Linux to end the session. For a console session, press Ctrl+C to exit. Closing a browser tab alone can leave sharing active. Never expose the receiver to the public internet. <a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/SECURITY.md">Privacy and permissions ↗</a></p></details>
 </section>
 </main>
-<footer><span>PocketBridge &nbsp; · &nbsp; v0.5.0-alpha</span><a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/PROGRESS.md">Test evidence ↗</a><a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/HARDWARE.md">Hardware checklist ↗</a></footer>
+<footer><span>PocketBridge &nbsp; · &nbsp; v0.5.1-alpha</span><a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/PROGRESS.md">Test evidence ↗</a><a href="https://github.com/hassanraza-ai/pocket_bridge/blob/main/HARDWARE.md">Hardware checklist ↗</a></footer>
 </body></html>
