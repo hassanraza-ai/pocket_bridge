@@ -3,6 +3,9 @@ import asyncio
 import sys
 import json
 import aiohttp
+import os
+import hashlib
+import base64
 
 
 async def exercise():
@@ -37,6 +40,84 @@ async def exercise():
                 await socket.send_str("session:idle")
                 assert await socket.receive_str(timeout=4) == "session:idle"
                 await socket.send_str("start")
+                async def restart():
+                    await socket.send_str("session:idle")
+                    assert await socket.receive_str(timeout=4) == "session:idle"
+                    await view("standby")
+                    await socket.send_str("start")
+
+                async def review(key, arg="0"):
+                    for _ in range(25):
+                        state = await view("live")
+                        if key in state["buttons"]:
+                            proc.stdin.write(f"PB1:ui/{state['revision']}/{key}/{arg}\\n".encode())
+                            return
+                    raise AssertionError(key)
+
+                if os.getenv("DISPLAY"):
+                    used_remote = False
+                    for kind in ("remote", "slides", "remote"):
+                        await socket.send_str(kind + ":request")
+                        progress = await socket.receive_str(timeout=4)
+                        if progress == "input:pending":
+                            assert kind != "remote" or not used_remote
+                            await review("allow_input")
+                            assert await socket.receive_str(timeout=4) == "input:opening"
+                            progress = await socket.receive_str(timeout=4)
+                        assert progress == "input:active", progress
+                        if kind == "remote":
+                            used_remote = True
+                            await socket.send_bytes(bytes([4, 0, 4, 3]))
+                            await socket.send_bytes(bytes([11, 0]) + b"Test")
+                            assert await socket.receive_str(timeout=4) == "keys:sent"
+                        else:
+                            await socket.send_bytes(bytes([14, 0]))
+                            assert await socket.receive_str(timeout=4) == "buttons:sent"
+                        await restart()
+                    print("XTest approval, key acknowledgement, slide control and approval reuse passed")
+                await socket.send_bytes(bytes([3])+b"[0,1,2,3,null,null,null]")
+                await view("live", "motion")
+                await socket.send_bytes(bytes([10])+b'["motion",3,null]')
+                for kind, key in [("screen", "extend"), ("speaker", "grant")]:
+                    await socket.send_str(kind + ":request")
+                    await review("decline")
+                    assert await socket.receive_str(timeout=4) == kind + ":off"
+                    await restart()
+                await socket.send_str("radios:start")
+                await socket.send_str("radios:hotspot:on")
+                await review("radio_scan")
+                assert await socket.receive_str(timeout=4) == "radios:scan"
+                await socket.send_str("radios:scanning")
+                await socket.send_str("radios:device:0123456789abcdef:Headset")
+                await socket.send_str("radios:done")
+                await review("radio_read")
+                assert await socket.receive_str(timeout=4) == "radios:read:0123456789abcdef"
+                await socket.send_str("radios:reading")
+                await socket.send_str("radios:battery:80")
+                await restart()
+                for incoming in (True, False):
+                    await socket.send_str("parcel:open")
+                    assert await socket.receive_str(timeout=4) == "parcel:ready"
+                    payload = b"Hello?"
+                    digest = "parcel:digest:" + hashlib.sha256(payload).hexdigest()
+                    if incoming:
+                        await socket.send_str('parcel:offer:{"kind":"text","size":6,"name":"Text"}')
+                        await review("receive")
+                        assert await socket.receive_str(timeout=4) == "parcel:next"
+                        await socket.send_bytes(bytes([13]) + payload)
+                        assert await socket.receive_str(timeout=4) == "parcel:next"
+                        await socket.send_str(digest)
+                        assert await socket.receive_str(timeout=4) == "parcel:done"
+                    else:
+                        await review("text_send", base64.b64encode(payload).decode())
+                        assert (await socket.receive_str(timeout=4)).startswith("parcel:offer:")
+                        await socket.send_str("parcel:next")
+                        assert await socket.receive_bytes(timeout=4) == bytes([13]) + payload
+                        await socket.send_str("parcel:next")
+                        assert await socket.receive_str(timeout=4) == digest
+                        await socket.send_str("parcel:done")
+                    await restart()
+                print("Radio, speaker and screen consent, sensor revocation and bidirectional text transfer passed")
                 for n in range(3):
                     await socket.send_bytes(bytes([6, 68, 1]))
                     await view("live", "68%")

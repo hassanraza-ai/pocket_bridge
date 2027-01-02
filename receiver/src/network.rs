@@ -127,7 +127,7 @@ pub fn available()->Vec<Route>{
             let net=u32::from(ip)&mask;
             occupied.push((net,net|!mask));
             if addresses.len()!=1||prefix>30||a["scope"]!="global"||!Ipv4Addr::from(net).is_private()||
-                !Ipv4Addr::from(net|!mask).is_private()||net==ip.into_bits()||net|!mask==ip.into_bits()||
+                !Ipv4Addr::from(net|!mask).is_private()||net==u32::from(ip)||net|!mask==u32::from(ip)||
                 !["UP","LOWER_UP","BROADCAST"].iter().all(|f|flags.iter().any(|v|v==*f))||
                 !(1..=15).contains(&name.len())||!name.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b)){continue}
             let carrier=std::fs::read_to_string(format!("/sys/class/net/{name}/carrier_changes")).unwrap_or_default();
