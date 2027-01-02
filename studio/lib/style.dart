@@ -35,11 +35,10 @@ class Studio extends StatelessWidget {
 class Brand extends StatelessWidget {
   const Brand({super.key});
   @override
-  Widget build(BuildContext context) => const Row(mainAxisSize: MainAxisSize.min, children: [
+  Widget build(BuildContext context) => const Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
     DecoratedBox(decoration: BoxDecoration(color: ink, borderRadius: BorderRadius.all(Radius.circular(12))),
       child: Padding(padding: EdgeInsets.all(9), child: Icon(Icons.phonelink_rounded, color: mint))),
-    SizedBox(width: 10),
-    Flexible(child: Text('PocketBridge', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, letterSpacing: -.5))),
+    Text('PocketBridge', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: -.5)),
   ]);
 }
 

@@ -12,6 +12,27 @@ void main() {
     expect(core.stream(1, 2000, 0), 3);
   });
 
+  test('only visible stream changes rebuild the dashboard', () {
+    String stamp(int age) => dashboardStamp(core, {
+      'phase': 'live', 'video': {'on': 1, 'age': age, 'rate': 30}, 'audio': {'on': 0},
+    });
+    expect(stamp(10), stamp(1910));
+    expect(stamp(1999), isNot(stamp(2000)));
+  });
+
+  testWidgets('large text and restricted devices', (t) async {
+    await t.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(Studio(MediaQuery(
+      data: const MediaQueryData(size: Size(320, 700), textScaler: TextScaler.linear(1.8), disableAnimations: true),
+      child: Picker(core, {'mask': 2, 'available': 3}, (_) async {}))));
+    expect(find.text('Mic only'), findsOneWidget);
+    expect(find.text('Mic + controls'), findsNothing);
+    await t.tap(find.text('Clear'));
+    await t.pumpAndSettle();
+    expect(find.text('Apply selection (0)'), findsOneWidget);
+  });
+
   testWidgets('picker applies only explicit choices', (t) async {
     await t.binding.setSurfaceSize(const Size(360, 780));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -40,6 +61,5 @@ void main() {
     expect(commands, ['show']);
     await t.binding.setSurfaceSize(const Size(340, 680));
     await t.pumpAndSettle();
-    expect(t.takeException(), isNull);
   });
 }

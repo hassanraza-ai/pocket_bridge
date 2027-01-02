@@ -66,7 +66,8 @@ class _PickerState extends State<Picker> {
             ]))))));
   }
 
-  Widget group(String name, int first, int end) => Column(
+  Widget group(String name, int first, int end) =>
+      available & ((1 << end) - (1 << first)) == 0 ? const SizedBox.shrink() : Column(
     crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 23), Text(name, style: title),
       if (first == 9) const Text('These tools run alone. Picking one replaces the current selection.', style: note),
@@ -88,7 +89,7 @@ class _PickerState extends State<Picker> {
     return Scaffold(
       bottomNavigationBar: Material(color: Colors.white, child: SafeArea(top: false, child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
-        child: FilledButton(onPressed: saving ? null : save, child: Text('Apply selection (${selected.length})'))))),
+        child: FilledButton(onPressed: saving ? null : save, child: Text('Apply selection (${selected.length})', textAlign: TextAlign.center))))),
       body: SafeArea(bottom: false, child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 660),
         child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 24), children: [
           Row(children: [
@@ -114,7 +115,7 @@ class _PickerState extends State<Picker> {
           LayoutBuilder(builder: (context, box) {
             final min = MediaQuery.textScalerOf(context).scale(134);
             final cols = ((box.maxWidth + 10) / (min + 10)).floor().clamp(1, 3);
-            final width = (box.maxWidth - 10 * (cols - 1)) / cols;
+            final width = ((box.maxWidth - 10 * (cols - 1)) / cols).floorToDouble();
             return Wrap(spacing: 10, runSpacing: 10, children: [
               for (final p in presets) if (available & p.$2 == p.$2) tile(p, width)]);
           }),

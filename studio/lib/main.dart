@@ -1,4 +1,3 @@
-import 'style.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -6,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'style.dart';
 import 'core.dart';
 import 'picker.dart';
 import 'dashboard.dart';
@@ -42,6 +42,8 @@ class Live extends StatefulWidget {
 
 class _LiveState extends State<Live> {
   Map<String, dynamic> data = {};
+  final level = ValueNotifier<double>(0);
+  String previous = '';
   late final StreamSubscription<String> subscription;
 
   void command(String action) => stdout.writeln('PB1:$action');
@@ -50,8 +52,14 @@ class _LiveState extends State<Live> {
     super.initState();
     subscription = stdin.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
       final next = jsonDecode(line) as Map<String, dynamic>;
+      if (!mounted) return;
       if (data.isEmpty) command('synced');
-      if (mounted) setState(() => data = next);
+      level.value = (next.remove('level') as num).toDouble();
+      final stamp = dashboardStamp(widget.core, next);
+      if (stamp != previous) {
+        previous = stamp;
+        setState(() => data = next);
+      }
     }, onDone: () => exit(0));
     WidgetsBinding.instance.addPostFrameCallback((_) => command('ready'));
   }
@@ -59,9 +67,10 @@ class _LiveState extends State<Live> {
   @override
   void dispose() {
     subscription.cancel();
+    level.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Dashboard(widget.core, data, command);
+  Widget build(BuildContext context) => Dashboard(widget.core, data, command, level: level);
 }

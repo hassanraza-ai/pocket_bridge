@@ -72,9 +72,16 @@ jobs:
             install -Dm644 "studio/core/target/$target/release/libpocket_core.so" "$APP/android/app/src/main/jniLibs/${mapping#*:}/libpocket_core.so"
           done
           cd "$APP"
-          flutter build apk --debug
+          flutter build apk --release
           mkdir "$GITHUB_WORKSPACE/output"
-          cp build/app/outputs/flutter-apk/app-debug.apk "$GITHUB_WORKSPACE/output/PocketBridge-Studio-android.apk"
+          apk="$GITHUB_WORKSPACE/output/PocketBridge-Studio-android.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='ai.hassanraza.pocketbridge.studio'" "$RUNNER_TEMP/badging.txt"
+          for abi in arm64-v8a x86_64 armeabi-v7a; do
+            unzip -tq "$apk" "lib/$abi/libpocket_core.so" "lib/$abi/libapp.so" "lib/$abi/libflutter.so"
+          done
           sudo chown "$(id -u)" /dev/kvm
       - name: Verify native and Flutter round trip
         if: matrix.platform == 'android'

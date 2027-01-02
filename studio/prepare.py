@@ -36,6 +36,13 @@ strings = src / "res/values/strings.xml"
 strings.write_text(strings.read_text().replace(">PocketBridge<", ">PocketBridge Studio<"))
 gradle = re.sub(r' version "[^"]+"', '', (native / "build.gradle.kts").read_text())
 gradle = gradle.replace('id("org.jetbrains.kotlin.android")', 'id("org.jetbrains.kotlin.android")\n    id("dev.flutter.flutter-gradle-plugin")')
-gradle = gradle.replace('".dev"', '".studio"').replace('"-usb-test"', '"-studio"')
-gradle = gradle.replace('applicationId = "ai.hassanraza.pocketbridge"', 'applicationId = "ai.hassanraza.pocketbridge.studio"').replace('applicationIdSuffix = ".studio"', '')
+# Use an ephemeral test key with optimized Dart and a distinct application ID.
+gradle = gradle.replace('applicationId = "ai.hassanraza.pocketbridge"', 'applicationId = "ai.hassanraza.pocketbridge.studio"')
+gradle = gradle.replace('buildTypes {', '''buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+            isShrinkResources = false
+            versionNameSuffix = "-studio"
+        }''')
 (app / "build.gradle.kts").write_text(gradle + '\nflutter { source = "../.." }\n')

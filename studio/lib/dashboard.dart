@@ -1,9 +1,22 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'core.dart';
 import 'style.dart';
 
+int streamState(Core core, Map d) =>
+    core.stream(d['on'] ?? 0, d['age'] ?? Core.invalid, d['failed'] ?? 0);
+
+// A new age in milliseconds alone should not rebuild the dashboard.
+String dashboardStamp(Core core, Map<String, dynamic> data) => jsonEncode({
+  ...data,
+  for (final name in ['video', 'audio'])
+    name: [streamState(core, data[name]), data[name]['rate'], data[name]['drops']],
+});
+
 class Dashboard extends StatelessWidget {
-  const Dashboard(this.core, this.data, this.command, {super.key});
+  const Dashboard(this.core, this.data, this.command, {this.level, super.key});
+  final ValueListenable<double>? level;
   final Core core;
   final Map<String, dynamic> data;
   final void Function(String) command;
@@ -11,7 +24,7 @@ class Dashboard extends StatelessWidget {
   Widget device(BuildContext context, bool video) {
     final name = video ? 'video' : 'audio';
     final d = data[name] as Map? ?? const {};
-    final status = core.stream(d['on'] ?? 0, d['age'] ?? Core.invalid, d['failed'] ?? 0);
+    final status = streamState(core, d);
     final caption = ['Off', 'Starting', 'Receiving', 'No recent data', 'Check device'][status];
     final color = status >= 3 ? const Color(0xffac4500) : (status == 2 ? teal : muted);
     return Panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -30,15 +43,20 @@ class Dashboard extends StatelessWidget {
         Text("Dropped frames  ·  ${d['drops'] ?? 0}", style: note)
       else
         SizedBox(height: 20, child: Center(child: RepaintBoundary(child:
+          level == null ? const LinearProgressIndicator(value: 0) :
+          ValueListenableBuilder<double>(valueListenable: level!, builder: (context, peak, child) =>
           TweenAnimationBuilder<double>(duration: motion(context),
-            tween: Tween(end: status == 2 ? (data['level'] as num? ?? 0).toDouble() : 0),
+            tween: Tween(end: status == 2 ? peak : 0.0),
             builder: (_, value, __) => LinearProgressIndicator(value: value, minHeight: 8,
-              backgroundColor: line, borderRadius: BorderRadius.circular(10), semanticsLabel: 'Microphone activity'))))),
+              backgroundColor: line, borderRadius: BorderRadius.circular(10), semanticsLabel: 'Microphone activity')))))),
     ]));
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+      builder: (context, bounds) => content(context, bounds.maxWidth));
+
+  Widget content(BuildContext context, double width) {
     final phase = data['phase'] ?? 'starting';
     final pending = data['pending'] == true;
     final live = phase == 'live';
@@ -53,7 +71,7 @@ class Dashboard extends StatelessWidget {
           'stale' => ('Checking connection', 'The receiver has stopped reporting. Open it to check the connection.', 'Check receiver'),
           _ => ('Starting receiver', 'Checking your devices and network connection…', 'Open controls'),
         };
-    final wide = MediaQuery.sizeOf(context).width >= 700 && MediaQuery.textScalerOf(context).scale(16) <= 23;
+    final wide = width >= 700 && MediaQuery.textScalerOf(context).scale(16) <= 23;
     final hero = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(data['lan'] == true ? 'LOCAL NETWORK' : 'USB TETHERING', style: tag.copyWith(color: mint)),
       const SizedBox(height: 13),
@@ -69,10 +87,9 @@ class Dashboard extends StatelessWidget {
     return Scaffold(body: SafeArea(child: Align(alignment: Alignment.topCenter, child:
       ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1030), child: ListView(
         padding: EdgeInsets.all(wide ? 30 : 16), children: [
-          Row(children: [
-            const Expanded(child: Brand()),
-            if (wide) TextButton.icon(onPressed: () => command('show'), icon: const Icon(Icons.open_in_new, size: 17),
-              label: const Text('Open receiver')),
+          Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            const Brand(),
+            if (wide) TextButton(onPressed: () => command('show'), child: const Text('Open receiver')),
             IconButton(tooltip: 'Device setup', icon: const Icon(Icons.settings_outlined),
               onPressed: () => command('setup')),
           ]),
