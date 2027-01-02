@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['studio/**', 'android/app/**', '.github/workflows/studio.yml']
+    paths: ['receiver/**', 'studio/**', 'android/app/**', '.github/workflows/studio.yml']
 permissions:
   contents: read
 jobs:
@@ -52,6 +52,12 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            receiver/target/release
+          key: studio-rust-${{ runner.arch }}-${{ hashFiles('receiver/Cargo.toml', 'studio/core/Cargo.toml') }}
       - name: Build and verify standalone Rust receiver
         run: |
           cargo test --manifest-path receiver/Cargo.toml --release
@@ -110,7 +116,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
           script: |
             python3 studio/qa/android.py output/PocketBridge-0.7.0-alpha-android.apk
-            python3 studio/qa/session.py receiver/target/release/pocketbridge-receiver
+            xvfb-run -a python3 studio/qa/session.py receiver/target/release/pocketbridge-receiver
       - name: Require the full widget suite before keeping a build
         if: steps.widgets.outcome != 'success'
         run: exit 1

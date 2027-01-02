@@ -74,6 +74,30 @@ async def exercise():
         await asyncio.to_thread(battery)
         await asyncio.to_thread(click, "Start sharing")
         await view("live", "Battery")
+        for attempt in range(2):
+            await asyncio.to_thread(click, "Stop sharing")
+            await view("standby")
+            await asyncio.to_thread(click, "Ready to share", False, True)
+            await asyncio.to_thread(click, "Open device picker", True)
+            await asyncio.to_thread(click, "Mouse & keys", True)
+            await asyncio.to_thread(click, "Apply selection (2)")
+            await asyncio.to_thread(click, "Start sharing")
+            requested = False
+            async with asyncio.timeout(18):
+                while True:
+                    state = await view("live")
+                    if "allow_input" in state["buttons"] and not requested:
+                        assert attempt == 0, "Repeated permission request"
+                        requested = True
+                        proc.stdin.write(f"PB1:ui/{state['revision']}/allow_input/0\n".encode())
+                    if state.get("input", "").endswith("· active"):
+                        break
+            assert requested == (attempt == 0)
+            await asyncio.to_thread(click, "Left click", False, True)
+            await asyncio.to_thread(click, "Enter", True)
+            await asyncio.to_thread(click, "Sent to focused window", True, True)
+            adb("shell", "input", "swipe", "450", "850", "450", "1750", "400")
+        print("Flutter input received a keyboard acknowledgement before and after same-session reuse")
         await asyncio.to_thread(click, "Disconnect")
         await view("pair")
         print("APK and standalone receiver verified battery, idle, resume and disconnect")

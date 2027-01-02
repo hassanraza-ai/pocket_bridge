@@ -67,7 +67,7 @@ source = source.replace(anchor, """
         val pickerButton = settings.getChildAt(settings.indexOfChild(presets) - 1) as? Button
         if (pickerButton != null && pairingActions.size >= 2) {
             studioSession = SessionHost(this, root, status, summary,
-                sensorsPanel, playbackPanel, volume, bluetoothOutput, sound, { connection }, {
+                sensorsPanel, playbackPanel, volume, bluetoothOutput, sound, preview, { connection }, {
                     val choice = currentChoice
                     when {
                         choice == null -> "Session"

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketbridge/core.dart';
+import 'package:pocketbridge/controls.dart';
 import 'package:pocketbridge/phone.dart';
 import 'package:pocketbridge/dashboard.dart';
 import 'package:pocketbridge/picker.dart';
@@ -8,6 +9,41 @@ import 'package:pocketbridge/style.dart';
 
 void main() {
   final core = Core.load();
+  testWidgets('Flutter releases held buttons and pen and transmits only explicitly sent text', (t) async {
+    final events = <Map>[];
+    final channel = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    channel.setMockMethodCallHandler(phone, (call) async {
+      events.add(call.arguments as Map);
+      return true;
+    });
+    addTearDown(() => channel.setMockMethodCallHandler(phone, null));
+    Future<void> show(String mode) => t.pumpWidget(Studio(Scaffold(body: SingleChildScrollView(
+      child: Controls(mode, 19, phone, key: ValueKey(mode))))));
+    await show('game');
+    final finger = await t.startGesture(t.getCenter(find.text('A')));
+    await t.pump(const Duration(milliseconds: 160));
+    expect(events.last['code'], 1);
+    await finger.up();
+    await t.pump();
+    expect(events.last['code'], 0);
+    await show('tablet');
+    final pen = await t.startGesture(t.getCenter(find.text('Draw with a finger or stylus')));
+    await pen.moveBy(const Offset(0, 70));
+    await t.pump();
+    expect(events.last['code'], 1);
+    await pen.cancel();
+    await t.pump();
+    expect(events.last['code'], 0);
+    await show('remote');
+    await t.enterText(find.byType(TextField), 'Testing');
+    expect(events.last['op'], isNot('key'));
+    await t.tap(find.byTooltip('Send text'));
+    await t.pump();
+    expect(events.last['text'], 'Testing');
+    expect(events.every((event) => event['revision'] == 19), isTrue);
+    await t.pumpWidget(const SizedBox());
+  });
+
   test('Rust rejects unavailable devices and stale data', () {
     expect(core.select(1, 2, 1, 0), Core.invalid);
     expect(core.stream(1, 2000, 0), 3);

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'style.dart';
 
@@ -122,6 +123,12 @@ class _ControlsState extends State<Controls> with WidgetsBindingObserver {
       for (int i = 0; i < 2; i++) Expanded(child: OutlinedButton(onPressed: () => send('click', {'code':i}),
         child: Text(i == 0 ? 'Left click' : 'Right click'))),
     ]),
+    Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+      for (final direction in [1, -1]) IconButton(
+        tooltip: direction == 1 ? 'Scroll up' : 'Scroll down',
+        onPressed: () => send('scroll', {'code':direction}),
+        icon: Icon(direction == 1 ? Icons.arrow_upward : Icons.arrow_downward)),
+    ]),
     Row(children: [const Text('Speed'), Expanded(child: Slider(value: speed, min: .5, max: 4,
       onChanged: (v) => setState(() => speed = v)))]),
   ]);
@@ -148,7 +155,10 @@ class _ControlsState extends State<Controls> with WidgetsBindingObserver {
     }
     final center = Offset(width/2, height/2);
     final cursor = game ? center + (pos.distance > 1 ? pos/pos.distance : pos) * 76 : Offset(pos.dx*width, pos.dy*height);
-    return Listener(onPointerDown: (e) { contact ??= e.pointer; point(e); }, onPointerMove: point,
+    return RawGestureDetector(gestures: {
+      EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
+        EagerGestureRecognizer.new, (_) {}),
+    }, child: Listener(onPointerDown: (e) { contact ??= e.pointer; point(e); }, onPointerMove: point,
       onPointerCancel: release, onPointerUp: release, behavior: HitTestBehavior.opaque,
       child: SizedBox(width: width, height: height, child: Stack(children: [
         Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: ink, borderRadius: BorderRadius.circular(22)))),
@@ -157,7 +167,7 @@ class _ControlsState extends State<Controls> with WidgetsBindingObserver {
         if (game || contact != null) Positioned(left: cursor.dx - 14, top: cursor.dy - 14,
           child: const CircleAvatar(radius: 14, backgroundColor: mint)),
         if (!game && contact == null) const Center(child: Text('Draw with a finger or stylus', style: TextStyle(color: Colors.white))),
-      ])));
+      ]))));
   });
   Widget keycap(int bit, String name) {
     void change(bool down) {

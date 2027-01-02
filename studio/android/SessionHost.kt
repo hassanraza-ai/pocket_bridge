@@ -17,7 +17,7 @@ class SessionHost(
     private val status: TextView, private val summary: TextView,
     private val sensors: LinearLayout, private val playback: LinearLayout,
     private val volume: SeekBar, private val bluetooth: Switch, private val sound: Button,
-    private val link: () -> Link?, private val mode: () -> String,
+    private val preview: View, private val link: () -> Link?, private val mode: () -> String,
     private val controls: Map<String, Button>, private val phase: () -> String
 ) : DefaultLifecycleObserver {
     private val engine = FlutterEngine(activity)
@@ -85,8 +85,12 @@ class SessionHost(
         val enabled = visible && !fallback
         surface.visibility = if (enabled) View.VISIBLE else View.GONE
         header.forEach { it.visibility = if (enabled) View.GONE else View.VISIBLE }
-        val nativeSurface = live && mode() in listOf("Video call", "Camera", "Document camera")
-        scroll.visibility = if (!enabled || nativeSurface) View.VISIBLE else View.GONE
+        val nativeSurface = live && preview.visibility == View.VISIBLE
+        if (enabled && preview.parent !== root) {
+            (preview.parent as? ViewGroup)?.removeView(preview)
+            root.addView(preview, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        scroll.visibility = if (enabled) View.GONE else View.VISIBLE
         sensors.alpha = if (enabled) 0f else 1f
         sensors.layoutParams = sensors.layoutParams.apply { height = if (enabled) 0 else -2 }
         sensors.importantForAccessibility = if (enabled) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -94,8 +98,8 @@ class SessionHost(
         val start = controls.getValue("start")
         if (enabled) start.visibility = View.GONE
         val height = if (nativeSurface) {
-            val dp = if (mode() == "Document camera") 300 else 180
-            minOf((dp * activity.resources.displayMetrics.density).toInt(), activity.resources.displayMetrics.heightPixels / 2)
+            val dp = if (mode() == "Document camera" || link()?.studioMode() != null) 510 else 280
+            minOf((dp * activity.resources.displayMetrics.density).toInt(), activity.resources.displayMetrics.heightPixels * 2 / 3)
         } else -1
         if (surface.layoutParams.height != height) surface.layoutParams = LinearLayout.LayoutParams(-1, height)
     }
