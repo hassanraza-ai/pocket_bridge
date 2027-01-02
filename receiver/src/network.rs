@@ -51,7 +51,7 @@ impl Endpoint {
     pub fn new(route:&Route) -> Result<Self> {
         let rcgen::CertifiedKey {cert,key_pair}=rcgen::generate_simple_self_signed(vec![route.local.to_string()])?;
         let fingerprint=hex::encode(Sha256::digest(cert.der()));
-        let config=ServerConfig::builder().with_no_client_auth()
+        let config=ServerConfig::builder_with_provider(Arc::new(tokio_rustls::rustls::crypto::ring::default_provider())).with_safe_default_protocol_versions()?.with_no_client_auth()
             .with_single_cert(vec![cert.der().clone()],PrivatePkcs8KeyDer::from(key_pair.serialize_der()).into())?;
         let origin=format!("https://{}:8443",route.local);
         let scheme=if route.local.is_loopback() {"usb1"} else if route.interface.starts_with("lan:") {"pb1"} else {"pbt1"};
@@ -72,7 +72,7 @@ impl Endpoint {
                 req.headers().get("host").and_then(|x|x.to_str().ok())!=Some(&self.origin[8..]) {
                 return Err(tokio_tungstenite::tungstenite::http::Response::builder().status(403).body(None).unwrap());
             }
-            for feature in ["session","sensors","call","document","desk"] {
+            for feature in ["session","sensors","call","document","desk","input","controllers","approval","buttons"] {
                 res.headers_mut().insert(format!("x-pocketbridge-{feature}").parse::<tokio_tungstenite::tungstenite::http::HeaderName>().unwrap(),"1".parse().unwrap());
             }
             Ok(res)

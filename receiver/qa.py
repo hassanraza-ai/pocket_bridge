@@ -27,6 +27,16 @@ async def exercise():
             async with client.ws_connect(origin+"/ws", ssl=pin, origin=origin) as socket:
                 await socket.send_str(first["manual"])
                 assert await socket.receive_str(timeout=4) == "ready"
+                await socket.send_str("tablet:request")
+                assert await socket.receive_str(timeout=4) == "input:pending"
+                request = await view("live")
+                while not request["pending"]:
+                    request = await view("live")
+                proc.stdin.write(f"PB1:ui/{request['revision']}/decline_input/0\n".encode())
+                assert await socket.receive_str(timeout=4) == "input:declined"
+                await socket.send_str("session:idle")
+                assert await socket.receive_str(timeout=4) == "session:idle"
+                await socket.send_str("start")
                 for n in range(3):
                     await socket.send_bytes(bytes([6, 68, 1]))
                     await view("live", "68%")

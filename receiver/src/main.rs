@@ -1,3 +1,6 @@
+mod controller;
+mod desktop;
+mod input;
 mod network;
 mod ui;
 mod trust;
@@ -23,6 +26,8 @@ async fn send(ws:&mut Socket,text:&str)->Result<()>{
 async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
     let mut phase=pb_link(0,if auto{2}else{1},0,0);
     let mut tools=devices::Devices::default();
+    let mut input=input::Input::default();
+    let result:Result<()> = async {
     let mut entered=Instant::now();
     let mut last=entered;
     let mut tick=interval(Duration::from_millis(200));
@@ -38,7 +43,10 @@ async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
                         code:4002.into(),reason:"idle".into()})).await;
                     break
                 }
+                if input.poll(&mut ws).await?{ui.rotate();}
                 let mut view=if phase==3{screen("standby","Still connected","Choose another device on the phone.")}else{tools.screen()};
+                input.present(&mut view);
+                if phase==3 && input.remembered(){view["buttons"]["clear_inputs"]=json!("Forget control approvals");}
                 view["disconnect"]=json!(true);
                 view["buttons"]["stop"]=json!("Disconnect");
                 ui.show(view);
@@ -46,7 +54,7 @@ async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
             action=ui.command()=>match action.as_str(){
                 "quit"=>bail!("quit"),
                 "stop"=>break,
-                _=>{ui.rotate();tools.command(&action,&mut ws).await?;}
+                _=>{ui.rotate();input.action(&action,&mut ws).await?;tools.command(&action,&mut ws).await?;}
             },
             msg=ws.next()=>{
                 let Some(msg)=msg else{break};
@@ -57,7 +65,7 @@ async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
                     Message::Text(s) if s=="ping"=>send(&mut ws,"pong").await?,
                     Message::Text(s) if s=="session:idle"=>{
                         ensure!(pb_link(phase,3,0,0)==2);
-                        tools.reset();
+                        input.reset().await;tools.reset();
                         phase=pb_link(2,4,0,10);
                         entered=Instant::now();ui.rotate();
                         send(&mut ws,"session:idle").await?;
@@ -66,6 +74,11 @@ async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
                         phase=pb_link(phase,5,entered.elapsed().as_secs() as u32,1800);
                         ensure!(phase==1);entered=Instant::now();ui.rotate();
                     }
+                    Message::Text(s) if phase==1 && s=="input:check"=>input.action(&s,&mut ws).await?,
+                    Message::Text(s) if phase==1 && matches!(s.as_str(),"touch:request"|"remote:request"|"keys:request"|"game:request"|"tablet:request"|"slides:request"|"media:request")=>{
+                        ui.rotate();input.request(s.trim_end_matches(":request"),&mut ws).await?;
+                    }
+                    Message::Binary(b) if phase==1 && matches!(b.first(),Some(4|7|9|11|14))=>input.packet(&b,&mut ws).await?,
                     Message::Text(s) if phase==1=>tools.message(&s,&mut ws,ui).await?,
                     Message::Binary(b) if phase==1=>tools.packet(&b,&mut ws).await?,
                     _=>bail!("invalid transition")
@@ -74,6 +87,9 @@ async fn live(mut ws:Socket,ui:&mut Ui,auto:bool)->Result<()>{
         }
     }
     Ok(())
+    }.await;
+    input.reset().await;
+    result
 }
 
 async fn listen(route:&Route,ui:&mut Ui,trust:&mut Trust,test:bool)->Result<()> {
@@ -166,8 +182,13 @@ async fn listen(route:&Route,ui:&mut Ui,trust:&mut Trust,test:bool)->Result<()> 
     }
 }
 
+fn main()->Result<()> {
+    let args=std::env::args().collect::<Vec<_>>();
+    if args.len()==3 && args[1]=="--controller" {return controller::run(&args[2])}
+    run()
+}
 #[tokio::main]
-async fn main()->Result<()> {
+async fn run()->Result<()> {
     let test=std::env::args().nth(1).as_deref()==Some("--emulator");
     ensure!(unsafe{libc::geteuid()}!=0,"Run as a desktop user");
     let mut ui=Ui::new(test)?;
