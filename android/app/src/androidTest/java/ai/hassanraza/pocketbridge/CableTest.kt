@@ -264,7 +264,7 @@ class CableTest {
             return
         }
         if (args.getString("remote") == "yes") {
-            ActivityScenario.launch(MainActivity::class.java).use {
+            ActivityScenario.launch(MainActivity::class.java).use { app ->
                 scanDashboard(requireNotNull(args.getString("qr")), null)
                 awaitStatus("PC reachable")
                 onView(withText("Call")).perform(scrollTo(), click())
@@ -296,11 +296,20 @@ class CableTest {
                 onView(withText("Keyboard")).check(matches(isNotChecked()))
                 onView(withText("Microphone")).check(matches(isNotChecked()))
                 onView(withText("Microphone only")).perform(scrollTo(), click())
+                onView(withText("Keep sharing in background")).perform(scrollTo(), click()).check(matches(isChecked()))
                 onView(withText("Start sharing")).perform(click())
                 awaitStatus("Sharing with")
-                Thread.sleep(2000)
+                app.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+                Thread.sleep(2400)
+                val nm = InstrumentationRegistry.getInstrumentation().targetContext
+                    .getSystemService(android.app.NotificationManager::class.java)
+                check(requireNotNull(nm).activeNotifications.any { it.id == 1843 })
+                app.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+                app.recreate()
+                awaitStatus("Sharing with")
                 onView(withText("Stop sharing")).perform(click())
                 awaitStatus("Still connected")
+                onView(withText("Keep sharing in background")).perform(scrollTo(), click()).check(matches(isNotChecked()))
                 onView(withText("Gamepad")).perform(scrollTo(), click())
                 onView(withText("Start sharing")).perform(click())
                 awaitStatus("Gamepad · Approve")

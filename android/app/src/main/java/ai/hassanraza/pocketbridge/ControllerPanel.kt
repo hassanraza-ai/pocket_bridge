@@ -50,6 +50,15 @@ internal class ControllerPanel(context: Context, private val send: (ByteArray) -
         post(heartbeat)
     }
 
+    fun neutral() {
+        mask = 0
+        axes = 0 to 0
+        contact = false
+        pointer = -1
+        pen = InputReports.pen(false, 0f, 0f, 0f)
+        report()
+    }
+
     fun end() {
         removeCallbacks(heartbeat)
         mode = ""

@@ -237,6 +237,11 @@ async def exercise(window=None, radios=False, document=False, parcel=None, slide
                             elif phase == "mic" and "audio" in current["arrivals"]:
                                 assert current["expected"] == ["audio"] and not current.get("input")
                                 assert "video" not in current["arrivals"]
+                                start_audio = current["arrivals"]["audio"]
+                                phase = "background"
+                            elif phase == "background" and current["arrivals"].get("audio", 0) - start_audio > 1.6:
+                                assert not current.get("input") and "video" not in current["arrivals"]
+                                print("Background microphone arrivals continued on the same socket", flush=True)
                                 phase = "audio"
                             elif phase == "game" and current.get("input") == "game":
                                 assert len(current["permission"]) == 24 and not current["arrivals"]
@@ -316,6 +321,7 @@ def main():
             try:
                 pulse("load-module", "module-null-sink", "sink_name=speaker_guard")
                 pulse("set-default-sink", "speaker_guard")
+                adb("shell", "pm", "grant", "ai.hassanraza.pocketbridge.dev", "android.permission.POST_NOTIFICATIONS")
                 asyncio.run(exercise())
                 asyncio.run(exercise(radios=True))
                 asyncio.run(exercise(document=True))

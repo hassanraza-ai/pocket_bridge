@@ -18,6 +18,9 @@ import android.util.Range
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import android.util.Size
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -40,8 +43,25 @@ data class Selection(val video: Boolean, val front: Boolean, val mic: Boolean, v
     val hasReadings get() = video || mic || motion || geo || battery || light || proximity
 }
 
-class Capture(private val activity: ComponentActivity, private val preview: PreviewView,
-              private val link: Link, private val changed: (String, Boolean) -> Unit) : SensorEventListener {
+class Capture(owner: ComponentActivity, view: PreviewView,
+              private val link: Link, private var changed: (String, Boolean) -> Unit) : SensorEventListener, LifecycleOwner {
+    private val activity = owner.applicationContext
+    private var surface: PreviewView? = view
+    private var cameraPreview: Preview? = null
+    private val preview get() = requireNotNull(surface)
+    override val lifecycle = LifecycleRegistry(this)
+
+    fun detach() {
+        changed = { _, _ -> }
+        cameraPreview?.setSurfaceProvider(null)
+        surface = null
+    }
+
+    fun attach(view: PreviewView) {
+        surface = view
+        cameraPreview?.setSurfaceProvider(view.surfaceProvider)
+    }
+
     private val sensors = activity.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val readings = Readings(activity, link) { stopSensor(it, false) }
     private val registered = mutableMapOf<Sensor, String>()
@@ -113,6 +133,7 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
 
     fun start(selection: Selection) {
         try {
+            lifecycle.currentState = Lifecycle.State.RESUMED
             if (selection.geo || selection.battery) readings.start(selection)
             if (selection.motion) {
                 register(Sensor.TYPE_ACCELEROMETER, "motion", 20000)
@@ -142,7 +163,8 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
                 val camera = future.get()
                 provider = camera
                 val display = Preview.Builder().setTargetFrameRate(Range(30, 30)).build()
-                display.setSurfaceProvider(preview.surfaceProvider)
+                cameraPreview = display
+                surface?.let { display.setSurfaceProvider(it.surfaceProvider) }
                 val size = if (hd) Size(1280, 720) else Size(640, 480)
                 val target = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
                 val canvas = Canvas(target)
@@ -166,7 +188,7 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
                     } finally { image.close() }
                 }
                 val lens = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-                lensCamera = camera.bindToLifecycle(activity, lens, display, analysis)
+                lensCamera = camera.bindToLifecycle(this, lens, display, analysis)
             } catch (_: Exception) {
                 link.fail("Camera unavailable. Check lens and permissions.")
             }
@@ -290,7 +312,7 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
         if (event.timestamp - lastGyro > 250_000_000) rotation = null
         if (link.sensorProtocol && (lastOrientation < 0 || event.timestamp - lastOrientation >= 500_000_000)) {
             lastOrientation = event.timestamp
-            val display = activity.window.decorView.display?.rotation ?: 0
+            val display = surface?.display?.rotation ?: 0
             val metadata = JSONArray().put(display).put(accuracy[Sensor.TYPE_ACCELEROMETER] ?: org.json.JSONObject.NULL)
                 .put(accuracy[Sensor.TYPE_GYROSCOPE] ?: org.json.JSONObject.NULL)
             link.send(Telemetry.sensor("orientation", metadata, event.timestamp / 1_000_000))
@@ -315,6 +337,9 @@ class Capture(private val activity: ComponentActivity, private val preview: Prev
         sensors.unregisterListener(this)
         registered.clear()
         provider?.unbindAll()
+        cameraPreview = null
+        surface = null
+        lifecycle.currentState = Lifecycle.State.DESTROYED
         workers.shutdownNow()
     }
 }

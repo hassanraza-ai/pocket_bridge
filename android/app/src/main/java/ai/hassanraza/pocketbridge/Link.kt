@@ -21,9 +21,9 @@ internal fun Peer.failureMessage(cause: Throwable): String = when {
 /** One foreground session. UI callbacks are serialized on the main thread. */
 class Link(
     private val peer: Peer, private var code: String,
-    private val ready: () -> Unit, private val failed: (String) -> Unit,
-    private val remembered: (String) -> Unit = {},
-    private val pointerChanged: (Boolean) -> Unit
+    private var ready: () -> Unit, private var failed: (String) -> Unit,
+    private var remembered: (String) -> Unit = {},
+    private var pointerChanged: (Boolean) -> Unit
 ) : WebSocketListener() {
     private val handler = Handler(Looper.getMainLooper())
     private val ended = AtomicBoolean(false)
@@ -468,6 +468,22 @@ class Link(
         controllerReady = null
         playback?.stop()
         playback = null
+    }
+
+    fun detach(onFailure: (String) -> Unit) {
+        failed = onFailure
+        ready = {}
+        remembered = {}
+        pointerChanged = {}
+        compare = null
+        health = null
+        inputProgress = null
+        inputProblem = null
+    }
+
+    fun attach(onFailure: (String) -> Unit, pointer: (Boolean) -> Unit) {
+        failed = onFailure
+        pointerChanged = pointer
     }
 
     fun stop() {

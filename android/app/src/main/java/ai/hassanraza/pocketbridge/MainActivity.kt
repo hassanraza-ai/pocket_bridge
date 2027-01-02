@@ -26,6 +26,35 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 
 class MainActivity : ComponentActivity() {
+    private lateinit var backgroundChoice: Switch
+    private var inService = false
+    private var currentChoice: Selection? = null
+    private val backgroundPrefs by lazy { getSharedPreferences("sharing", MODE_PRIVATE) }
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        backgroundChoice.isChecked = granted && SharingService.available(this)
+        if (!backgroundChoice.isChecked) status.text = "Enable notifications to manage sharing in the background."
+    }
+    private val minimize = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            moveTaskToBack(true)
+        }
+    }
+
+    private fun updateService(choice: Selection?) {
+        if (!backgroundChoice.isChecked || !SharingService.start(this, choice) { finishSession("Disconnected") }) {
+            if (inService) SharingService.end(this)
+            inService = false
+            minimize.isEnabled = false
+            if (backgroundChoice.isChecked) {
+                backgroundChoice.isChecked = false
+                Toast.makeText(this, "Background mode unavailable. Keep PocketBridge open.", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        inService = true
+        minimize.isEnabled = true
+    }
+
     private var probe: okhttp3.Call? = null
     private var peer: Peer? = null
     private var capture: Capture? = null
@@ -114,6 +143,18 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        val link = connection
+        val camera = capture
+        val target = peer
+        val selection = currentChoice
+        if (inService && link != null && camera != null && target != null && selection != null &&
+            (selection.video || selection.mic) && !selection.document && !selection.touch && !selection.keyboard &&
+            !selection.motion && !selection.geo && !selection.light && !selection.proximity && !selection.battery) {
+            deskHandler.removeCallbacksAndMessages(null)
+            SharingService.leaveCall(this, SharingService.Call(link, target, camera, selection))
+            connection = null
+            capture = null
+        } else if (link != null) finishSession("Sharing stopped")
         savingFile?.close()
         savingFile = null
         super.onDestroy()
@@ -264,6 +305,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        onBackPressedDispatcher.addCallback(this, minimize)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val density = resources.displayMetrics.density
         fun dp(px: Int) = (density * px).roundToInt()
@@ -453,6 +495,32 @@ class MainActivity : ComponentActivity() {
         var refreshChoices: () -> Unit = {}
         val presets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         settings.addView(presets)
+        backgroundChoice = Switch(this).apply {
+            row()
+            isSaveEnabled = false
+            text = "Keep sharing in background"
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = card(tile)
+            isChecked = backgroundPrefs.getBoolean("keep", false) && SharingService.available(this@MainActivity)
+            setOnCheckedChangeListener { _, checked ->
+                if (checked && !SharingService.available(this@MainActivity)) {
+                    isChecked = false
+                    if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                        notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    else status.text = "Allow notifications in Android settings first."
+                }
+                backgroundPrefs.edit().putBoolean("keep", isChecked).apply()
+                if (standby && connection != null) updateService(null)
+            }
+        }
+        settings.addView(backgroundChoice)
+        settings.addView(TextView(this).apply {
+            text = "Keep selected devices live after Home or Back. Use the notification to disconnect."
+            setTextColor(muted)
+            setPadding(dp(4), 0, dp(4), dp(8))
+        })
         val summary = TextView(this).apply {
             textSize = 14f
             setTextColor(mint)
@@ -879,10 +947,29 @@ class MainActivity : ComponentActivity() {
         preview = PreviewView(this).apply { visibility = View.GONE }
         content.addView(preview, LinearLayout.LayoutParams(-1, gap * 12))
         content.addView(TextView(this).apply {
-            text = "Keep this screen open. Leaving it ends the session."
+            text = "Background mode keeps sharing active. Disconnect to end the session."
             setPadding(0, gap, 0, gap)
             setTextColor(muted)
         })
+        SharingService.resumeCall { finishSession("Disconnected") }?.let { call ->
+            connection = call.link
+            peer = call.target
+            capture = call.capture
+            currentChoice = call.selection
+            call.link.attach(::finishSession, ::showPointer)
+            call.capture.attach(preview)
+            inService = true
+            minimize.isEnabled = true
+            sharing = true
+            settings.visibility = View.GONE
+            startButton.visibility = View.GONE
+            disconnectButton.visibility = View.VISIBLE
+            stopButton.visibility = View.VISIBLE
+            if (call.selection.video) preview.visibility = View.VISIBLE
+            if (call.link.deskProtocol) desk(call.link, call.target)
+            status.text = "Sharing with " + call.target.address + "\n" + listOfNotNull(
+                "Camera".takeIf { call.selection.video }, "Microphone".takeIf { call.selection.mic }).joinToString(" · ")
+        }
     }
 
     private fun normalizedCode() = code.text.toString().filterNot { it.isWhitespace() }.lowercase()
@@ -912,6 +999,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (inService && !SharingService.available(this)) finishSession("Notifications disabled · Disconnected")
         if (trusted.saved && peer == null && paused == null) status.text = "Waiting for your trusted PC · Enable USB tethering"
         listen()
     }
@@ -921,6 +1009,8 @@ class MainActivity : ComponentActivity() {
         val active = connection ?: return
         standby = false
         sharing = true
+        currentChoice = selection
+        updateService(selection)
         stopButton.visibility = View.VISIBLE
         stopButton.text = "Stop sharing"
         disconnectButton.visibility = if (active.canSwitch) View.VISIBLE else View.GONE
@@ -1283,6 +1373,14 @@ class MainActivity : ComponentActivity() {
         openLink(target, selection, proof)
     }
 
+    private fun showPointer(granted: Boolean) {
+        releasePointer()
+        pad.visibility = if (granted) View.VISIBLE else View.GONE
+        pointerOptions.visibility = pad.visibility
+        padStatus.text = if (granted) "Pointer control enabled" else "Pointer control unavailable"
+        if (!granted && currentChoice?.hasReadings != true) stopSharing("Touchpad disabled, denied or revoked")
+    }
+
     private fun openLink(target: Peer, selection: Selection?, proof: String?) {
         automatic = proof != null
         startButton.visibility = View.GONE
@@ -1311,14 +1409,7 @@ class MainActivity : ComponentActivity() {
                 listener = null
                 remember.isChecked = false
                 listen()
-            }) { granted ->
-                releasePointer()
-                pad.visibility = if (granted) View.VISIBLE else View.GONE
-                pointerOptions.visibility = pad.visibility
-                padStatus.text = if (granted) "Pointer control enabled" else "Pointer control unavailable"
-                if (!granted && selection?.hasReadings != true)
-                    finishSession("Touchpad disabled, denied or revoked")
-            }
+            }, ::showPointer)
             connection = link
             code.text.clear()
             pairing.visibility = View.GONE
@@ -1337,6 +1428,8 @@ class MainActivity : ComponentActivity() {
         status.text = "Stopping devices…"
         clearTools()
         clearSelection()
+        currentChoice = null
+        if (inService) updateService(null)
         active.pauseSharing {
             if (active === connection) {
                 standby = true
@@ -1350,6 +1443,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun finishSession(reason: String) {
+        if (inService) SharingService.end(this)
+        inService = false
+        minimize.isEnabled = false
+        currentChoice = null
         cancelProbe()
         if (reason == "Stopped" || reason.startsWith("Disconnected") || reason == "Computer stopped sharing") {
             paused = peer?.takeIf { it.tether && trusted.saved }
@@ -1423,7 +1520,13 @@ class MainActivity : ComponentActivity() {
         paused = null
         pending = null
         code.text.clear()
-        if (connection != null) finishSession("Sharing stopped")
+        if (connection != null) {
+            if (!inService) finishSession("Sharing stopped")
+            else {
+                releasePointer()
+                controller.neutral()
+            }
+        }
         super.onStop()
     }
 }
