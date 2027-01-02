@@ -19,13 +19,16 @@ jobs:
           persist-credentials: false
       - run: python -m pip install playwright==1.66.1
       - name: Check published page, mobile and desktop layouts, and public asset bytes
+        env:
+          RELEASE_METADATA_TOKEN: ${{ github.token }}
         run: |
           python -u - <<'PY'
-          import hashlib, json, pathlib, time, urllib.request
+          import hashlib, json, os, pathlib, time, urllib.request
           from playwright.sync_api import sync_playwright
           base = "https://hassanraza-ai.github.io/pocket_bridge/"
           expected = pathlib.Path("docs/index.html").read_text().strip()
           prefix = "https://github.com/hassanraza-ai/pocket_bridge/releases/download/"
+          token = os.environ.pop("RELEASE_METADATA_TOKEN")
           with sync_playwright() as pw:
               browser = pw.chromium.launch()
               page = browser.new_page()
@@ -65,7 +68,11 @@ jobs:
           digests = {}
           sizes = {}
           for version in ("v0.5.0-alpha", "v0.5.2-alpha"):
-              with urllib.request.urlopen("https://api.github.com/repos/hassanraza-ai/pocket_bridge/releases/tags/" + version, timeout=30) as r:
+              # Only the hardcoded GitHub metadata endpoint uses the read-only workflow token.
+              request = urllib.request.Request(
+                  "https://api.github.com/repos/hassanraza-ai/pocket_bridge/releases/tags/" + version,
+                  headers={"Authorization": "Bearer " + token})
+              with urllib.request.urlopen(request, timeout=30) as r:
                   assets = json.load(r)["assets"]
               digests.update({a["browser_download_url"]: a["digest"] for a in assets})
               sizes.update({a["browser_download_url"]: a["size"] for a in assets})
