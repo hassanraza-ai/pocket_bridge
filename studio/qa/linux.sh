@@ -9,8 +9,9 @@ for i in {1..40}; do
     sleep 3
     kill -0 "$host"
     pgrep -P "$host" -x pocketbridge
+    pgrep -P "$host" -x PocketBridge
     ! grep -qE 'Traceback|Unhandled Exception' "$RUNNER_TEMP/dashboard.log" || exit 1
-    echo 'Flutter and the installed receiver are running together'
+    echo 'Flutter and the Rust-backed receiver are running together'
     exit 0
   fi
   sleep 1

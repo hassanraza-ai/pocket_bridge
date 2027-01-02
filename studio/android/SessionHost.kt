@@ -115,6 +115,30 @@ class SessionHost(
         root.postDelayed(refresh, 200)
     }
 
+    fun requestCode(destination: EditText): Boolean {
+        if (fallback || !visible || !resumed) return false
+        val input = EditText(activity).apply {
+            isSaveEnabled = false
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            hint = "16-character code from your PC"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        }
+        val dialog = android.app.AlertDialog.Builder(activity)
+            .setTitle("Enter the PC code")
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue") { _, _ ->
+                if (resumed && phase() == "pair") {
+                    destination.setText(input.text.toString())
+                    controls.getValue("start").performClick()
+                }
+            }.create()
+        dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        dialog.show()
+        input.requestFocus()
+        return true
+    }
+
     fun classic() {
         fallback = true
         layout()

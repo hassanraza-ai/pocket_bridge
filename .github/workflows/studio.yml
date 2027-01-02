@@ -49,7 +49,6 @@ jobs:
           cd "$APP"
           PB_TEST_CORE="$GITHUB_WORKSPACE/studio/core/target/release/libpocket_core.so" flutter test
       - uses: actions/setup-python@v6
-        if: matrix.platform == 'linux'
         with:
           python-version: '3.12'
       - name: Test and package the Rust-backed receiver
@@ -84,6 +83,10 @@ jobs:
       - name: Build isolated Android preview
         if: matrix.platform == 'android'
         run: |
+          mkdir "$RUNNER_TEMP/receiver"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/receiver"
+          python studio/receiver.py "$RUNNER_TEMP/receiver"
+          python -m pip install -r requirements-camera.txt "psutil>=7,<9" "pynput>=1.7.7,<2" "evdev>=1.7,<2"
           manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           if [[ ! -x "$manager" ]]; then
             manager=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
@@ -121,7 +124,9 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
-          script: python3 studio/qa/android.py output/PocketBridge-Studio-android.apk
+          script: |
+            python3 studio/qa/android.py output/PocketBridge-Studio-android.apk
+            python3 studio/qa/session.py "$RUNNER_TEMP/receiver"
       - name: Require the full widget suite before keeping a build
         if: steps.widgets.outcome != 'success'
         run: exit 1

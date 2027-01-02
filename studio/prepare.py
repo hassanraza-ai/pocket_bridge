@@ -100,8 +100,7 @@ source = source.replace(anchor, """
 """ + anchor)
 # Manual pairing uses the existing protected input field.
 source = source.replace('                    promptCode()', '''                    run {
-                        studioSession?.classic()
-                        promptCode()
+                        if (studioSession?.requestCode(code) != true) promptCode()
                     }''').replace('class MainActivity : ComponentActivity() {',
                     'class MainActivity : ComponentActivity() {\\n    private var studioSession: SessionHost? = null'.replace('\\n', '\n'))
 main.write_text(source)

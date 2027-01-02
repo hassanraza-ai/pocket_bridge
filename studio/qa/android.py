@@ -18,7 +18,7 @@ def nodes():
 def click(label, scroll=False, inspect_only=False):
     for attempt in range(7):
         for node in nodes():
-            if label.lower() in (node.get("text") + node.get("content-desc")).lower():
+            if label.lower() in (node.get("text") + node.get("content-desc") + node.get("hint", "")).lower():
                 if inspect_only:
                     return
                 a, b, c, d = map(int, re.findall(r"\d+", node.get("bounds")))
@@ -30,26 +30,27 @@ def click(label, scroll=False, inspect_only=False):
     raise AssertionError(label + " unavailable")
 
 
-adb("install", "-t", sys.argv[1])
-adb("shell", "am", "start", "-W", "-n", "ai.hassanraza.pocketbridge.studio/ai.hassanraza.pocketbridge.MainActivity")
-click("Scan computer QR", inspect_only=True)
-click("Open device picker", True)
-click("Mic + controls")
-click("Apply selection (3)")
-for attempt in range(7):
-    tree = nodes()
-    if any("Selection ready" in (n.get("text") + n.get("content-desc")) for n in tree):
-        break
-    if any("Microphone + Touchpad + Keyboard" in (n.get("text") + n.get("content-desc")) for n in tree):
-        break
-    adb("shell", "input", "swipe", "450", "900", "450", "1550", "400")
-else:
-    raise AssertionError("Native selection did not return")
-click("Open device picker", True)
-click("Apply selection (3)", inspect_only=True)
-click("Drawing tablet")
-click("Apply selection (1)")
-click("Open device picker", True)
-click("Apply selection (1)")
-print("Studio switched to the exclusive drawing tablet and restored it")
-print("Studio applied and restored three devices without capture")
+if __name__ == "__main__":
+    adb("install", "-t", sys.argv[1])
+    adb("shell", "am", "start", "-W", "-n", "ai.hassanraza.pocketbridge.studio/ai.hassanraza.pocketbridge.MainActivity")
+    click("Scan computer QR", inspect_only=True)
+    click("Open device picker", True)
+    click("Mic + controls")
+    click("Apply selection (3)")
+    for attempt in range(7):
+        tree = nodes()
+        if any("Selection ready" in (n.get("text") + n.get("content-desc")) for n in tree):
+            break
+        if any("Microphone + Touchpad + Keyboard" in (n.get("text") + n.get("content-desc")) for n in tree):
+            break
+        adb("shell", "input", "swipe", "450", "900", "450", "1550", "400")
+    else:
+        raise AssertionError("Native selection did not return")
+    click("Open device picker", True)
+    click("Apply selection (3)", inspect_only=True)
+    click("Drawing tablet")
+    click("Apply selection (1)")
+    click("Open device picker", True)
+    click("Apply selection (1)")
+    print("Studio switched to the exclusive drawing tablet and restored it")
+    print("Studio applied and restored three devices without capture")
