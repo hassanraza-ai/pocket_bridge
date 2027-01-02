@@ -1,0 +1,45 @@
+name: Windows and Mac Studio
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['workstation/**', '.github/workflows/workstation.yml', 'receiver/src/radio.rs', 'studio/lib/**', 'studio/core/**']
+permissions:
+  contents: read
+jobs:
+  studio:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            target: windows-x64
+          - os: macos-15
+            target: macos-arm64
+          - os: macos-15-intel
+            target: macos-x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            workstation/target
+          key: studio-pc-v1-${{ matrix.target }}-${{ hashFiles('workstation/Cargo.toml') }}
+      - name: Compile Rust and verify native sessions
+        run: |
+          python -m pip install aiohttp
+          cargo test --release --manifest-path workstation/Cargo.toml
+          cargo build --release --manifest-path workstation/Cargo.toml
+          cargo build --release --manifest-path studio/core/Cargo.toml
+          python workstation/qa.py workstation/target/release/studio-host

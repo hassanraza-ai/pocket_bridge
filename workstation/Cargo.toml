@@ -1,0 +1,28 @@
+[package]
+name = "studio-host"
+version = "0.8.0-alpha.1"
+edition = "2021"
+
+[dependencies]
+pocket_core = { path = "../studio/core" }
+anyhow = "1"
+tokio = { version = "1", features = ["full"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring","tls12"] }
+tokio-tungstenite = "0.24"
+futures-util = "0.3"
+serde_json = "1"
+rcgen = "0.13"
+base64 = "0.22"
+sha2 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+rand = "0.8"
+qrcode = { version = "0.14", default-features = false, features = ["image"] }
+image = { version = "0.25", default-features = false, features = ["png","jpeg","pnm"] }
+libc = "0.2"
+subtle = "2"
+tempfile = "3"
+if-addrs = "0.13"
+enigo = "0.3"
+[profile.release]
+strip = true
