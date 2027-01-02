@@ -5,7 +5,9 @@ from pathlib import Path
 from unittest.mock import AsyncMock
 
 from aiohttp import web
-from android import adb, click
+from android import adb, click, nodes
+import re
+import time
 
 sys.path.insert(0, str(Path(sys.argv[1]).resolve()))
 from bridge import Session, app, pairing_url
@@ -19,6 +21,18 @@ def enter(value):
         raise AssertionError("Could not enter temporary emulator input") from None
 
 
+def focus_input():
+    # Hints on protected Android text inputs may be hidden from accessibility.
+    for _ in range(4):
+        fields = [node for node in nodes() if node.get("class") == "android.widget.EditText"]
+        if len(fields) == 1:
+            a, b, c, d = map(int, re.findall(r"\d+", fields[0].get("bounds")))
+            adb("shell", "input", "tap", str((a+c)//2), str((b+d)//2))
+            time.sleep(.5)
+            return
+    raise AssertionError("Expected a single native input field")
+
+
 def battery():
     click("Open device picker", True)
     click("Battery", True)
@@ -30,12 +44,14 @@ def start(url, code):
     adb("shell", "am", "start", "-W", "-n", "ai.hassanraza.pocketbridge.studio/ai.hassanraza.pocketbridge.MainActivity")
     click("Link your computer", inspect_only=True)
     click("Enter QR address manually", True)
-    click("Full address including fingerprint")
+    click("Use only your own desktop address", inspect_only=True)
+    focus_input()
     enter(url)
     click("Use address")
     battery()
     click("Start sharing")
-    click("16-character code from your PC")
+    click("Enter the PC code", inspect_only=True)
+    focus_input()
     enter(code)
     click("Continue")
 

@@ -17,8 +17,16 @@ def nodes():
 
 def click(label, scroll=False, inspect_only=False):
     for attempt in range(7):
-        for node in nodes():
-            if label.lower() in (node.get("text") + node.get("content-desc") + node.get("hint", "")).lower():
+        def labels(node):
+            return [node.get(key, "").strip().casefold() for key in ("text", "content-desc", "hint")]
+
+        def rank(node):
+            return (label.casefold() not in labels(node), node.get("clickable") != "true")
+
+        for node in sorted(nodes(), key=rank):
+            if label in ("Start sharing", "Stop sharing", "Disconnect", "Continue") and rank(node)[0]:
+                continue
+            if any(label.casefold() in text for text in labels(node)):
                 if inspect_only:
                     return
                 a, b, c, d = map(int, re.findall(r"\d+", node.get("bounds")))
