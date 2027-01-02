@@ -2,7 +2,7 @@ use anyhow::{ensure,Result};
 use tokio::process::Command;
 use serde_json::{json,Value};
 pub fn command()->Result<Command>{
-    let path=std::env::current_exe()?.parent().unwrap().join("Compatibility")
+    let path=std::env::current_exe()?.parent().unwrap().join(if cfg!(target_os="macos"){"../Resources/Compatibility"}else{"Compatibility"})
         .join(if cfg!(windows){"PocketBridge.exe"}else{"PocketBridge"});
     ensure!(path.is_file());
     #[allow(unused_mut)]

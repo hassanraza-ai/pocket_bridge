@@ -12,7 +12,7 @@ String binary(String name) => '$folder/$name${Platform.isWindows ? ".exe" : ""}'
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   if (args.isNotEmpty && !args.first.startsWith('-psn_') && args.first != '--smoke') {
-    final result = await Process.start(binary('Compatibility/PocketBridge'), args,
+    final result = await Process.start(binary(Platform.isMacOS ? '../Resources/Compatibility/PocketBridge' : 'Compatibility/PocketBridge'), args,
         mode: ProcessStartMode.inheritStdio);
     exit(await result.exitCode);
   }
@@ -20,7 +20,7 @@ Future<void> main(List<String> args) async {
     final core = Core.load();
     final host = await Process.start(binary('studio-host'), const []);
     unawaited(host.stderr.drain<void>());
-    runApp(Studio(Desktop(core, host, smoke: args.contains('--smoke'))));
+    runApp(Studio(Desktop(core, host, smoke: args.contains('--smoke') || Platform.environment['POCKETBRIDGE_SMOKE'] == '1')));
   } catch (_) {
     runApp(const Studio(Scaffold(body: Center(child: Text(
       'Unable to start PocketBridge. Extract the complete app and reopen it.')))));

@@ -31,15 +31,18 @@ else:
     folder = mac / "Contents/MacOS"
     launch = folder / package.stem
     library = "libpocket_core.dylib"
-    shutil.copytree("dist/PocketBridge", folder / "Compatibility", symlinks=True)
+    shutil.copytree("dist/PocketBridge", mac / "Contents/Resources/Compatibility", symlinks=True)
 host = folder / ("studio-host" + exe)
-compat = folder / "Compatibility" / ("PocketBridge" + exe)
+compat = (folder if windows else mac / "Contents/Resources") / "Compatibility" / ("PocketBridge" + exe)
 shutil.copy2(target / host.name, host)
 shutil.copy2(core / library, folder / library)
 for path in ["SECURITY.md", "work/THIRD-PARTY.txt", "workstation/TESTING.md"]:
     shutil.copy2(path, bundle)
 if not windows:
     # Local development signature only. No Apple Developer identity or notarization.
+    architectures = subprocess.check_output(["lipo", "-archs", launch], text=True).split()
+    if len(architectures) > 1:
+        subprocess.run(["lipo", launch, "-thin", platform.machine(), "-output", launch], check=True)
     for binary in [host, folder / library]:
         subprocess.run(["codesign", "--force", "--sign", "-", binary], check=True)
     subprocess.run(["codesign", "--force", "--sign", "-", mac], check=True)
@@ -55,7 +58,7 @@ inventory = json.loads(subprocess.check_output([compat, "--studio-inventory"], t
 assert len(inventory) == 2 and all(isinstance(a, list) for a in inventory)
 if windows:
     subprocess.run([compat, "--list-devices"], check=True, timeout=60)
-subprocess.run([launch, "--smoke"], check=True, timeout=75)
+subprocess.run([launch, "--smoke"], check=True, timeout=75, env=dict(os.environ, POCKETBRIDGE_SMOKE="1"))
 print("Packaged Flutter dashboard and Rust host completed the startup handshake", flush=True)
 if windows:
     shutil.make_archive(str(dist / "PocketBridge-0.8.0-windows-x64-portable"), "zip", bundle)
