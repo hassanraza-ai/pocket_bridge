@@ -204,6 +204,8 @@ class Window(Gtk.ApplicationWindow):
             lambda: self.receiver.approve_screen(self.screen_ticket, self.screen_size.get_active_id()), "primary")
         self.speaker_ticket = None
         self.grant = button(side, "Allow phone _speaker", lambda: self.receiver.approve_speaker(self.speaker_ticket), "primary")
+        self.remembered_inputs = []
+        self.clear_inputs = button(side, "Forget control approvals", self.receiver.forget_inputs)
         self.stop = button(side, "_Stop sharing", self.receiver.disconnect, "stop")
         self.notice = label(page, "", wrap=True)
         self.notice.set_max_width_chars(95)
@@ -216,7 +218,11 @@ class Window(Gtk.ApplicationWindow):
         label(footer, "", expand=True)
         self.protect = button(footer, "Protect _pairing", self.confirm_protect)
         self.forget = button(footer, "_Forget phone", self.confirm_forget)
-        self.connect("delete-event", self.quit)
+        self.background = put(footer, Gtk.CheckButton(label="Keep running on close"))
+        self.background.set_active(True)
+        self.background.set_tooltip_text("Close minimizes the connected window. Use Quit to end the connection.")
+        button(footer, "_Quit", self.quit)
+        self.connect("delete-event", self.close_window)
         self.paused = False
         self.subscriptions = []
         self.watch_session()
@@ -307,6 +313,7 @@ class Window(Gtk.ApplicationWindow):
         self.grant.set_visible(bool(self.speaker_ticket))
         self.grant.set_sensitive(self.ready and not self.busy and paired)
         self.call_button.set_visible(self.check_ready or self.check is not None)
+        self.clear_inputs.set_visible(self.phase == "standby" and bool(self.remembered_inputs))
         self.stop.set_visible(paired)
         self.stop.set_sensitive(self.ready and not self.busy)
         self.stop.set_label("_Disconnect" if self.phase == "standby" else "_Stop and disconnect")
@@ -764,6 +771,10 @@ class Window(Gtk.ApplicationWindow):
         if event.get("displayWarning") and changed:
             self.message("Could not verify monitor cleanup. Check outputs in Sway before reconnecting.")
         self.speaker_ticket = event.get("speakerTicket")
+        self.remembered_inputs = event.get("allowedInputs", [])
+        if (event.get("inputState") == "pending" and event.get("permission") != self.permission
+                and self.get_window() and self.get_window().get_state() & Gdk.WindowState.ICONIFIED):
+            self.present()
         self.input_kind, self.permission = event.get("input"), event.get("permission")
         self.input_state = event.get("inputState")
         self.remembered = event["remembered"]
@@ -895,7 +906,11 @@ class Window(Gtk.ApplicationWindow):
                 "active": "Route your app to PocketBridge Phone, then tap Enable sound on Android.",
             }.get(mode, "Check your audio service and default output. Stop and retry."))
         elif phase == "standby":
-            self.detail.set_text("Choose another tool on your phone without scanning again. Disconnects after 30 minutes idle.")
+            self.detail.set_text("Choose another tool on your phone. Disconnects after 30 minutes idle.")
+            names = {"game": "gamepad", "tablet": "drawing tablet", "touch": "touchpad",
+                     "remote": "mouse and keyboard", "keys": "keyboard", "slides": "slides", "media": "media"}
+            self.health.set_text("Allowed until disconnect · " + ", ".join(names[k] for k in self.remembered_inputs)
+                                 if self.remembered_inputs else "No control permissions saved.")
         else:
             self.health.set_text(diagnosis)
             if "jpeg" in event:
@@ -938,15 +953,16 @@ class Window(Gtk.ApplicationWindow):
                     "media": "media controls"}[self.input_kind]
             self.allow_input.set_label("Allow " + name)
             portal = event.get("portal", False)
+            setup = event.get("setupController", False)
             if self.permission == "active":
                 self.status.set_text("Input enabled")
-                self.detail.set_text("Controls follow focus. Keep your slide show focused. Stop to revoke."
+                self.detail.set_text("Controls follow focus. Keep your slide show focused. Disconnect to revoke."
                                      if self.input_kind == "slides" else
-                                     f"Phone {name} enabled. Stop sharing to revoke control immediately.")
+                                     f"Phone {name} enabled. Approved until disconnect.")
             elif self.input_state == "opening":
                 self.status.set_text("Enabling input")
                 self.detail.set_text("Confirm the Linux system dialog to enable control for this session."
-                                     if portal else "Opening your input device…")
+                                     if portal or setup else "Opening your input device…")
             elif self.input_state in ("declined", "unavailable", "expired", "revoked"):
                 title, reason = {
                     "declined": ("Input declined", "Your phone has no control."),
@@ -954,16 +970,13 @@ class Window(Gtk.ApplicationWindow):
                     "revoked": ("Control stopped", "The system closed the input session."),
                     "unavailable": ("Input unavailable",
                                     "Check that your desktop supports the Remote Desktop portal and it is running."
-                                    if portal else "Check X11 access or Linux input device permissions."),
+                                    if portal else "Check the Linux authorization agent and uinput module."
+                                    if setup else "Check X11 access or Linux input device permissions."),
                 }[self.input_state]
                 self.status.set_text(title)
                 self.detail.set_text(reason + " Restart sharing on the phone to retry.")
-            elif self.input_kind in ("game", "tablet") and not os.access("/dev/uinput", os.W_OK):
-                self.allow_input.set_sensitive(False)
-                self.status.set_text("Input unavailable")
-                self.detail.set_text("This device requires /dev/uinput access. Check permissions, then reconnect.")
             else:
-                self.status.set_text("Allow control?")
+                self.status.set_text("Allow until disconnect?")
                 if self.input_kind == "slides":
                     self.detail.set_text("Allow Page Down, Page Up, B and Escape in the focused app? "
                                          "Focus the slide show before using the remote.")
@@ -973,11 +986,26 @@ class Window(Gtk.ApplicationWindow):
                     self.detail.set_text("This phone can type, use shortcuts and submit commands in any focused app. "
                                          "Approve only your own phone. Stop sharing to decline.")
                 else:
-                    self.detail.set_text(f"Allow this phone to use the {name} anywhere on your PC this session? Stop sharing to decline.")
+                    self.detail.set_text(f"Allow this phone to use the {name} until you disconnect? " +
+                                         ("Linux will ask for administrator approval to create just this device."
+                                          if setup else "This affects the whole desktop."))
             if not self.preview.get_visible():
                 self.title_text.set_text(name.capitalize())
                 self.placeholder.set_text("Paired · Choose Allow or Decline" if self.input_state == "pending"
                                           else self.status.get_text())
+
+    def close_window(self, *_):
+        if self.background.get_active() and self.phase in ("live", "standby") and not self.closing:
+            self.iconify()
+            app = self.get_application()
+            if app and app.get_dbus_connection():
+                alert = Gio.Notification.new("PocketBridge is still connected")
+                alert.set_body("Open PocketBridge to manage sharing or quit.")
+                alert.set_default_action("app.open")
+                alert.add_button("Disconnect", "app.disconnect")
+                app.send_notification("sharing", alert)
+            return True
+        return self.quit()
 
     def quit(self, *_):
         if self.busy:
@@ -1005,6 +1033,16 @@ def main():
             application.get_windows()[0].present()
         else:
             Window(application, Receiver([str(ROOT / "PocketBridge")])).present()
+    for name in ("open", "disconnect"):
+        action = Gio.SimpleAction.new(name, None)
+        def handle(action, _parameter):
+            window = app.get_active_window()
+            if action.get_name() == "open":
+                activate(app)
+            elif window:
+                window.receiver.disconnect()
+        action.connect("activate", handle)
+        app.add_action(action)
     app.connect("activate", activate)
     return app.run([sys.argv[0]])
 

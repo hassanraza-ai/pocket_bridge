@@ -980,12 +980,17 @@ class MainActivity : ComponentActivity() {
             }
             status.text = "Approve ${if (mode == "slides") "slides" else "media keys"} on Linux"
             active.inputProgress = { if (it == "opening") status.text = "Confirm the Linux system dialog if shown" }
+            active.inputProblem = { stopSharing(it) }
             active.requestController(mode) { remoteButtons(mode, active) }
             return
         }
         if (selection.controller != null) {
             val name = if (selection.controller == "game") "Gamepad" else "Drawing tablet"
             status.text = "$name · Approve control on the Linux desktop"
+            active.inputProgress = {
+                if (it == "opening") status.text = "$name · Confirm the Linux system prompt if shown"
+            }
+            active.inputProblem = { stopSharing(it) }
             active.requestController(selection.controller) {
                 status.text = "$name enabled"
                 controller.begin(selection.controller)

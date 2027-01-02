@@ -17,6 +17,7 @@ import tether
 import sensor_state
 from one_scan import Invitations
 from input_session import InputSession
+from controller_access import Controller
 from phone_radios import Radios
 import second_screen
 
@@ -112,6 +113,7 @@ class Session:
         self.remote = Remote()
         self.input_request = None
         self.native_input = False
+        self.approvals = {}
         self.display_enabled = display
         self.display_id = None
         self.presenter = None
@@ -220,11 +222,30 @@ class Session:
         self.game.reset()
         self.tablet.reset()
 
-    async def stop_tools(self):
+    def request_input(self, name, grant, ws):
+        controller = None
+        if grant.factory in (LinuxGamepad, LinuxTablet) and not os.access("/dev/uinput", os.W_OK):
+            controller = Controller
+        kernel = name not in ("tablet", "game") and self.pad.factory is LinuxPointer
+        self.input_request = InputSession(name, grant, ws, kernel, approvals=self.approvals,
+                                          controller=controller, timeout=90 if controller else 45)
+
+    def clear_approvals(self):
+        while self.approvals:
+            _, (_, backend) = self.approvals.popitem()
+            if backend is not None:
+                backend.close()
+
+    async def stop_tools(self, switching=False):
         # Revoke control synchronously before waiting for any media worker.
         if self.input_request:
-            self.input_request.finish("closed")
+            if switching:
+                await self.input_request.park()
+            else:
+                self.input_request.finish("closed")
             self.input_request = None
+        if not switching:
+            self.clear_approvals()
         self.pad.revoke()
         self.remote.revoke()
         self.game.revoke()
@@ -270,6 +291,7 @@ class Session:
         ws.headers["X-PocketBridge-Sensors"] = "1"
         if self.native_input:
             ws.headers["X-PocketBridge-Approval"] = "1"
+            ws.headers["X-PocketBridge-Controllers"] = "1"
             ws.headers["X-PocketBridge-Session"] = "1"
         if self.remote.factory:
             ws.headers["X-PocketBridge-Input"] = "1"
@@ -344,7 +366,7 @@ class Session:
                     continue
                 if (self.native_input and not self.standby and msg.type == WSMsgType.TEXT
                         and msg.data == "session:idle"):
-                    await self.stop_tools()
+                    await self.stop_tools(switching=True)
                     self.reset_inputs()
                     video_size = desk = None
                     first_payload = True
@@ -454,7 +476,7 @@ class Session:
                         await ws.send_str(mode + ":off")
                         return await close(ws, 1008)
                     if self.native_input:
-                        self.input_request = InputSession(mode, self.remote, ws, self.pad.factory is LinuxPointer)
+                        self.request_input(mode, self.remote, ws)
                     first_payload = False
                     continue
                 if self.tablet.requested:
@@ -472,6 +494,8 @@ class Session:
                             or not self.tablet.request()):
                         await ws.send_str("tablet:off")
                         return await close(ws, 1008)
+                    if self.native_input:
+                        self.request_input("tablet", self.tablet, ws)
                     first_payload = False
                     continue
                 if self.speaker and self.speaker.phase:
@@ -498,6 +522,9 @@ class Session:
                     if not first_payload or self.display_id or not self.game.request():
                         await ws.send_str("game:off")
                         return await close(ws, 1008)
+                    if self.native_input:
+                        self.request_input("game", self.game, ws)
+                    first_payload = False
                     self.publish(None)
                     continue
                 if self.display_id:
@@ -530,7 +557,7 @@ class Session:
                         continue
                     if self.pad.request():
                         if self.native_input:
-                            self.input_request = InputSession("touch", self.pad, ws, self.pad.factory is LinuxPointer)
+                            self.request_input("touch", self.pad, ws)
                         self.publish(None)
                     elif not self.pad.requested:
                         await ws.send_str("touch:off")

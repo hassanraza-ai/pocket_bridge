@@ -73,6 +73,8 @@ class Panel:
                      phase="standby" if s.standby else "live", peak=peak,
                      delivered=outputs.delivered, drops=outputs.drops,
                      failed=sorted(outputs.failed), at=time.monotonic())
+        if getattr(s, "approvals", None) and isinstance(s.approvals, dict):
+            state["allowedInputs"] = sorted(s.approvals)
         if s.parcel:
             state["parcel"] = s.parcel.report()
         if s.extension:
@@ -150,6 +152,11 @@ class Panel:
                             await s.sender.send_str(command)
                         except ConnectionError:
                             pass
+                continue
+            if message == b"forget-inputs\n":
+                s = self.session
+                if s and s.standby:
+                    s.clear_approvals()
                 continue
             if message.startswith((b"allow-input ", b"deny-input ")):
                 s = self.session

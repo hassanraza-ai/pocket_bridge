@@ -125,6 +125,13 @@ class Receiver:
         except OSError:
             pass
 
+    def forget_inputs(self):
+        if self.sock:
+            try:
+                self.sock.sendall(b"forget-inputs\n")
+            except OSError:
+                pass
+
     def approve_input(self, kind, token, allow=True):
         if self.sock and kind in ("touch", "game", "tablet", "keys", "remote", "slides", "media") and token and len(token) == 24:
             try:

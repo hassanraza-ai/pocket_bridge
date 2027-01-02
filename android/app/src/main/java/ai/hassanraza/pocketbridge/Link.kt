@@ -146,6 +146,7 @@ class Link(
     private var controllerReady: (() -> Unit)? = null
 
     private var approvalProtocol = false
+    private var controllerProtocol = false
     private var waiting = false
     private var inputEnded = false
     private var expiresAt = 0L
@@ -169,7 +170,7 @@ class Link(
 
     private fun beginApproval() {
         waiting = true
-        expiresAt = android.os.SystemClock.elapsedRealtime() + 50000L
+        expiresAt = android.os.SystemClock.elapsedRealtime() + if (mode in listOf("tablet", "game")) 95000L else 50000L
         checkApproval.run()
     }
 
@@ -205,7 +206,7 @@ class Link(
         mode = kind
         controllerReady = ready
         if (socket?.send("$kind:request") != true) fail("Control request failed")
-        else if (kind != "game" && kind != "tablet") beginApproval()
+        else if (controllerProtocol || kind != "game" && kind != "tablet") beginApproval()
     }
 
     internal fun report(packet: ByteArray) {
@@ -329,6 +330,7 @@ class Link(
     override fun onOpen(webSocket: WebSocket, response: Response) {
         handler.post {
             canSwitch = response.header("X-PocketBridge-Session") == "1"
+            controllerProtocol = response.header("X-PocketBridge-Controllers") == "1"
             approvalProtocol = response.header("X-PocketBridge-Approval") == "1"
             deskProtocol = response.header("X-PocketBridge-Desk") == "1"
             buttonProtocol = response.header("X-PocketBridge-Buttons") == "1"
@@ -398,7 +400,7 @@ class Link(
                 mode != null && text == "$mode:on" || requested && text == "touch:on" -> enableInput()
                 mode != null && text == "$mode:off" || requested && text == "touch:off" ->
                     stopInput("Input declined or unavailable. Check your desktop settings.")
-                approvalProtocol && paired && (requested || mode in listOf("remote", "keys", "slides", "media")) &&
+                approvalProtocol && paired && (requested || controllerProtocol && mode in listOf("game", "tablet") || mode in listOf("remote", "keys", "slides", "media")) &&
                     text.startsWith("input:") -> when (text) {
                     "input:active" -> enableInput()
                     "input:pending", "input:opening" -> if (waiting) inputProgress?.invoke(text.substringAfter(':'))

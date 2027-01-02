@@ -132,7 +132,8 @@ class OneScan(unittest.IsolatedAsyncioTestCase):
         await ws.send_str("ping")
         self.assertEqual(await ws.receive_str(timeout=2), "pong")
         self.assertFalse(phone.game.approve(self, old))
-        self.assertTrue(phone.game.approve(self, phone.game.nonce))
+        phone.input_request.decide(self, "game", phone.game.nonce, True)
+        self.assertEqual(await ws.receive_str(timeout=2), "game:on")
         await ws.send_bytes(bytes([7, 1, 5, 3]))
         await ws.send_str("session:idle")
         self.assertEqual(await ws.receive_str(timeout=2), "session:idle")
@@ -167,4 +168,34 @@ class OneScan(unittest.IsolatedAsyncioTestCase):
         await ws.send_str("ping")
         msg = await ws.receive(timeout=2)
         self.assertEqual((msg.type, msg.data), (WSMsgType.CLOSE, 4002))
+        await ws.close()
+
+    async def test_controls_reused_only_for_the_same_kind_on_this_connection(self):
+        s = self.session
+        s.remote.factory = Mock()
+        s.tablet.factory = Mock()
+        ws = await self.open_native()
+        for index, kind in enumerate(("remote", "tablet", "remote", "tablet")):
+            if index:
+                await ws.send_str("start")
+            await ws.send_str(kind + ":request")
+            if index < 2:
+                await ws.send_str("input:check")
+                self.assertEqual(await ws.receive_str(timeout=2), "input:pending")
+                req = s.input_request
+                req.decide(self, kind, req.grant.nonce, True)
+                self.assertEqual(await ws.receive_str(timeout=2), "input:opening")
+            self.assertEqual(await ws.receive_str(timeout=2), kind + ":on")
+            self.assertEqual(s.input_request.reused, index >= 2)
+            await ws.send_str("session:idle")
+            self.assertEqual(await ws.receive_str(timeout=2), "session:idle")
+        self.assertEqual(set(s.approvals), {"remote", "tablet"})
+        s.clear_approvals()
+        await ws.send_str("start")
+        await ws.send_str("tablet:request")
+        await ws.send_str("input:check")
+        self.assertEqual(await ws.receive_str(timeout=2), "input:pending")
+        s.input_request.decide(self, "tablet", s.tablet.nonce, False)
+        self.assertEqual(await ws.receive_str(timeout=2), "input:declined")
+        self.assertFalse(s.approvals)
         await ws.close()

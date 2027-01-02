@@ -32,7 +32,7 @@ jobs:
           PB_USB_TEST=1 bash distribution/linux.sh
           test "$(dpkg-deb -f packages/*.deb Architecture)" = arm64
           test "$(dpkg-deb -f packages/*.deb Package)" = pocketbridge-usb-test
-          test "$(dpkg-deb -f packages/*.deb Version)" = '0.5.1~alpha1'
+          test "$(dpkg-deb -f packages/*.deb Version)" = '0.5.2~alpha1'
           test -x /usr/bin/pocketbridge-desktop
           /usr/bin/python3 -I -c "import sys; sys.path.insert(0, '/usr/lib/pocketbridge/ui'); import panel"
           mv packages/*.deb arm-packages/

@@ -62,7 +62,7 @@ def respond(response):
     return True
 
 
-async def phone(event, output=False, keyboard=None, radios=False, parcel=False):
+async def phone(event, output=False, keyboard=None, radios=False, parcel=False, switch=None):
     url = event["address"]
     # The test peer verifies the certificate pin from the actual on-screen QR.
     import base64
@@ -117,6 +117,19 @@ async def phone(event, output=False, keyboard=None, radios=False, parcel=False):
                     await ws.send_bytes(packet)
                     assert await ws.receive_str(timeout=4) == "keys:sent"
                 await ws.send_bytes(bytes([4,0,24,12]))
+                assert await asyncio.to_thread(switch.wait, 10)
+                await ws.send_str("session:idle")
+                assert await ws.receive_str(timeout=5) == "session:idle"
+                await ws.send_str("start")
+                await ws.send_str("tablet:request")
+                await ws.send_str("input:check")
+                assert await ws.receive_str(timeout=4) == "input:pending"
+                assert await ws.receive_str(timeout=10) == "input:declined"
+                await ws.send_str("session:idle")
+                assert await ws.receive_str(timeout=5) == "session:idle"
+                await ws.send_str("start")
+                await ws.send_str("remote:request")
+                assert await ws.receive_str(timeout=5) == "remote:on"
                 async for _ in ws:
                     pass
                 return
@@ -298,9 +311,10 @@ def test():
         print("Simulated Bluetooth discovery, battery, hotspot status and cleanup passed", flush=True)
         event = latest.copy()
         ready_to_type = threading.Event()
+        switch = threading.Event()
         def keyboard_peer():
             try:
-                asyncio.run(phone(event, keyboard=ready_to_type))
+                asyncio.run(phone(event, keyboard=ready_to_type, switch=switch))
             except Exception as exc:
                 errors.append(type(exc).__name__)
         typing = threading.Thread(target=keyboard_peer, daemon=True)
@@ -328,6 +342,15 @@ def test():
         assert not errors, errors
         spin(lambda: pointer.get_position()[1:] != (x, y))
         test_window.destroy()
+        assert win.close_window() and not win.closing
+        win.present()
+        switch.set()
+        spin(lambda: latest.get("input") == "tablet" or errors)
+        assert not errors and win.allow_input.get_sensitive() and win.allow_input.get_visible(), errors
+        assert win.allow_input.get_label() == "Allow drawing tablet"
+        win.decline_input.clicked()
+        spin(lambda: latest.get("input") == "remote" and latest.get("reused") and latest.get("permission") == "active")
+        print("Close kept session alive, tablet action enabled, keyboard grant reused", flush=True)
         win.stop.clicked()
         spin(lambda: win.phase == "pair" and not typing.is_alive())
         assert not errors and not win.allow_input.get_visible(), errors

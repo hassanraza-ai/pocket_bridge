@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['trusted_lan.py', 'parcel.py', 'test_parcel.py', 'second_screen.py', 'phone_radios.py', 'test_phone_radios.py', 'one_scan.py', 'test_one_scan.py', 'tablet.py', 'gamepad.py', 'touchpad.py', 'remote_input.py', 'portal_input.py', 'input_session.py', 'test_input_session.py', 'phone_speaker.py', 'qa/android_speaker.py', 'desktop/**', 'desktop_link.py', 'pairing_store.py', 'distribution/install-desktop.sh', 'linux_av.py', 'outputs.py', 'tether.py', 'test_tether.py', 'test_reconnect.py', 'test_pairing_store.py', 'usb_link.py', 'qa/usb_emulator.py', '.github/workflows/usb-test.yml', 'android/app/**', 'distribution/receiver.py', 'distribution/test_manifest.py', 'distribution/linux.sh', 'sensor_state.py', 'bridge.py', 'identity.py', 'web/desktop.*']
+    paths: ['controller_access.py', 'trusted_lan.py', 'parcel.py', 'test_parcel.py', 'second_screen.py', 'phone_radios.py', 'test_phone_radios.py', 'one_scan.py', 'test_one_scan.py', 'tablet.py', 'gamepad.py', 'touchpad.py', 'remote_input.py', 'portal_input.py', 'input_session.py', 'test_input_session.py', 'phone_speaker.py', 'qa/android_speaker.py', 'desktop/**', 'desktop_link.py', 'pairing_store.py', 'distribution/install-desktop.sh', 'linux_av.py', 'outputs.py', 'tether.py', 'test_tether.py', 'test_reconnect.py', 'test_pairing_store.py', 'usb_link.py', 'qa/usb_emulator.py', '.github/workflows/usb-test.yml', 'android/app/**', 'distribution/receiver.py', 'distribution/test_manifest.py', 'distribution/linux.sh', 'sensor_state.py', 'bridge.py', 'identity.py', 'web/desktop.*']
 permissions:
   contents: read
 jobs:
@@ -62,8 +62,8 @@ jobs:
           bt="$ANDROID_HOME/build-tools/35.0.0"
           "$bt/apksigner" verify --verbose packages/*.apk
           "$bt/aapt" dump badging packages/*.apk > "$RUNNER_TEMP/package-info"
-          grep -F "package: name='ai.hassanraza.pocketbridge.dev' versionCode='4' versionName='0.5.1-alpha-usb-test'" "$RUNNER_TEMP/package-info"
-          test "$(dpkg-deb -f packages/*.deb Version)" = '0.5.1~alpha1'
+          grep -F "package: name='ai.hassanraza.pocketbridge.dev' versionCode='5' versionName='0.5.2-alpha-usb-test'" "$RUNNER_TEMP/package-info"
+          test "$(dpkg-deb -f packages/*.deb Version)" = '0.5.2~alpha1'
           python distribution/test_manifest.py "$GITHUB_SHA" "$GITHUB_RUN_ID"
           cp work/THIRD-PARTY.txt packages/LINUX-NOTICES.txt
           cd packages

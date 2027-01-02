@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['trusted_lan.py', 'parcel.py', 'test_parcel.py', 'second_screen.py', 'phone_radios.py', 'test_phone_radios.py', 'one_scan.py', 'test_one_scan.py', 'phone_speaker.py', 'tablet.py', 'gamepad.py', 'touchpad.py', 'remote_input.py', 'desktop/**', 'desktop_link.py', 'pairing_store.py', 'test_pairing_store.py', 'sensor_state.py', 'bridge.py', 'linux_av.py', 'qa/desktop_window.py', 'qa/desktop_upgrade.sh', 'distribution/*.sh', '.github/workflows/linux-desktop.yml']
+    paths: ['input_session.py', 'controller_access.py', 'qa/controller_helper.py', 'trusted_lan.py', 'parcel.py', 'test_parcel.py', 'second_screen.py', 'phone_radios.py', 'test_phone_radios.py', 'one_scan.py', 'test_one_scan.py', 'phone_speaker.py', 'tablet.py', 'gamepad.py', 'touchpad.py', 'remote_input.py', 'desktop/**', 'desktop_link.py', 'pairing_store.py', 'test_pairing_store.py', 'sensor_state.py', 'bridge.py', 'linux_av.py', 'qa/desktop_window.py', 'qa/desktop_upgrade.sh', 'distribution/*.sh', '.github/workflows/linux-desktop.yml']
 permissions:
   contents: read
 jobs:
@@ -29,6 +29,11 @@ jobs:
           sudo /usr/lib/pocketbridge/ui/setup_devices.py install-boot
           sudo udevadm settle
           sudo chown "$(id -u)" "/dev/$(basename "$(dirname "$(grep -lx PocketBridge /sys/devices/virtual/video4linux/video*/name)")")"
+      - name: Check the installed controller helper on this disposable VM
+        run: |
+          sudo modprobe uinput
+          sudo udevadm settle
+          sudo env PB_DISPOSABLE_INPUT=1 /usr/bin/python3 -I qa/controller_helper.py "$(id -u)"
       - name: Exercise a package downgrade and upgrade in the VM
         run: bash qa/desktop_upgrade.sh
       - name: Test keyring conversion and deletion in a temporary login session
