@@ -65,7 +65,11 @@ jobs:
       - name: Build isolated Android preview
         if: matrix.platform == 'android'
         run: |
-          sdkmanager 'platforms;android-36' 'ndk;27.0.12077973'
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$manager" ]]; then
+            manager=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
+          fi
+          "$manager" --sdk_root="$ANDROID_HOME" 'platforms;android-36' 'ndk;27.0.12077973' 'build-tools;35.0.0'
           ndk="$ANDROID_HOME/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ndk/aarch64-linux-android26-clang"
           export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$ndk/x86_64-linux-android26-clang"

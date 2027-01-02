@@ -86,6 +86,8 @@ class _PickerState extends State<Picker> {
   @override
   Widget build(BuildContext context) {
     final selected = [for (var i = 0; i < tools.length; i++) if (mask & (1 << i) != 0) tools[i].$1];
+    final heading = Text(selected.isEmpty ? 'What will you share?' : selected.join('  ·  '),
+        style: title.copyWith(color: Colors.white));
     return Scaffold(
       bottomNavigationBar: Material(color: Colors.white, child: SafeArea(top: false, child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
@@ -102,9 +104,10 @@ class _PickerState extends State<Picker> {
           Panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(widget.initial['paired'] == true ? 'CONNECTED' : 'DEVICE PICKER', style: tag.copyWith(color: mint)),
             const SizedBox(height: 10),
-            AnimatedSize(duration: motion(context), alignment: Alignment.topLeft,
-              child: Text(selected.isEmpty ? 'What will you share?' : selected.join('  ·  '),
-                style: title.copyWith(color: Colors.white))),
+            if (MediaQuery.disableAnimationsOf(context))
+              heading
+            else
+              AnimatedSize(duration: motion(context), alignment: Alignment.topLeft, child: heading),
             const SizedBox(height: 8),
             const Text('Review permissions and start sharing on the next screen.', style: TextStyle(color: Color(0xffc3dfd9))),
           ]), dark: true),
