@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'core.dart';
+import 'receiver.dart';
 import 'style.dart';
 
 int streamState(Core core, Map d) =>
@@ -65,13 +66,14 @@ class Dashboard extends StatelessWidget {
         ? ('Review a request', 'Check the request on this computer before allowing access.', 'Review request')
         : switch (phase) {
           'waiting' => ('Connect your phone', 'Plug in a USB cable and enable USB tethering on Android. Your internet connection can stay on.', 'Connection options'),
-          'pair' => ('Pair your phone', 'Open the scanner in PocketBridge on Android and scan the code on this computer.', 'Show pairing code'),
+          'pair' => ('Pair your phone', 'Scan the code below using PocketBridge on Android.', 'Show pairing code'),
           'standby' => ('Ready to share', 'Choose your next tool on your phone. This session is still connected.', 'Manage session'),
-          'live' => ('Sharing is active', 'Open the receiver for your live preview, device permissions and tool controls.', 'Live controls'),
+          'live' => ('Sharing is active', 'Manage your devices below. Open native controls for a live camera preview.', 'Live controls'),
           'stale' => ('Checking connection', 'The receiver has stopped reporting. Open it to check the connection.', 'Check receiver'),
           _ => ('Starting receiver', 'Checking your devices and network connection…', 'Open controls'),
         };
     final wide = width >= 700 && MediaQuery.textScalerOf(context).scale(16) <= 23;
+    final managed = data['buttons'] != null;
     final hero = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(data['lan'] == true ? 'LOCAL NETWORK' : 'USB TETHERING', style: tag.copyWith(color: mint)),
       const SizedBox(height: 13),
@@ -82,7 +84,7 @@ class Dashboard extends StatelessWidget {
       const SizedBox(height: 22),
       FilledButton(style: FilledButton.styleFrom(backgroundColor: mint, foregroundColor: ink,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15)),
-        onPressed: () => command('show'), child: Text(action, textAlign: TextAlign.center)),
+        onPressed: () => command('show'), child: Text(managed ? 'Open native controls' : action, textAlign: TextAlign.center)),
     ]);
     return Scaffold(body: SafeArea(child: Align(alignment: Alignment.topCenter, child:
       ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1030), child: ListView(
@@ -91,7 +93,7 @@ class Dashboard extends StatelessWidget {
             const Brand(),
             if (wide) TextButton(onPressed: () => command('show'), child: const Text('Open receiver')),
             IconButton(tooltip: 'Device setup', icon: const Icon(Icons.settings_outlined),
-              onPressed: () => command('setup')),
+              onPressed: () => command(managed ? 'show' : 'setup')),
           ]),
           const SizedBox(height: 21),
           Panel(!wide ? hero : Row(children: [
@@ -99,6 +101,7 @@ class Dashboard extends StatelessWidget {
             Padding(padding: const EdgeInsets.only(left: 28, right: 12), child:
               RepaintBoundary(child: CustomPaint(size: const Size(172, 146), painter: LinkDiagram(connected)))),
           ]), pad: wide ? 30 : 20, dark: true),
+          if (managed) Receiver(data, command),
           const SizedBox(height: 24),
           Wrap(spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
             const Text('Device activity', style: title),
@@ -111,7 +114,7 @@ class Dashboard extends StatelessWidget {
             ])
           else ...[device(context, true), const SizedBox(height: 12), device(context, false)],
           const SizedBox(height: 17),
-          Wrap(spacing: 18, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          if (!managed) Wrap(spacing: 18, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
             FilledButton(onPressed: data['test'] == true ? () => command('call') : null,
               child: Text(data['testing'] == true ? 'Cancel test' : 'Test my call')),
             if (data['disconnect'] == true)

@@ -52,7 +52,18 @@ class _LiveState extends State<Live> {
   String previous = '';
   late final StreamSubscription<String> subscription;
 
-  void command(String action) => stdout.writeln('PB1:$action');
+  late final session = Session(widget.core);
+  void command(String action) {
+    if (action.startsWith('ui/')) {
+      final parts = action.split('/');
+      if (parts.length != 4 || parts[1] != data['revision'].toString()) return;
+      final key = parts[2];
+      const reviews = ['accept_pair', 'decline_pair', 'allow_input', 'decline_input', 'extend', 'grant', 'receive', 'decline'];
+      if (!session.request(key == 'stop' ? 13 : reviews.contains(key) ? 14 : 15,
+          (data['disconnect'] == true ? 2 : 0) | (data['pending'] == true ? 4 : 0))) return;
+    }
+    stdout.writeln('PB1:$action');
+  }
   @override
   void initState() {
     super.initState();
@@ -60,6 +71,7 @@ class _LiveState extends State<Live> {
       final next = jsonDecode(line) as Map<String, dynamic>;
       if (!mounted) return;
       if (data.isEmpty) command('synced');
+      session.observe(next['phase']);
       level.value = (next.remove('level') as num).toDouble();
       final stamp = dashboardStamp(widget.core, next);
       if (stamp != previous) {

@@ -38,6 +38,18 @@ void main() {
     expect(find.text('Apply selection (0)'), findsOneWidget);
   });
 
+  testWidgets('Linux approval carries displayed revision', (t) async {
+    final sent = <String>[];
+    await t.pumpWidget(Studio(Dashboard(core, {
+      'phase': 'pair', 'headline': 'Pair this phone?', 'compare': '012345',
+      'revision': 17, 'pending': true, 'buttons': {'accept_pair': 'Numbers match'}, 'options': {},
+    }, sent.add)));
+    expect(find.text('012345'), findsOneWidget);
+    await t.ensureVisible(find.text('Numbers match'));
+    await t.tap(find.text('Numbers match'));
+    expect(sent, ['ui/17/accept_pair/0']);
+  });
+
   testWidgets('picker applies only explicit choices', (t) async {
     await t.binding.setSurfaceSize(const Size(360, 780));
     addTearDown(() => t.binding.setSurfaceSize(null));

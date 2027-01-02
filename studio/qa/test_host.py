@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from linux_host import snapshot
+from linux_host import snapshot, Controls
 
 
 class BridgeTest(unittest.TestCase):
@@ -22,6 +22,26 @@ class BridgeTest(unittest.TestCase):
 
     def read(self):
         return json.loads(snapshot(self.window, self.event))
+
+    def test_old_request_cannot_approve_replacement(self):
+        calls = []
+        button = NS(get_visible=lambda: True, get_sensitive=lambda: True,
+                    get_label=lambda: "Approve", clicked=lambda: calls.append(1))
+        w = self.window
+        w.stack = NS(get_visible_child_name=lambda: "pair")
+        w.phase, w.pair_ticket, w.radio_ticket, w.permission = "pair", "one", None, None
+        w.receiver, w.accept_pair, w.decline_pair = NS(child=None), button, button
+        w.screen_size = w.radio_list = button
+        controls = Controls()
+        controls.base = ()
+        rev = controls.view(w)["revision"]
+        w.pair_ticket = "two"
+        controls.invoke(w, f"{rev}/accept_pair/0")
+        self.assertEqual(calls, [])
+        current = controls.view(w)["revision"]
+        controls.invoke(w, f"{current}/accept_pair/0")
+        controls.invoke(w, f"{current}/accept_pair/0")
+        self.assertEqual(calls, [1])
 
     def test_activity(self):
         data = self.read()

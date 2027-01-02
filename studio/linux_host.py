@@ -1,10 +1,11 @@
-"""Run the installed receiver once. Mirror only coarse, non-identifying telemetry."""
+"""Private desktop UI pipe. Pairing visuals stay local. Never log the payload."""
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import threading
+import queue
 import time
 
 HERE = Path(__file__).resolve().parent
@@ -37,6 +38,70 @@ def snapshot(window, event):
     return json.dumps(result, separators=(",", ":")).encode() + b"\n"
 
 
+class Controls:
+    """Keep opaque grants in GTK. Bind each click to the exact displayed request."""
+    base = ("retry", "network", "install", "protect", "forget", "background", "autostart",
+            "clear_inputs", "stop", "call_button")
+    live = ("allow_input", "decline_input", "extend", "grant")
+    parcel = ("file_send", "text_send", "receive", "decline", "pause_transfer", "copy_received")
+    radios = ("radio_scan", "radio_read")
+    approvals = ("accept_pair", "decline_pair", "allow_input", "decline_input", "extend", "grant", "receive", "decline")
+
+    def __init__(self):
+        self.revision = 0
+        self.identity = None
+
+    def view(self, w):
+        page = w.stack.get_visible_child_name()
+        names = list(self.base)
+        if w.phase == "pair":
+            names.extend(("accept_pair", "decline_pair") if w.pair_ticket else ("switch_pair",))
+        if w.phase in ("standby", "live"):
+            names.extend(self.live)
+        if page == "parcel":
+            names.extend(self.parcel)
+        if page == "radios":
+            names.extend(self.radios)
+        buttons = {}
+        for name in names:
+            button = getattr(w, name)
+            if not button.get_visible() or not button.get_sensitive():
+                continue
+            label = button.get_label().replace("_", "")
+            if name in ("autostart", "background"):
+                label += " · " + ("On" if button.get_active() else "Off")
+            buttons[name] = label
+        options = {}
+        for name in ("screen_size", "radio_list"):
+            combo = getattr(w, name)
+            if (name == "screen_size" and w.screen_ticket or name == "radio_list" and page == "radios") and combo.get_sensitive():
+                options[name] = dict(values=[str(row[0])[:90] for row in combo.get_model()][:64],
+                                     index=combo.get_active())
+        identity = (w.phase, page, w.pair_ticket, w.permission, w.screen_ticket, w.speaker_ticket,
+                    w.radio_ticket, (w.offer or {}).get("ticket"), (w.offer or {}).get("phase"),
+                    w.receiver.child, w.input_kind, w.input_state, w.check, buttons, options)
+        if self.identity != identity:
+            self.identity = identity
+            self.revision += 1
+        return dict(revision=self.revision, buttons=buttons, options=options, page=page)
+
+    def invoke(self, window, command):
+        fields = command.split("/")
+        if len(fields) != 3:
+            return
+        revision, key, index = fields
+        view = self.view(window)
+        if revision != str(view["revision"]):
+            return
+        if key in view["buttons"]:
+            self.revision += 1
+            getattr(window, key).clicked()
+        elif key in view["options"] and index.isascii() and index.isdigit() and len(index) <= 2:
+            if int(index) < len(view["options"][key]["values"]):
+                self.revision += 1
+                getattr(window, key).set_active(int(index))
+
+
 def main():
     if os.geteuid() == 0 or not (UI / "panel.py").is_file():
         raise SystemExit("Install PocketBridge 0.5.2 Linux DEB. Launch Studio as the desktop user.")
@@ -47,11 +112,13 @@ def main():
         def __init__(self, app, receiver):
             self.latest = {"phase": "waiting"}
             self.sent = None
+            self.ui = Controls()
+            self.frames = queue.Queue(maxsize=1)
             super().__init__(app, receiver)
             self.child = subprocess.Popen([str(HERE / "pocketbridge")], stdin=subprocess.PIPE,
                                           stdout=subprocess.PIPE, bufsize=0)
-            os.set_blocking(self.child.stdin.fileno(), False)
-            self.connect("destroy", lambda *_: self.child.stdin.close())
+            threading.Thread(target=self.write_frames, daemon=True).start()
+            self.connect("destroy", lambda *_: self.child.terminate() if self.child.poll() is None else None)
             threading.Thread(target=self.listen, daemon=True).start()
             panel.GLib.timeout_add(200, self.send)
 
@@ -63,16 +130,43 @@ def main():
         def send(self):
             if self.closing or self.child.poll() is not None:
                 return False
-            data = snapshot(self, self.latest)
-            if self.sent != data and len(data) <= 4096:
-                try:
-                    os.write(self.child.stdin.fileno(), data)
-                    self.sent = data
-                except BlockingIOError:
-                    pass
-                except BrokenPipeError:
-                    return False
+            data = json.loads(snapshot(self, self.latest))
+            view = self.ui.view(self)
+            data.update(view)
+            data["pending"] |= any(key in view["buttons"] for key in self.ui.approvals)
+            data["headline"] = self.title_text.get_text()[:100]
+            data["health"] = self.health.get_text()[:360]
+            data["notice"] = self.notice.get_text()[:240]
+            data["detail"] = self.detail.get_text()[:360]
+            if self.phase == "pair":
+                if self.pair_ticket:
+                    data["compare"] = self.code.get_text()
+                elif self.qr.get_visible() and self.last_qr:
+                    data["qr"] = self.last_qr
+                    data["manual"] = self.code.get_text()
+            if view["page"] == "radios":
+                data["extra"] = self.hotspot.get_text() + "\n" + self.radio_hint.get_text()
+            if view["page"] == "parcel":
+                data["progress"] = self.transfer_bar.get_fraction()
+            if data != self.sent:
+                if self.frames.full():
+                    try:
+                        self.frames.get_nowait()
+                    except queue.Empty:
+                        pass
+                self.frames.put_nowait(json.dumps(data, separators=(",", ":")).encode() + b"\n")
+                self.sent = data
             return True
+
+        def write_frames(self):
+            # A single writer owns the pipe. Only the most recent unsent state is kept.
+            try:
+                while True:
+                    pending = memoryview(self.frames.get())
+                    while pending:
+                        pending = pending[os.write(self.child.stdin.fileno(), pending):]
+            except (BrokenPipeError, OSError):
+                return
 
         def listen(self):
             for line in self.child.stdout:
@@ -83,7 +177,9 @@ def main():
         def command(self, action):
             if self.closing:
                 return False
-            if action == b"synced":
+            if action.startswith(b"ui/"):
+                self.ui.invoke(self, action[3:].decode("ascii", "ignore"))
+            elif action == b"synced":
                 print("Studio telemetry received", flush=True)
             elif action == b"ready":
                 self.iconify()
