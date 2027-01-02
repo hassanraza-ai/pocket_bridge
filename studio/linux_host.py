@@ -9,8 +9,8 @@ import time
 
 HERE = Path(__file__).resolve().parent
 UI = Path("/usr/lib/pocketbridge/ui")
-INPUTS = {"touchpad": "Touchpad", "keyboard": "Keyboard", "tablet": "Drawing tablet",
-          "gamepad": "Gamepad", "slides": "Slide remote", "media": "Media remote"}
+INPUTS = {"touch": "Touchpad", "keys": "Keyboard", "remote": "Mouse & keyboard", "tablet": "Drawing tablet",
+          "game": "Gamepad", "slides": "Slide remote", "media": "Media remote"}
 
 
 def snapshot(window, event):
@@ -20,7 +20,8 @@ def snapshot(window, event):
     live = phase == "live"
     result = dict(phase=phase, lan=bool(window.local_link),
                   pending=bool(window.pair_ticket or window.screen_ticket or window.speaker_ticket
-                               or window.input_state == "pending" or window.offer),
+                               or window.input_state == "pending" or (window.offer and window.offer.get("phase") == "review")),
+                  testing=bool(window.check),
                   test=bool(live and window.check_ready and window.call_button.get_sensitive()),
                   disconnect=window.stop.get_visible() and window.stop.get_sensitive(),
                   input=INPUTS.get(window.input_kind) if live else None,
@@ -30,7 +31,7 @@ def snapshot(window, event):
         failed = live and key in event.get("failed", [])
         enabled = live and (failed or key in event.get("expected", []) or arrival is not None)
         result[key] = dict(on=int(enabled), failed=int(failed),
-                           age=0xffffffff if arrival is None else min(0xfffffffe, max(0, int(1000 * (event["at"] - arrival)))),
+                           age=0xffffffff if arrival is None else min(2000, max(0, int(1000 * (event["at"] - arrival)))),
                            rate=round(rate, 1) if enabled and rate is not None else None,
                            drops=event["drops"][key] if enabled else 0)
     return json.dumps(result, separators=(",", ":")).encode() + b"\n"
@@ -82,10 +83,12 @@ def main():
         def command(self, action):
             if self.closing:
                 return False
-            if action == b"ready":
+            if action == b"synced":
+                print("Studio telemetry received", flush=True)
+            elif action == b"ready":
                 self.iconify()
                 print("Studio dashboard ready", flush=True)
-            elif action == b"disconnect" and self.stop.get_sensitive():
+            elif action == b"disconnect" and self.stop.get_visible() and self.stop.get_sensitive():
                 self.receiver.disconnect()
             elif action in (b"show", b"call", b"setup"):
                 self.present()

@@ -50,6 +50,7 @@ class _LiveState extends State<Live> {
     super.initState();
     subscription = stdin.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
       final next = jsonDecode(line) as Map<String, dynamic>;
+      if (data.isEmpty) command('synced');
       if (mounted) setState(() => data = next);
     }, onDone: () => exit(0));
     WidgetsBinding.instance.addPostFrameCallback((_) => command('ready'));

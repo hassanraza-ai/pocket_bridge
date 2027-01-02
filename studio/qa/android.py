@@ -18,7 +18,7 @@ def nodes():
 def click(label, scroll=False):
     for attempt in range(7):
         for node in nodes():
-            if label in (node.get("text") + node.get("content-desc")):
+            if label.lower() in (node.get("text") + node.get("content-desc")).lower():
                 a, b, c, d = map(int, re.findall(r"\d+", node.get("bounds")))
                 adb("shell", "input", "tap", str((a+c)//2), str((b+d)//2))
                 time.sleep(1)

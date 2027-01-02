@@ -5,7 +5,7 @@ export LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11
 host=$!
 trap 'kill "$host" 2>/dev/null || true' EXIT
 for i in {1..40}; do
-  if grep -q "Studio dashboard ready" "$RUNNER_TEMP/dashboard.log"; then
+  if grep -q "Studio dashboard ready" "$RUNNER_TEMP/dashboard.log" && grep -q "Studio telemetry received" "$RUNNER_TEMP/dashboard.log"; then
     sleep 3
     kill -0 "$host"
     pgrep -P "$host" -x pocketbridge

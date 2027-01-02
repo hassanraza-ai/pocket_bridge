@@ -53,7 +53,7 @@ class Dashboard extends StatelessWidget {
           'stale' => ('Checking connection', 'The receiver has stopped reporting. Open it to check the connection.', 'Check receiver'),
           _ => ('Starting receiver', 'Checking your devices and network connection…', 'Open controls'),
         };
-    final wide = MediaQuery.sizeOf(context).width >= 650;
+    final wide = MediaQuery.sizeOf(context).width >= 700 && MediaQuery.textScalerOf(context).scale(16) <= 23;
     final hero = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(data['lan'] == true ? 'LOCAL NETWORK' : 'USB TETHERING', style: tag.copyWith(color: mint)),
       const SizedBox(height: 13),
@@ -62,8 +62,9 @@ class Dashboard extends StatelessWidget {
       const SizedBox(height: 8),
       Text(hint, style: note.copyWith(color: const Color(0xffc3dfd9))),
       const SizedBox(height: 22),
-      FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: mint, foregroundColor: ink),
-        onPressed: () => command('show'), icon: const Icon(Icons.arrow_outward_rounded, size: 19), label: Text(action)),
+      FilledButton(style: FilledButton.styleFrom(backgroundColor: mint, foregroundColor: ink,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15)),
+        onPressed: () => command('show'), child: Text(action, textAlign: TextAlign.center)),
     ]);
     return Scaffold(body: SafeArea(child: Align(alignment: Alignment.topCenter, child:
       ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1030), child: ListView(
@@ -76,9 +77,9 @@ class Dashboard extends StatelessWidget {
               onPressed: () => command('setup')),
           ]),
           const SizedBox(height: 21),
-          Panel(Row(children: [
+          Panel(!wide ? hero : Row(children: [
             Expanded(child: hero),
-            if (wide) Padding(padding: const EdgeInsets.only(left: 28, right: 12), child:
+            Padding(padding: const EdgeInsets.only(left: 28, right: 12), child:
               RepaintBoundary(child: CustomPaint(size: const Size(172, 146), painter: LinkDiagram(connected)))),
           ]), pad: wide ? 30 : 20, dark: true),
           const SizedBox(height: 24),
@@ -94,11 +95,11 @@ class Dashboard extends StatelessWidget {
           else ...[device(context, true), const SizedBox(height: 12), device(context, false)],
           const SizedBox(height: 17),
           Wrap(spacing: 18, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            FilledButton.icon(onPressed: data['test'] == true ? () => command('call') : null,
-              icon: const Icon(Icons.graphic_eq), label: const Text('Test my call')),
-            if (connected || data['disconnect'] == true)
-              TextButton.icon(onPressed: () => command('disconnect'), icon: const Icon(Icons.link_off), label: const Text('Disconnect'))
-            else const Text('Share camera and microphone to test a call.', style: note),
+            FilledButton(onPressed: data['test'] == true ? () => command('call') : null,
+              child: Text(data['testing'] == true ? 'Cancel test' : 'Test my call')),
+            if (data['disconnect'] == true)
+              TextButton(onPressed: () => command('disconnect'), child: const Text('Disconnect'))
+            else if (!connected) const Text('Share camera and microphone to test a call.', style: note),
           ]),
         ])))));
   }
