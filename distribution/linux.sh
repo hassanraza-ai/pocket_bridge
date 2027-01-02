@@ -1,7 +1,14 @@
 #!/bin/bash
 set -euo pipefail
-base=PocketBridge-0.5.0-alpha-linux-x86_64
-if [[ "${PB_USB_TEST:-}" == 1 ]]; then base=PocketBridge-USB-test-linux-x86_64; fi
+machine=$(uname -m)
+case "$machine" in
+  x86_64) arch=amd64; suffix=x86_64; runtime=617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46 ;;
+  aarch64) arch=arm64; suffix=arm64; runtime=9a72a744d221576c9347ec074243acc5c3c7568896b12714e0e82e9f0bf47900 ;;
+  *) echo "Unsupported machine $machine" >&2; exit 1 ;;
+esac
+test "$(dpkg --print-architecture)" = "$arch"
+base=PocketBridge-0.5.0-alpha-linux-$suffix
+if [[ "${PB_USB_TEST:-}" == 1 && "$arch" == amd64 ]]; then base=PocketBridge-USB-test-linux-x86_64; fi
 root=work/AppDir
 mkdir -p "$root"/usr/{bin,lib,share/applications,share/icons/hicolor/scalable/apps}
 cp -a dist/PocketBridge "$root/usr/lib/pocketbridge"
@@ -18,9 +25,9 @@ EOF
 cp distribution/pocketbridge.svg "$root/usr/share/icons/hicolor/scalable/apps/"
 mkdir -p work/deb/DEBIAN
 cp -a "$root/usr" work/deb/
-cat > work/deb/DEBIAN/control <<'EOF'
+cat > work/deb/DEBIAN/control <<EOF
 Package: pocketbridge
-Architecture: amd64
+Architecture: $arch
 Version: 0.5.0~alpha1
 Maintainer: PocketBridge (github.com/hassanraza-ai/pocket_bridge)
 Section: video
@@ -53,8 +60,8 @@ cat > "$root/AppRun" <<'EOF'
 exec "$(dirname "$0")/usr/lib/pocketbridge/PocketBridge" "$@"
 EOF
 chmod +x "$root/AppRun"
-curl -fsSL --retry 3 -o work/runtime https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
-echo "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46  work/runtime" | sha256sum -c -
+curl -fsSL --retry 3 -o work/runtime "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-$machine"
+echo "$runtime  work/runtime" | sha256sum -c -
 mksquashfs "$root" work/fs.squashfs -all-root -noappend -no-progress -comp zstd -b 1M
 cat work/runtime work/fs.squashfs > "packages/$base.AppImage"
 chmod +x "packages/$base.AppImage"
