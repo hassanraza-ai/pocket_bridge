@@ -33,6 +33,7 @@ def click(label, scroll=False, inspect_only=False):
 if __name__ == "__main__":
     adb("install", "-t", sys.argv[1])
     adb("shell", "am", "start", "-W", "-n", "ai.hassanraza.pocketbridge.studio/ai.hassanraza.pocketbridge.MainActivity")
+    click("Link your computer", inspect_only=True)
     click("Scan computer QR", inspect_only=True)
     click("Open device picker", True)
     click("Mic + controls")

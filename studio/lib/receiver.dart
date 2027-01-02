@@ -35,16 +35,13 @@ class Receiver extends StatelessWidget {
         Text(data['headline'], style: title),
         lineOf('detail'),
         if (data['qr'] != null)
-          Center(child: SizedBox.square(dimension: 244, child: Image.memory(base64Decode(data['qr']),
-            filterQuality: FilterQuality.none, semanticLabel: 'Scan this code from PocketBridge on Android'))),
+          Center(child: SizedBox.square(dimension: 244, child: _PrivateImage(data['qr'], true))),
         if (data['compare'] != null || (data['manual'] ?? '').isNotEmpty)
           Center(child: Text(data['compare'] ?? data['manual'], style: title)),
         if (preview != null && data['phase'] == 'live')
           RepaintBoundary(child: ValueListenableBuilder<String?>(valueListenable: preview!,
             builder: (context, photo, _) => photo == null ? const SizedBox.shrink() :
-              SizedBox(height: 240, child: Image.memory(base64Decode(photo), fit: BoxFit.contain,
-                gaplessPlayback: true, semanticLabel: 'Camera preview',
-                errorBuilder: (_, __, ___) => const Text('Preview unavailable'))))),
+              SizedBox(height: 240, child: _PrivateImage(photo, false)))),
         lineOf('readings'), lineOf('extra'), lineOf('transfer'),
         if (data['progress'] != null) LinearProgressIndicator(value: (data['progress'] as num).toDouble()),
         for (final key in options.keys)
@@ -67,4 +64,44 @@ class Receiver extends StatelessWidget {
           ])]),
       ])));
   }
+}
+
+// Keep a single provider for each displayed image. Remove it from Flutter's
+// image cache on rotation, stop, disconnect or replacement.
+class _PrivateImage extends StatefulWidget {
+  const _PrivateImage(this.encoded, this.qr);
+  final String encoded;
+  final bool qr;
+
+  @override
+  State<_PrivateImage> createState() => _PrivateImageState();
+}
+
+class _PrivateImageState extends State<_PrivateImage> {
+  late MemoryImage provider;
+  @override
+  void initState() {
+    super.initState();
+    provider = MemoryImage(base64Decode(widget.encoded));
+  }
+  @override
+  void didUpdateWidget(_PrivateImage old) {
+    super.didUpdateWidget(old);
+    if (old.encoded != widget.encoded) {
+      provider.evict();
+      provider = MemoryImage(base64Decode(widget.encoded));
+    }
+  }
+  @override
+  void dispose() {
+    provider.evict();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) => Image(
+    image: provider, fit: BoxFit.contain, gaplessPlayback: !widget.qr,
+    filterQuality: widget.qr ? FilterQuality.none : FilterQuality.low,
+    semanticLabel: widget.qr ? 'Scan this code from PocketBridge on Android' : 'Camera preview',
+    errorBuilder: (_, __, ___) => const Text('Image unavailable. Open native controls.'),
+  );
 }

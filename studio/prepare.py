@@ -52,7 +52,7 @@ package = src / "java/ai/hassanraza/pocketbridge"
 shutil.copy(studio / "android/SessionHost.kt", package)
 main = package / "MainActivity.kt"
 source = main.read_text()
-anchor = "    }\\n\\n    private fun normalizedCode()".replace("\\n", "\n")
+anchor = "    }\n\n    private fun normalizedCode()"
 assert source.count(anchor) == 1
 source = source.replace(anchor, """
         val pairingActions = (0 until pairing.childCount).map { pairing.getChildAt(it) }
@@ -102,7 +102,8 @@ source = source.replace(anchor, """
 source = source.replace('                    promptCode()', '''                    run {
                         if (studioSession?.requestCode(code) != true) promptCode()
                     }''').replace('class MainActivity : ComponentActivity() {',
-                    'class MainActivity : ComponentActivity() {\\n    private var studioSession: SessionHost? = null'.replace('\\n', '\n'))
+                    'class MainActivity : ComponentActivity() {\n    private var studioSession: SessionHost? = null')
+assert source.count("studioSession?.requestCode") == 1 and source.count("private var studioSession:") == 1
 main.write_text(source)
 
 shutil.copy(studio / "android/Wire.kt", package)

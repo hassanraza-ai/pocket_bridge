@@ -194,13 +194,8 @@ def main():
             elif action == b"ready":
                 self.iconify()
                 print("Studio dashboard ready", flush=True)
-            elif action == b"disconnect" and self.stop.get_visible() and self.stop.get_sensitive():
-                self.receiver.disconnect()
-            elif action in (b"show", b"call", b"setup"):
+            elif action == b"show":
                 self.present()
-                target = {b"call": self.call_button, b"setup": self.install}.get(action)
-                if target and target.get_sensitive() and target.get_visible():
-                    target.clicked()
             return False
 
     receiver = panel.Receiver

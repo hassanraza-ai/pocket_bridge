@@ -30,6 +30,7 @@ class SessionHost(
     private var fallback = false
     private var revision = 0
     private var last: Map<String, Any>? = null
+    private var generation = 0
 
     private var liveButtons = emptyMap<String, Button>()
     private var draft: EditText? = null
@@ -68,7 +69,11 @@ class SessionHost(
         val next = mapOf("phase" to phase(), "status" to status.text.toString(),
             "summary" to summary.text.toString(), "actions" to actions, "panel" to panel)
         if (next != last) {
-            revision++
+            // Changing the clock or the live sound level must not invalidate a tap.
+            if (last?.get("phase") != next["phase"] || last?.get("actions") != actions ||
+                last?.get("summary") != next["summary"] ||
+                (last?.get("panel") as? Map<*, *>)?.get("mode") != panel["mode"]) revision++
+            generation++
             last = next
         }
         return next + ("revision" to revision)
@@ -98,9 +103,9 @@ class SessionHost(
     private val refresh = object : Runnable {
         override fun run() {
             if (!resumed || fallback || !visible) return
-            val before = revision
+            val before = generation
             val data = snapshot()
-            if (revision != before) {
+            if (generation != before) {
                 layout()
                 channel.invokeMethod("state", snapshot())
             }

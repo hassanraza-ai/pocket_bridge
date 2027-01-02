@@ -64,7 +64,7 @@ class Dashboard extends StatelessWidget {
     final live = phase == 'live';
     final connected = live || phase == 'standby';
     final (headline, hint, action) = pending
-        ? ('Review a request', 'Check the request on this computer before allowing access.', 'Review request')
+        ? ('Review a request', 'Verify the details below before granting access.', 'Review request')
         : switch (phase) {
           'waiting' => ('Connect your phone', 'Plug in a USB cable and enable USB tethering on Android. Your internet connection can stay on.', 'Connection options'),
           'pair' => ('Pair your phone', 'Scan the code below using PocketBridge on Android.', 'Show pairing code'),
@@ -82,19 +82,19 @@ class Dashboard extends StatelessWidget {
         child: Text(headline, key: ValueKey(headline), style: title.copyWith(fontSize: wide ? 32 : 25, color: Colors.white))),
       const SizedBox(height: 8),
       Text(hint, style: note.copyWith(color: const Color(0xffc3dfd9))),
-      const SizedBox(height: 22),
-      FilledButton(style: FilledButton.styleFrom(backgroundColor: mint, foregroundColor: ink,
+      if (!managed) const SizedBox(height: 22),
+      if (!managed) FilledButton(style: FilledButton.styleFrom(backgroundColor: mint, foregroundColor: ink,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15)),
-        onPressed: () => command('show'), child: Text(managed ? 'Open native controls' : action, textAlign: TextAlign.center)),
+        onPressed: () => command('show'), child: Text(action, textAlign: TextAlign.center)),
     ]);
     return Scaffold(body: SafeArea(child: Align(alignment: Alignment.topCenter, child:
       ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1030), child: ListView(
         padding: EdgeInsets.all(wide ? 30 : 16), children: [
           Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
             const Brand(),
-            if (wide) TextButton(onPressed: () => command('show'), child: const Text('Open receiver')),
-            IconButton(tooltip: 'Device setup', icon: const Icon(Icons.settings_outlined),
-              onPressed: () => command(managed ? 'show' : 'setup')),
+            if (wide) TextButton(onPressed: () => command('show'), child: const Text('Native controls')),
+            if (!wide || !managed) IconButton(tooltip: 'Open native controls', icon: const Icon(Icons.open_in_new),
+              onPressed: () => command('show')),
           ]),
           const SizedBox(height: 21),
           Panel(!wide ? hero : Row(children: [

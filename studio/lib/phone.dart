@@ -33,7 +33,11 @@ class _PhoneState extends State<Phone> {
     phone.setMethodCallHandler((call) async {
       if (call.method == 'state' && mounted) setState(() => accept(call.arguments as Map));
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => phone.invokeMethod<void>('ready'));
+    // The host attaches the texture when ready. Waiting for its first frame here
+    // would make startup depend on the visibility of an unmounted surface.
+    Future.microtask(() async {
+      if (mounted) await phone.invokeMethod<void>('ready');
+    });
   }
 
   @override

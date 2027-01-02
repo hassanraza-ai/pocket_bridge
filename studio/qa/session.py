@@ -28,6 +28,7 @@ def battery():
 def start(url, code):
     adb("shell", "am", "force-stop", "ai.hassanraza.pocketbridge.studio")
     adb("shell", "am", "start", "-W", "-n", "ai.hassanraza.pocketbridge.studio/ai.hassanraza.pocketbridge.MainActivity")
+    click("Link your computer", inspect_only=True)
     click("Enter QR address manually", True)
     click("Full address including fingerprint")
     enter(url)
@@ -63,8 +64,10 @@ async def exercise():
         await asyncio.to_thread(start, url, session.code)
         await wait_for(lambda: "battery" in session.readings.last)
         first = session.sender
+        await asyncio.to_thread(click, "Sensors", False, True)
         await asyncio.to_thread(click, "Stop sharing")
         await wait_for(lambda: session.standby and not session.readings.last)
+        await asyncio.to_thread(click, "Ready to share", False, True)
         await asyncio.to_thread(battery)
         await asyncio.to_thread(click, "Start sharing")
         await wait_for(lambda: not session.standby and "battery" in session.readings.last)
