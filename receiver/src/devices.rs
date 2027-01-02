@@ -48,7 +48,7 @@ async fn output(video:bool,mut rx:mpsc::Receiver<Vec<u8>>)->Result<()>{
     let mut modules=Modules::default();
     let mut cmd=if video{
         let mut nodes=vec![];
-        for e in std::fs::read_dir("/sys/class/video4linux")?.flatten(){
+        for e in std::fs::read_dir("/sys/devices/virtual/video4linux")?.flatten(){
             if std::fs::read_to_string(e.path().join("name")).unwrap_or_default().trim()=="PocketBridge" {
                 nodes.push(std::path::Path::new("/dev").join(e.file_name()));
             }
@@ -145,8 +145,8 @@ impl Devices {
                     _=>(value[0].as_str().unwrap_or(""),&value[2])
                 };
                 ensure!(matches!(key,"motion"|"location"|"battery"|"light"|"proximity"|"orientation"));
-                if val.is_null(){self.readings.remove(key);}else{
-                    ensure!(val.is_number()||val.as_array().is_some_and(|a|a.len()<=12 && a.iter().all(Value::is_number)));
+                if val.is_null(){self.readings.remove(key);if key=="motion"{self.readings.remove("orientation");}}else{
+                    ensure!(val.is_number()||val.as_array().is_some_and(|a|a.len()<=12 && a.iter().all(|n|n.is_number()||n.is_null())));
                     self.readings.insert(key.into(),(Instant::now(),format!("{key} · {val}")));
                 }
             }

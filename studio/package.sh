@@ -18,6 +18,7 @@ for name in pocketbridge pocketbridge-desktop; do
   ln -s ../lib/pocketbridge/PocketBridge "$deb/usr/bin/$name"
 done
 install -m644 distribution/pocketbridge.svg "$deb/usr/share/icons/hicolor/scalable/apps/"
+install -Dm644 desktop/pocketbridge-camera.service "$deb/lib/systemd/system/pocketbridge-camera.service"
 cat > "$deb/usr/share/applications/pocketbridge.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
@@ -47,10 +48,7 @@ test ! -e /usr/lib/pocketbridge
 sudo apt-get install -y --no-install-recommends "$pkg"
 test "$(dpkg-query -W -f='${Version}' pocketbridge-usb-test)" = '0.7.0~alpha1'
 dpkg -L pocketbridge-usb-test > "$RUNNER_TEMP/package-files"
-if grep -Ei 'python|\.py[co]?
-cd /tmp
-xvfb-run -a dbus-run-session -- bash "$GITHUB_WORKSPACE/studio/qa/linux.sh"
- "$RUNNER_TEMP/package-files"; then exit 1; fi
+if grep -Ei 'python|\.py[co]?$' "$RUNNER_TEMP/package-files"; then exit 1; fi
 for exe in PocketBridge pocketbridge; do
   ldd "/usr/lib/pocketbridge/$exe" > "$RUNNER_TEMP/deps"
   if grep -Ei 'not found|python' "$RUNNER_TEMP/deps"; then exit 1; fi

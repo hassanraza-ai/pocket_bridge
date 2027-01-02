@@ -1,3 +1,4 @@
+mod setup;
 mod cast;
 mod parcel;
 mod radio;
@@ -127,6 +128,7 @@ async fn listen(route:&Route,ui:&mut Ui,trust:&mut Trust,test:bool)->Result<()> 
         loop{
             tokio::select!{
                 _=retry.tick()=>{
+                    ui.refresh();
                     if !test && network::tether().as_ref()!=Some(route){return Ok(())}
                     if issued.elapsed().as_secs()>=300{continue 'pair}
                     if !test{
@@ -194,6 +196,7 @@ async fn listen(route:&Route,ui:&mut Ui,trust:&mut Trust,test:bool)->Result<()> 
 
 fn main()->Result<()> {
     let args=std::env::args().collect::<Vec<_>>();
+    if args.len()==3 && args[1]=="--setup" {return setup::admin(&args[2])}
     if args.len()==3 && args[1]=="--controller" {return controller::run(&args[2])}
     run()
 }
@@ -202,7 +205,14 @@ async fn run()->Result<()> {
     let test=std::env::args().nth(1).as_deref()==Some("--emulator");
     ensure!(unsafe{libc::geteuid()}!=0,"Run as a desktop user");
     let mut ui=Ui::new(test)?;
-    let mut trust=if test{Trust::default()}else{Trust::load()?};
+    let mut trust=loop{
+        if test{break Trust::default()}
+        if let Ok(t)=Trust::load(){break t}
+        let mut v=screen("waiting","Unlock saved pairing","Unlock your keyring or check permissions on ~/.config/pocketbridge/tether.key.");
+        v["buttons"]["retry"]=json!("Retry");
+        ui.show(v);
+        if ui.command().await=="quit"{return Ok(())}
+    };
     loop {
         let route=if test{Some(Route{local:[127,0,0,1].into(),peer:[127,0,0,1].into(),interface:"lo".into()})}else{network::tether()};
         let mut text="Enable USB tethering on Android.";

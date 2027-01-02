@@ -44,7 +44,7 @@ class Receiver extends StatelessWidget {
         send('ui/$revision/$id/${base64Encode(utf8.encode(value))}');
       }
     }
-    const settings = ['network', 'retry', 'install', 'protect', 'forget', 'background', 'autostart', 'clear_inputs'];
+    const settings = ['network', 'install-boot', 'disable-boot', 'install', 'protect', 'forget', 'background', 'autostart', 'clear_inputs'];
     const approve = ['accept_pair', 'allow_input', 'extend', 'grant', 'receive'];
     Widget button(String id) {
       final label = Text(buttons[id], textAlign: TextAlign.center);
@@ -87,7 +87,9 @@ class Receiver extends StatelessWidget {
         const Text('Close to minimize. Quit ends the connection.', style: note),
         lineOf('health'), lineOf('notice'),
         ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('Connection & device settings'),
-          children: [Wrap(spacing: 8, runSpacing: 8, children: [
+          children: [
+            if (buttons.containsKey('install-boot')) const Text('Camera setup can install kernel headers and v4l2loopback with APT. Linux will ask for administrator approval.', style: note),
+            Wrap(spacing: 8, runSpacing: 8, children: [
             for (final id in settings) if (buttons.containsKey(id)) button(id),
           ])]),
       ])));

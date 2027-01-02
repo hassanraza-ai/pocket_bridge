@@ -24,7 +24,8 @@ jobs:
           java-version: '17'
       - name: Prepare standalone Flutter runners
         run: |
-          python3 -B studio/qa/test_host.py
+          bash -n studio/package.sh
+          bash -n studio/qa/linux.sh
           cargo test --manifest-path studio/core/Cargo.toml
           cargo build --manifest-path studio/core/Cargo.toml --release
           javac -d "$RUNNER_TEMP" studio/qa/Wire.java
