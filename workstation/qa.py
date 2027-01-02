@@ -9,7 +9,10 @@ import base64
 
 
 async def exercise():
-    proc = await asyncio.create_subprocess_exec(sys.argv[1], "--emulator",
+    exe = sys.argv[1]
+    if os.name == 'nt' and not exe.endswith('.exe'):
+        exe += '.exe'
+    proc = await asyncio.create_subprocess_exec(exe, "--emulator",
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, limit=2000000)
 
     async def view(phase, text=""):

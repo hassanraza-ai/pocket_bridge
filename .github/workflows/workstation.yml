@@ -43,3 +43,61 @@ jobs:
           cargo build --release --manifest-path workstation/Cargo.toml
           cargo build --release --manifest-path studio/core/Cargo.toml
           python workstation/qa.py workstation/target/release/studio-host
+      - name: Prepare desktop Flutter runner
+        run: |
+          set -eu
+          mkdir -p work
+          python -m pip install -r requirements-camera.txt "pyinstaller>=6.15,<7" "psutil>=7,<9" "pynput>=1.7.7,<2" "sounddevice>=0.5,<1"
+          python -m unittest test_windows_devices test_bridge
+          git clone --depth 1 -b 3.35.7 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          flutter="$RUNNER_TEMP/flutter/bin/flutter"
+          if [ "$RUNNER_OS" = Windows ]; then
+            flutter="$(cygpath -u "$RUNNER_TEMP")/flutter/bin/flutter.bat"
+          fi
+          echo "FLUTTER=$flutter" >> "$GITHUB_ENV"
+          "$flutter" config --no-analytics
+          app="$RUNNER_TEMP/pocketbridge"
+          echo "APP=$app" >> "$GITHUB_ENV"
+          "$flutter" create --no-pub --org ai.hassanraza --project-name pocketbridge --platforms="${{ runner.os == 'Windows' && 'windows' || 'macos' }}" "$app"
+          python workstation/prepare.py "$app"
+          export PB_TEST_CORE="$(python -c "import pathlib,sys; print(pathlib.Path('studio/core/target/release', 'pocket_core.dll' if sys.platform=='win32' else 'libpocket_core.dylib').resolve())")"
+          cd "$app"
+          "$flutter" pub get
+          "$flutter" analyze
+          "$flutter" test
+      - name: Build desktop and compatibility tools
+        run: |
+          set -eu
+          python work/freeze.py
+          cd "$APP"
+          "$FLUTTER" build ${{ runner.os == 'Windows' && 'windows' || 'macos' }} --release
+      - name: Verify packaged session and compatibility CLI
+        run: python workstation/package.py
+      - name: Windows install, reinstall and removal
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" workstation/studio.iss
+          if ($LASTEXITCODE) { throw 'Installer build failed' }
+          $dir = Join-Path $env:RUNNER_TEMP "Studio install"
+          $setup = (Get-Item packages/*-setup.exe).FullName
+          $marker = Join-Path $dir 'user-note.txt'
+          foreach ($phase in 'clean','reinstall') {
+            $process = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`"" -Wait -PassThru
+            if ($process.ExitCode) { throw "Install failed" }
+            if ($phase -eq 'clean') { Set-Content $marker 'preserved' }
+            if ((Get-Content $marker) -ne 'preserved') { throw "Lost user data" }
+            $app = Start-Process "$dir\pocketbridge.exe" -ArgumentList '--smoke' -PassThru
+            if (!$app.WaitForExit(60000) -or $app.ExitCode) { throw 'Dashboard failed' }
+            & "$dir\Compatibility\PocketBridge.exe" --list-devices
+            if ($LASTEXITCODE) { throw 'Inventory failed' }
+          }
+          $uninstall = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
+          if ($uninstall.ExitCode -or (Test-Path "$dir\pocketbridge.exe") -or !(Test-Path $marker)) { throw "Removal failed" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Studio-${{ matrix.target }}
+          path: packages/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
