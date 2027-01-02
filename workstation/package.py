@@ -1,6 +1,9 @@
 """Package the actual tested release binaries and their driver compatibility adapter."""
 from pathlib import Path
 import os
+import socket
+import time
+import errno
 import platform
 import shutil
 import subprocess
@@ -47,12 +50,26 @@ if not windows:
         subprocess.run(["codesign", "--force", "--sign", "-", binary], check=True)
     subprocess.run(["codesign", "--force", "--sign", "-", mac], check=True)
     subprocess.run(["codesign", "--verify", mac], check=True)
+    print("Mac development signature verified", flush=True)
     for binary in [launch, host, compat, folder / library]:
         subprocess.run(["lipo", binary, "-verify_arch", platform.machine()], check=True)
 print("Testing packaged applications", flush=True)
 assert launch.is_file()
 env = dict(os.environ, PYTHONPATH=str(root))
 subprocess.run([sys.executable, "workstation/qa.py", host], check=True, timeout=100)
+# The compatibility self-check intentionally does not enable SO_REUSEADDR.
+# Wait for sockets from the preceding Rust replay to leave TIME_WAIT on macOS.
+if not windows:
+    deadline = time.monotonic() + 150
+    while True:
+        try:
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", 8443))
+            break
+        except OSError as error:
+            if error.errno != errno.EADDRINUSE or time.monotonic() >= deadline:
+                raise
+            time.sleep(2)
 subprocess.run([sys.executable, "distribution/check_bundle.py", compat], check=True, env=env, timeout=180)
 inventory = json.loads(subprocess.check_output([compat, "--studio-inventory"], timeout=60))
 assert len(inventory) == 2 and all(isinstance(a, list) for a in inventory)
