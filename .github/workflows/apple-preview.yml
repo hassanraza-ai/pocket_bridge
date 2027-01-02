@@ -39,7 +39,7 @@ jobs:
           COPYFILE_DISABLE=1 tar -C dist -czf "$archive" PocketBridge
           mkdir extracted
           tar -xzf "$archive" -C extracted
-          lipo -verify_arch "$ARCH" extracted/PocketBridge/PocketBridge
+          lipo extracted/PocketBridge/PocketBridge -verify_arch "$ARCH"
           PYTHONPATH=. python distribution/check_bundle.py extracted/PocketBridge/PocketBridge
           shasum -a 256 "$archive"
       - uses: actions/upload-artifact@v7
@@ -66,7 +66,7 @@ jobs:
           xcodebuild -quiet -project PocketBridge.xcodeproj -scheme PocketBridge -configuration Release -derivedDataPath build -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
           app=build/Build/Products/Release-iphonesimulator/PocketBridge.app
           test -x "$app/PocketBridge"
-          lipo -verify_arch arm64 "$app/PocketBridge"
+          lipo "$app/PocketBridge" -verify_arch arm64
           plutil -lint "$app/Info.plist"
           ditto -c -k --keepParent "$app" PocketBridge-0.5.0-alpha-ios-simulator-arm64.zip
           unzip -tq PocketBridge-*.zip
