@@ -140,3 +140,61 @@ fn lifecycle_and_double_dispatch() {
     assert_eq!(pb_session(closing, IDLE, 0), IDLE);
     assert_eq!(pb_session(IDLE, START, 1), INVALID);
 }
+
+// Wire lifecycle, shared by the Kotlin socket and the Linux WebSocket receiver.
+// Every connection starts at NEW. CLOSED cannot be reused after a disconnect.
+const NEW: u32 = 0;
+const STREAMING: u32 = 1;
+const DRAINING: u32 = 2;
+const STANDBY: u32 = 3;
+const CLOSED: u32 = 4;
+const AUTH: u32 = 1;
+const RECONNECT: u32 = 2;
+const PAUSE: u32 = 3;
+const DRAINED: u32 = 4;
+const RESUME: u32 = 5;
+const CLOSE: u32 = 6;
+const TICK: u32 = 7;
+
+#[no_mangle]
+pub extern "C" fn pb_link(state: u32, event: u32, elapsed: u32, limit: u32) -> u32 {
+    if event == CLOSE || state == CLOSED || state > CLOSED { return CLOSED; }
+    if matches!(state, DRAINING | STANDBY) && elapsed >= limit { return CLOSED; }
+    match (state, event) {
+        (NEW, AUTH) => STREAMING,
+        (NEW, RECONNECT) => STANDBY,
+        (STREAMING, PAUSE) => DRAINING,
+        (DRAINING, DRAINED) => STANDBY,
+        (STANDBY, RESUME) => STREAMING,
+        (_, TICK) => state,
+        _ => CLOSED,
+    }
+}
+
+// Scalar JNI ABI. The VM and class handles are opaque and never dereferenced.
+#[no_mangle]
+pub extern "system" fn Java_ai_hassanraza_pocketbridge_Wire_step(
+    _env: *mut std::ffi::c_void, _class: *mut std::ffi::c_void,
+    phase: u32, event: u32, elapsed: u32, limit: u32,
+) -> u32 {
+    pb_link(phase, event, elapsed, limit)
+}
+
+#[test]
+fn pairing_drain_ack_resume_timeout_disconnect() {
+    for start in [AUTH, RECONNECT] {
+        let mut s = pb_link(NEW, start, 0, 0);
+        if start == RECONNECT { s = pb_link(s, RESUME, 1, 100); }
+        for _ in 0..100 {
+            assert_eq!(s, STREAMING);
+            s = pb_link(s, PAUSE, 0, 100);
+            assert_eq!(pb_link(s, RESUME, 0, 100), CLOSED);
+            assert_eq!(pb_link(s, DRAINED, 100, 100), CLOSED);
+            s = pb_link(s, DRAINED, 99, 100);
+            assert_eq!(s, STANDBY);
+            assert_eq!(pb_link(s, TICK, 1800000, 1800000), CLOSED);
+            s = pb_link(s, RESUME, 1799999, 1800000);
+        }
+        for event in 0..10 { assert_eq!(pb_link(CLOSED, event, 0, 100), CLOSED); }
+    }
+}

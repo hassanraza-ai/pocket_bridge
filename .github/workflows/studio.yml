@@ -46,7 +46,23 @@ jobs:
         run: |
           cd "$APP"
           PB_TEST_CORE="$GITHUB_WORKSPACE/studio/core/target/release/libpocket_core.so" flutter test
-      - name: Run Linux preview with installed receiver
+      - uses: actions/setup-python@v6
+        if: matrix.platform == 'linux'
+        with:
+          python-version: '3.12'
+      - name: Test and package the Rust-backed receiver
+        if: matrix.platform == 'linux'
+        run: |
+          mkdir "$RUNNER_TEMP/receiver"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/receiver"
+          python studio/receiver.py "$RUNNER_TEMP/receiver"
+          cd "$RUNNER_TEMP/receiver"
+          python -m pip install -r requirements-camera.txt "pyinstaller>=6.15,<7" "psutil>=7,<9" "pynput>=1.7.7,<2" "evdev>=1.7,<2"
+          python -m unittest test_one_scan test_input_session test_reconnect
+          python distribution/freeze.py
+          cp libpocket_core.so dist/PocketBridge/
+          cp work/THIRD-PARTY.txt dist/PocketBridge/
+      - name: Run Linux preview with installed GTK adapter
         if: matrix.platform == 'linux'
         run: |
           curl -fsSL https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.2-alpha/PocketBridge-0.5.2-alpha-linux-x86_64.deb -o /tmp/pocket.deb
@@ -57,6 +73,7 @@ jobs:
           cd build/linux/x64/release/bundle
           cp "$GITHUB_WORKSPACE/studio/core/target/release/libpocket_core.so" lib/
           cp "$GITHUB_WORKSPACE/studio/linux_host.py" .
+          cp -a "$RUNNER_TEMP/receiver/dist/PocketBridge" receiver
           printf '%s\n' '#!/bin/sh' 'exec /usr/bin/python3 -I "$(dirname "$(realpath "$0")")/linux_host.py"' > studio
           chmod +x studio
           xvfb-run -a dbus-run-session -- bash "$GITHUB_WORKSPACE/studio/qa/linux.sh"

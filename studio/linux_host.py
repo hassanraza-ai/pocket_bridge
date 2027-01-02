@@ -193,6 +193,8 @@ def main():
                     target.clicked()
             return False
 
+    receiver = panel.Receiver
+    panel.Receiver = lambda _command: receiver([str(HERE / "receiver/PocketBridge")])
     panel.Window = Host
     return panel.main()
 

@@ -83,3 +83,19 @@ source = source.replace('                    promptCode()', '''                 
                     }''').replace('class MainActivity : ComponentActivity() {',
                     'class MainActivity : ComponentActivity() {\\n    private var studioSession: SessionHost? = null'.replace('\\n', '\n'))
 main.write_text(source)
+
+shutil.copy(studio / "android/Wire.kt", package)
+link = package / "Link.kt"
+source = link.read_text()
+for before, after in [
+    ('@Volatile private var idle = false', 'private val wire = Wire(code.startsWith("auto:"))\n    private val idle get() = wire.idle'),
+    ('onIdle != null || socket?.send("start")', 'onIdle != null || !wire.resume() || socket?.send("start")'),
+    ('        idle = false\n', ''),
+    ('        idle = true', '        if (!wire.pause()) return fail("Session ended")'),
+    ('                    paired = true', '                    if (!wire.ready()) { fail("Session ended"); return@post }\n                    paired = true'),
+    ('                    handler.removeCallbacks(idleTimeout)', '                    if (!wire.acknowledged()) { fail("Stop timed out"); return@post }\n                    handler.removeCallbacks(idleTimeout)'),
+    ('if (!ended.compareAndSet(false, true)) return', 'if (!ended.compareAndSet(false, true)) return\n        wire.close()'),
+]:
+    assert source.count(before) == 1, before
+    source = source.replace(before, after)
+link.write_text(source)
