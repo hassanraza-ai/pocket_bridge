@@ -4,7 +4,9 @@ import sys
 import json
 import aiohttp
 import os
+import io
 import hashlib
+from PIL import Image
 import base64
 
 
@@ -57,6 +59,27 @@ async def exercise():
                             return
                     raise AssertionError(key)
 
+                # Exercise validated JPEG + PCM ingress without opening any real device.
+                frame = io.BytesIO()
+                Image.new("RGB", (1280, 720), "#168878").save(frame, format="JPEG")
+                await socket.send_str("call:video,audio")
+                await socket.send_bytes(b"\x01" + frame.getvalue())
+                await socket.send_bytes(b"\x02" + b"\x00\x40"*960)
+                async with asyncio.timeout(8):
+                    while True:
+                        state = await view("live")
+                        if state.get("preview") and state["level"] == .5:
+                            assert base64.b64decode(state["preview"]) == frame.getvalue()
+                            assert all(state[k]["failed"] == 0 for k in ("audio", "video"))
+                            break
+                await socket.send_str("desk:check")
+                assert (await socket.receive_str(timeout=4)).startswith("desk:")
+                await socket.send_str("session:idle")
+                assert await socket.receive_str(timeout=4) == "session:idle"
+                stopped = await view("standby")
+                assert not stopped.get("preview") and stopped["level"] == 0
+                await socket.send_str("start")
+                print("720p preview, PCM meter and media cleanup passed")
                 await socket.send_bytes(bytes([3])+b"[0,1,2,3,null,null,null]")
                 await view("live", "motion")
                 await socket.send_bytes(bytes([10])+b'["motion",3,null]')
@@ -110,6 +133,16 @@ async def exercise():
             async with client.ws_connect(origin+"/ws", ssl=pin, origin=origin) as socket:
                 await socket.send_str(first["manual"])
                 assert (await socket.receive(timeout=4)).type == aiohttp.WSMsgType.CLOSE
+            fresh = await view("pair")
+            async with client.ws_connect(origin+"/ws", ssl=pin, origin=origin) as socket:
+                await socket.send_str(fresh["manual"])
+                assert await socket.receive_str(timeout=4) == "ready"
+                await socket.send_str("touch:request")
+                assert await socket.receive_str(timeout=4) == "input:pending"
+                await socket.send_bytes(bytes([4, 0, 1, 2]))
+                reply = await socket.receive(timeout=5)
+                assert reply.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR)
+            print("Unapproved cursor input refused")
             print("Pinned TLS, pairing, battery, three tool switches, disconnect and replay rejection passed")
     finally:
         proc.stdin.close()

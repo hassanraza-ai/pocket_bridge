@@ -32,7 +32,7 @@ patch(out / "pubspec.yaml", "0.7.0+7", "0.8.0+8")
 patch(out / "lib/core.dart", "/lib/libpocket_core.so", "/pocket_core.dll" if windows else "/libpocket_core.dylib")
 patch(out / "lib/dashboard.dart", "data['lan'] == true ? 'LOCAL NETWORK' : 'USB TETHERING'",
       "Platform.isWindows ? 'WINDOWS  /  LOCAL' : 'MAC  /  LOCAL'")
-patch(out / "lib/dashboard.dart", "import 'dart:convert';", "import 'dart:convert';\\nimport 'dart:io';".replace("\\n", "\n"))
+patch(out / "lib/dashboard.dart", "import 'dart:convert';", "import 'dart:convert';\nimport 'dart:io';")
 patch(out / "lib/dashboard.dart", "Plug in a USB cable and enable USB tethering on Android. Your internet connection can stay on.",
       "Choose a private interface below. Keep internet access over USB tethering or use trusted Wi-Fi.")
 patch(out / "lib/receiver.dart", "Close to minimize. Quit ends the connection.",
