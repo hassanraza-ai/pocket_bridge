@@ -111,11 +111,67 @@ class Link(
     private var approved = false
     private var controllerReady: (() -> Unit)? = null
 
+    private var approvalProtocol = false
+    private var waiting = false
+    private var inputEnded = false
+    private var expiresAt = 0L
+    var inputProgress: ((String) -> Unit)? = null
+    var inputProblem: ((String) -> Unit)? = null
+
+    private val checkApproval = object : Runnable {
+        override fun run() {
+            if (!waiting || ended.get()) return
+            if (android.os.SystemClock.elapsedRealtime() >= expiresAt) {
+                fail("PC did not confirm input. Restart sharing with the updated desktop app.")
+                return
+            }
+            if (approvalProtocol && socket?.send("input:check") != true) {
+                fail("Lost the input connection")
+                return
+            }
+            handler.postDelayed(this, 1500)
+        }
+    }
+
+    private fun beginApproval() {
+        waiting = true
+        expiresAt = android.os.SystemClock.elapsedRealtime() + 50000L
+        checkApproval.run()
+    }
+
+    private fun enableInput() {
+        if (inputEnded || approved || granted) return
+        waiting = false
+        handler.removeCallbacks(checkApproval)
+        if (requested) {
+            granted = true
+            pointerChanged(true)
+        } else {
+            approved = true
+            controllerReady?.invoke()
+            controllerReady = null
+        }
+    }
+
+    private fun stopInput(message: String) {
+        if (inputEnded) return
+        inputEnded = true
+        approved = false
+        granted = false
+        waiting = false
+        controllerReady = null
+        delivered = null
+        handler.removeCallbacks(checkApproval)
+        handler.removeCallbacks(inputTimeout)
+        inputProblem?.invoke(message) ?: fail(message)
+    }
+
     internal fun requestController(kind: String, ready: () -> Unit) {
         if (!paired || ended.get() || mode != null || kind !in listOf("game", "tablet", "keys", "remote", "slides", "media")) return
         mode = kind
         controllerReady = ready
         if (socket?.send("$kind:request") != true) fail("Control request failed")
+        else if (kind != "game" && kind != "tablet") beginApproval()
     }
 
     internal fun report(packet: ByteArray) {
@@ -129,6 +185,7 @@ class Link(
         if (paired && !requested && !ended.get()) {
             requested = true
             if (socket?.send("touch:request") != true) fail("Touchpad request failed")
+            else beginApproval()
         }
     }
 
@@ -237,6 +294,7 @@ class Link(
 
     override fun onOpen(webSocket: WebSocket, response: Response) {
         handler.post {
+            approvalProtocol = response.header("X-PocketBridge-Approval") == "1"
             deskProtocol = response.header("X-PocketBridge-Desk") == "1"
             buttonProtocol = response.header("X-PocketBridge-Buttons") == "1"
             inputProtocol = response.header("X-PocketBridge-Input") == "1"
@@ -295,22 +353,24 @@ class Link(
                     delivered = null
                     action?.invoke()
                 }
-                mode != null && text == "$mode:on" && !approved -> {
-                    approved = true
-                    controllerReady?.invoke()
-                    controllerReady = null
+                mode != null && text == "$mode:on" || requested && text == "touch:on" -> enableInput()
+                mode != null && text == "$mode:off" || requested && text == "touch:off" ->
+                    stopInput("Input declined or unavailable. Check your desktop settings.")
+                approvalProtocol && paired && (requested || mode in listOf("remote", "keys", "slides", "media")) &&
+                    text.startsWith("input:") -> when (text) {
+                    "input:active" -> enableInput()
+                    "input:pending", "input:opening" -> if (waiting) inputProgress?.invoke(text.substringAfter(':'))
+                    "input:declined" -> stopInput("Input declined on the PC")
+                    "input:expired" -> stopInput("Input approval expired. Restart sharing to retry.")
+                    "input:revoked" -> stopInput("Input stopped on the PC")
+                    "input:unavailable" -> stopInput("Linux could not enable input. Check the desktop app for details.")
+                    else -> fail("Unknown input status")
                 }
-                mode != null && text == "$mode:off" -> fail("Input denied or unavailable on this computer")
                 text == "speaker:on" && paired && awaitingSpeaker != null -> {
                     playback = awaitingSpeaker?.invoke()
                     awaitingSpeaker = null
                 }
                 text == "speaker:off" && paired -> fail("Phone speaker unavailable. Check the Linux desktop app.")
-                requested && (text == "touch:on" || text == "touch:off") -> {
-                    granted = text == "touch:on"
-                    if (!granted) requested = false
-                    pointerChanged(granted)
-                }
                 else -> fail("Unexpected receiver response")
             }
         }

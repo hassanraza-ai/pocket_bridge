@@ -177,6 +177,11 @@ class Window(Gtk.ApplicationWindow):
         self.detail = label(left, "Looking for a USB connection…", wrap=True)
         side = put(row, style(box(gap=11), "card"))
         side.set_size_request(294, -1)
+        self.input_kind = self.permission = self.input_state = None
+        self.input_sent = None
+        self.retry_at = 0
+        self.allow_input = button(side, "_Allow input", lambda: self.decide_input(True), "primary")
+        self.decline_input = button(side, "Decline control", lambda: self.decide_input(False))
         label(side, "LINUX DEVICES", "eyebrow")
         self.camera = self.device(side, "camera-video-symbolic", "Camera")
         self.audio = self.device(side, "audio-input-microphone-symbolic", "Microphone")
@@ -189,9 +194,6 @@ class Window(Gtk.ApplicationWindow):
         self.call_button = button(side, "_Test my call", self.test_call)
         self.call_button.set_tooltip_text("Sample both PocketBridge devices in a private browser for five seconds.")
         self.retry = button(side, "_Recheck devices", self.retry_devices)
-        self.input_kind = self.permission = None
-        self.allow_input = button(side, "_Allow input", lambda: self.receiver.approve_input(
-            self.input_kind, self.permission), "primary")
         self.screen_ticket = None
         self.screen_size = put(side, Gtk.ComboBoxText())
         for mode, name in (("wide", "Landscape · 1280 × 720"), ("compact", "Compact · 960 × 540"),
@@ -281,10 +283,24 @@ class Window(Gtk.ApplicationWindow):
         self.render({"phase": "waiting", "remembered": False})
         self.controls()
 
+    def decide_input(self, allow):
+        if not self.allow_input.get_sensitive() or not self.permission:
+            return
+        if not self.receiver.approve_input(self.input_kind, self.permission, allow):
+            self.message("Could not reach the receiver. Try again or reconnect your phone.")
+            return
+        self.input_sent = self.permission
+        self.retry_at = time.monotonic() + 2
+        self.controls()
+
     def controls(self):
         paired = self.phase in ("standby", "live")
-        self.allow_input.set_visible(bool(self.permission) and self.permission != "active")
-        self.allow_input.set_sensitive(self.ready and not self.busy and paired)
+        pending = paired and len(self.permission or "") == 24
+        submitting = self.input_sent == self.permission and time.monotonic() < self.retry_at
+        self.allow_input.set_visible(pending)
+        self.decline_input.set_visible(pending and self.input_state == "pending")
+        for action in (self.allow_input, self.decline_input):
+            action.set_sensitive(pending and self.ready and not self.busy and not submitting)
         self.extend.set_visible(bool(self.screen_ticket))
         self.screen_size.set_visible(bool(self.screen_ticket))
         self.extend.set_sensitive(self.ready and not self.busy and paired)
@@ -749,6 +765,7 @@ class Window(Gtk.ApplicationWindow):
             self.message("Could not verify monitor cleanup. Check outputs in Sway before reconnecting.")
         self.speaker_ticket = event.get("speakerTicket")
         self.input_kind, self.permission = event.get("input"), event.get("permission")
+        self.input_state = event.get("inputState")
         self.remembered = event["remembered"]
         self.protected = event.get("protected", False)
         self.rates.update(event)
@@ -890,7 +907,13 @@ class Window(Gtk.ApplicationWindow):
                 self.placeholder.hide()
             if event.get("document"):
                 self.title_text.set_text("Document · Frozen" if event["document"] == "frozen" else "Document · Live")
-            self.meter.set_fraction(min(1.0, event["peak"] ** .5))
+            level = min(1.0, event["peak"] ** .5)
+            self.meter.set_fraction(max(level, self.meter.get_fraction() * .65))
+            if self.call.active == {"audio"} and not self.input_kind:
+                self.title_text.set_text("Microphone only")
+                live = event["at"] - event["arrivals"].get("audio", -10) < 2
+                self.placeholder.set_text("Receiving audio" if live else "Waiting for audio")
+                self.camera.set_text("Off this session")
             for name, widget, rate, units in (("video", self.camera, self.rates.camera, "fps"),
                                               ("audio", self.audio, self.rates.mic, "blocks/s")):
                 if name in event["failed"]:
@@ -913,20 +936,34 @@ class Window(Gtk.ApplicationWindow):
             name = {"touch": "touchpad", "game": "gamepad", "tablet": "drawing tablet",
                     "keys": "keyboard", "remote": "mouse and keyboard", "slides": "slide controls",
                     "media": "media controls"}[self.input_kind]
-            needs_kernel = (self.input_kind in ("tablet", "game") or not os.getenv("DISPLAY")
-                            or os.getenv("XDG_SESSION_TYPE") == "wayland")
-            available = not needs_kernel or os.access("/dev/uinput", os.W_OK)
             self.allow_input.set_label("Allow " + name)
+            portal = event.get("portal", False)
             if self.permission == "active":
                 self.status.set_text("Input enabled")
                 self.detail.set_text("Controls follow focus. Keep your slide show focused. Stop to revoke."
                                      if self.input_kind == "slides" else
                                      f"Phone {name} enabled. Stop sharing to revoke control immediately.")
-            elif not available:
+            elif self.input_state == "opening":
+                self.status.set_text("Enabling input")
+                self.detail.set_text("Confirm the Linux system dialog to enable control for this session."
+                                     if portal else "Opening your input device…")
+            elif self.input_state in ("declined", "unavailable", "expired", "revoked"):
+                title, reason = {
+                    "declined": ("Input declined", "Your phone has no control."),
+                    "expired": ("Approval expired", "The 45-second approval window ended."),
+                    "revoked": ("Control stopped", "The system closed the input session."),
+                    "unavailable": ("Input unavailable",
+                                    "Check that your desktop supports the Remote Desktop portal and it is running."
+                                    if portal else "Check X11 access or Linux input device permissions."),
+                }[self.input_state]
+                self.status.set_text(title)
+                self.detail.set_text(reason + " Restart sharing on the phone to retry.")
+            elif self.input_kind in ("game", "tablet") and not os.access("/dev/uinput", os.W_OK):
                 self.allow_input.set_sensitive(False)
-                self.detail.set_text("Input requires access to /dev/uinput. Check desktop permissions, then reconnect.")
+                self.status.set_text("Input unavailable")
+                self.detail.set_text("This device requires /dev/uinput access. Check permissions, then reconnect.")
             else:
-                self.status.set_text("Permission needed")
+                self.status.set_text("Allow control?")
                 if self.input_kind == "slides":
                     self.detail.set_text("Allow Page Down, Page Up, B and Escape in the focused app? "
                                          "Focus the slide show before using the remote.")
@@ -939,7 +976,8 @@ class Window(Gtk.ApplicationWindow):
                     self.detail.set_text(f"Allow this phone to use the {name} anywhere on your PC this session? Stop sharing to decline.")
             if not self.preview.get_visible():
                 self.title_text.set_text(name.capitalize())
-                self.placeholder.set_text("Input enabled" if self.permission == "active" else "Waiting for approval")
+                self.placeholder.set_text("Paired · Choose Allow or Decline" if self.input_state == "pending"
+                                          else self.status.get_text())
 
     def quit(self, *_):
         if self.busy:

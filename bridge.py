@@ -16,6 +16,7 @@ import time
 import tether
 import sensor_state
 from one_scan import Invitations
+from input_session import InputSession
 from phone_radios import Radios
 import second_screen
 
@@ -24,7 +25,7 @@ from PIL import Image
 
 from outputs import DeviceQueues, Outputs
 from usb_link import Cable, CableError
-from touchpad import Touchpad
+from touchpad import Touchpad, LinuxPointer
 from remote_input import Remote, DesktopInput, LinuxKeyboard, XKeyboard, LinuxButtons, BUTTONS
 from tablet import Tablet, LinuxTablet
 from gamepad import Gamepad, LinuxGamepad, WindowsGamepad
@@ -107,6 +108,8 @@ class Session:
         self.game = Gamepad(gamepad)
         self.tablet = Tablet()
         self.remote = Remote()
+        self.input_request = None
+        self.native_input = False
         self.display_enabled = display
         self.display_id = None
         self.presenter = None
@@ -223,6 +226,8 @@ class Session:
             ws.headers["X-PocketBridge-Document"] = "1"
             ws.headers["X-PocketBridge-Call"] = "1"
         ws.headers["X-PocketBridge-Sensors"] = "1"
+        if self.native_input:
+            ws.headers["X-PocketBridge-Approval"] = "1"
         if self.remote.factory:
             ws.headers["X-PocketBridge-Input"] = "1"
         try:
@@ -293,6 +298,10 @@ class Session:
                     return await close(ws, 1008)
                 if msg.type == WSMsgType.TEXT and msg.data == "ping":
                     await ws.send_str("pong")
+                    continue
+                if (self.input_request and msg.type == WSMsgType.TEXT
+                        and msg.data == "input:check"):
+                    await self.input_request.sync()
                     continue
                 if self.standby:
                     if msg.type != WSMsgType.TEXT or msg.data != "start":
@@ -372,6 +381,8 @@ class Session:
                         return await close(ws, 1008)
                     try:
                         self.remote.dispatch(msg.data)
+                        if self.input_request and msg.data[0] != 4:
+                            await self.input_request.drain()
                     except ValueError:
                         return await close(ws, 1007)
                     except Exception:
@@ -387,6 +398,8 @@ class Session:
                             or self.display_id or not self.remote.ask(mode)):
                         await ws.send_str(mode + ":off")
                         return await close(ws, 1008)
+                    if self.native_input:
+                        self.input_request = InputSession(mode, self.remote, ws, self.pad.factory is LinuxPointer)
                     first_payload = False
                     continue
                 if self.tablet.requested:
@@ -461,6 +474,8 @@ class Session:
                         await ws.send_str("touch:off")
                         continue
                     if self.pad.request():
+                        if self.native_input:
+                            self.input_request = InputSession("touch", self.pad, ws, self.pad.factory is LinuxPointer)
                         self.publish(None)
                     elif not self.pad.requested:
                         await ws.send_str("touch:off")
@@ -472,6 +487,8 @@ class Session:
                         return await close(ws, 1008)
                     try:
                         self.remote.dispatch(msg.data)
+                        if self.input_request and msg.data[0] != 4:
+                            await self.input_request.drain()
                     except ValueError:
                         return await close(ws, 1007)
                     except Exception:
@@ -525,6 +542,9 @@ class Session:
             return await close(ws, 1007)
         finally:
             if self.sender is ws:
+                if self.input_request:
+                    self.input_request.finish("closed")
+                    self.input_request = None
                 if self.parcel:
                     await self.parcel.stop()
                     self.parcel = None
@@ -745,7 +765,7 @@ async def main(args, link=None):
     token = os.environ.pop("POCKETBRIDGE_MOTION_TOKEN", None)
     if token and (len(token) < 32 or not token.isascii() or not token.isalnum()):
         raise SystemExit("Use a random alphanumeric motion token of at least 32 characters.")
-    from touchpad import Pointer, LinuxPointer
+    from touchpad import Pointer
     pointer = {"desktop": Pointer, "uinput": LinuxPointer}.get(args.touchpad)
     gamepad = {"uinput": LinuxGamepad, "xbox": WindowsGamepad}.get(args.gamepad)
     session = Session(DeviceQueues(Outputs(args.camera, args.mic, args.cable, args.camera_device)), url, token, pointer,
@@ -780,6 +800,7 @@ async def main(args, link=None):
                 return DesktopInput(lambda: LinuxButtons(session.remote.mode), None)
             return DesktopInput(keys, session.pad.factory if session.remote.mode == "remote" else None)
         session.remote.factory = open_remote
+        session.native_input = True
         session.game.factory = LinuxGamepad
         session.tablet.factory = LinuxTablet
     else:

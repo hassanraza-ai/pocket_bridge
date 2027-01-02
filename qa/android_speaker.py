@@ -208,10 +208,18 @@ async def exercise(window=None, radios=False, document=False, parcel=None, slide
                         writer.write(b"pair-accept " + event["ticket"].encode() + b"\n")
                         await writer.drain()
                     if event.get("input") == kind:
-                        assert len(event["permission"]) == 24
+                        assert len(event["permission"]) == 24 and event["inputState"] == "pending"
+                        if not slides:
+                            assert event["expected"] == ["audio"]
+                            await asyncio.sleep(1.8)  # let status polling run during a real mic stream
                         writer.write(b"allow-input " + kind.encode() + b" " + event["permission"].encode() + b"\n")
                         await writer.drain()
-                        break
+                        while True:
+                            current = await state()
+                            if current.get("inputState") == "active":
+                                if slides or "audio" in current["arrivals"]:
+                                    assert "video" not in current["arrivals"]
+                                    return
             permit = asyncio.create_task(authorize())
             async with asyncio.timeout(85):
                 while not result.done():

@@ -284,7 +284,8 @@ class MainActivity : ComponentActivity() {
             isAllCaps = false
             textSize = 16f
             setTextColor(if (primary) deep else Color.WHITE)
-            background = card(if (primary) mint else tile)
+            background = android.graphics.drawable.RippleDrawable(
+                ColorStateList.valueOf(0x3347d6b6), card(if (primary) mint else tile), null)
             if (icon != 0) setCompoundDrawablesWithIntrinsicBounds(icon, 0, 0, 0)
         }
         fun heading(label: String) = TextView(this).apply {
@@ -436,9 +437,17 @@ class MainActivity : ComponentActivity() {
         }
         settings.addView(forget)
         settings.addView(heading("02    CHOOSE WHAT TO SHARE"))
-        val presets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        var refreshChoices: () -> Unit = {}
+        val presets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         settings.addView(presets)
-        settings.addView(heading("OR PICK DEVICES"))
+        val summary = TextView(this).apply {
+            textSize = 14f
+            setTextColor(mint)
+            setPadding(dp(6), dp(10), dp(6), dp(8))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        settings.addView(summary)
+        settings.addView(heading("CUSTOMIZE YOUR SESSION"))
         fun toggle(label: String, icon: Int) = Switch(this).apply {
             row()
             text = label
@@ -466,6 +475,7 @@ class MainActivity : ComponentActivity() {
             setOnCheckedChangeListener { _, enabled ->
                 if (enabled) front.isChecked = false
                 front.isEnabled = !enabled
+                refreshChoices()
             }
         }
         video.setOnCheckedChangeListener { _, active ->
@@ -473,8 +483,12 @@ class MainActivity : ComponentActivity() {
             document.visibility = if (active) View.VISIBLE else View.GONE
             front.visibility = if (active) View.VISIBLE else View.GONE
             hd.visibility = front.visibility
+            refreshChoices()
         }
         val audio = toggle("Microphone", R.drawable.ic_mic)
+        touch = toggle("Touchpad", R.drawable.ic_pointer)
+        keyboard = toggle("Keyboard", R.drawable.ic_keyboard)
+        settings.addView(heading("ADD SENSOR READINGS"))
         val manager = getSystemService(SensorManager::class.java)
         fun present(type: Int) = manager?.getDefaultSensor(type) != null
         motion = toggle("Motion sensors", R.drawable.ic_motion)
@@ -488,11 +502,10 @@ class MainActivity : ComponentActivity() {
         geo.setOnCheckedChangeListener { _, selected ->
             precise.visibility = if (selected) View.VISIBLE else View.GONE
             if (!selected) precise.isChecked = false
+            refreshChoices()
         }
         battery = toggle("Battery and charging", R.drawable.ic_battery)
-        settings.addView(heading("CONTROL YOUR PC"))
-        touch = toggle("Touchpad", R.drawable.ic_pointer)
-        keyboard = toggle("Keyboard", R.drawable.ic_keyboard)
+        settings.addView(heading("STANDALONE TOOLS · PICK ONE"))
         speaker = toggle("Use phone as speaker", R.drawable.ic_speaker)
         game = toggle("Gamepad", R.drawable.ic_gamepad)
         tablet = toggle("Drawing tablet", R.drawable.ic_pen)
@@ -532,28 +545,59 @@ class MainActivity : ComponentActivity() {
                     item.isEnabled = !selected
                 }
                 exclusive.forEach { it.isEnabled = !selected || it == choice }
+                refreshChoices()
             }
         }
-        fun preset(label: String, choose: () -> Unit) {
+        val devices = listOf(video, audio, touch, keyboard, motion, geo, battery, light, proximity)
+        val profiles = linkedMapOf<Button, Set<Switch>>()
+        fun preset(label: String, icon: Int, vararg selected: Switch) {
+            if (profiles.size % 2 == 0) presets.addView(LinearLayout(this))
             val option = Button(this).apply {
                 style()
                 text = label
                 minWidth = 0
+                minHeight = dp(76)
                 textSize = 14f
+                setPadding(dp(5), dp(9), dp(5), dp(9))
+                setCompoundDrawablesWithIntrinsicBounds(0, icon, 0, 0)
+                compoundDrawablePadding = dp(5)
                 setOnClickListener {
                     exclusive.forEach { it.isChecked = false }
-                    listOf(video, audio, motion, geo, touch, keyboard, battery, light, proximity)
-                        .forEach { it.isChecked = false }
-                    choose()
-                    status.text = "$label selected · Review devices and tap Start sharing"
+                    document.isChecked = false
+                    devices.forEach { it.isChecked = it in selected }
+                    selected.forEach { it.isChecked = true }
+                    refreshChoices()
                 }
             }
-            presets.addView(option, LinearLayout.LayoutParams(0, -2, if (label == "Mouse & keyboard") 2f else 1f)
-                .apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
+            profiles[option] = selected.toSet()
+            val line = presets.getChildAt(presets.childCount - 1) as LinearLayout
+            line.addView(option, LinearLayout.LayoutParams(0, -1, 1f)
+                .apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
         }
-        preset("Call") { video.isChecked = true; audio.isChecked = true }
-        preset("Mouse & keyboard") { touch.isChecked = true; keyboard.isChecked = true }
-        preset("Speaker") { speaker.isChecked = true }
+        preset("Microphone only", R.drawable.ic_mic, audio)
+        preset("Call", R.drawable.ic_monitor, video, audio)
+        preset("Camera only", R.drawable.ic_camera, video)
+        preset("Mouse & keyboard", R.drawable.ic_pointer, touch, keyboard)
+        preset("Mic + controls", R.drawable.ic_keyboard, audio, touch, keyboard)
+        preset("Speaker", R.drawable.ic_speaker, speaker)
+        refreshChoices = {
+            val chosen = (devices + exclusive).filter { it.isChecked }.toSet()
+            profiles.forEach { (option, group) ->
+                val on = chosen == group && !document.isChecked
+                option.isSelected = on
+                option.background = android.graphics.drawable.RippleDrawable(
+                    ColorStateList.valueOf(0x3347d6b6),
+                    if (on) card(Color.rgb(18, 64, 62), mint) else card(tile, Color.rgb(43, 63, 80)), null)
+            }
+            summary.text = if (chosen.isEmpty()) "Choose a shortcut or combine devices below."
+                else "Selected · " + chosen.joinToString(" + ") {
+                    if (it == video && document.isChecked) "Document" else it.text.toString()
+                }
+        }
+        devices.filter { it != video && it != geo }.forEach { device ->
+            device.setOnCheckedChangeListener { _, _ -> refreshChoices() }
+        }
+        refreshChoices()
         val start = Button(this).apply {
             style(primary = true)
             text = "Start sharing"
@@ -654,10 +698,16 @@ class MainActivity : ComponentActivity() {
             }
         }
         playbackPanel.addView(sound)
-        padStatus = TextView(this).apply { visibility = View.GONE }
-        padStatus.setTextColor(mint)
-        padStatus.setPadding(0, dp(8), 0, dp(10))
-        content.addView(padStatus)
+        padStatus = TextView(this).apply {
+            row()
+            visibility = View.GONE
+            setTextColor(mint)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            textSize = 16f
+            background = card(Color.rgb(18, 52, 56), Color.rgb(47, 108, 102))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        content.addView(padStatus, 1)
         pad = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -695,7 +745,16 @@ class MainActivity : ComponentActivity() {
                 trackpad.postDelayed(repeatDrag, 120)
             }
         }
+        val motionBuffer = PointerMotion()
+        var scheduled = false
+        val flushMotion = Runnable {
+            scheduled = false
+            motionBuffer.take()?.let { connection?.pointer(it) }
+        }
         releasePointer = {
+            trackpad.removeCallbacks(flushMotion)
+            scheduled = false
+            motionBuffer.clear()
             trackpad.removeCallbacks(beginDrag)
             trackpad.removeCallbacks(repeatDrag)
             if (dragging) connection?.pointer(Pad.release())
@@ -748,14 +807,17 @@ class MainActivity : ComponentActivity() {
                                 scrollY = currentY
                             }
                         } else if (!scrolling && (dragging || moved) && event.pointerCount == 1) {
-                            val dx = ((event.x - px) * speed / density).roundToInt()
-                            val dy = ((event.y - py) * speed / density).roundToInt()
-                            if (dx != 0 || dy != 0) connection?.pointer(Pad.move(dx, dy))
+                            motionBuffer.add((event.x - px) * speed / density, (event.y - py) * speed / density)
+                            if (!scheduled) {
+                                scheduled = true
+                                view.postOnAnimation(flushMotion)
+                            }
                             px = event.x
                             py = event.y
                         }
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        if (event.actionMasked == MotionEvent.ACTION_UP && scheduled) flushMotion.run()
                         if (event.actionMasked == MotionEvent.ACTION_UP && !dragging && !moved &&
                             event.eventTime - event.downTime < 400L) connection?.pointer(Pad.click(multi))
                         releasePointer()
@@ -897,6 +959,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
             status.text = "Approve ${if (mode == "slides") "slides" else "media keys"} on Linux"
+            active.inputProgress = { if (it == "opening") status.text = "Confirm the Linux system dialog if shown" }
             active.requestController(mode) { remoteButtons(mode, active) }
             return
         }
@@ -931,8 +994,7 @@ class MainActivity : ComponentActivity() {
         val prefix = if (target.usb) "Sharing over USB" else "Sharing with " + target.address
         val media = listOfNotNull(
             (if (selection.hd) "Camera 720p" else "Camera 480p").takeIf { selection.video },
-            "Microphone".takeIf { selection.mic }, "Touchpad".takeIf { selection.touch },
-            "Keyboard".takeIf { selection.keyboard })
+            "Microphone".takeIf { selection.mic })
         val names = linkedMapOf<String, String>()
         if (selection.motion) names["motion"] = "motion"
         if (selection.geo) names["location"] = if (selection.precise &&
@@ -943,7 +1005,7 @@ class MainActivity : ComponentActivity() {
         if (selection.proximity) names["proximity"] = "proximity"
         fun refresh() {
             val enabled = media + names.values
-            status.text = prefix + "\n" + if (enabled.isEmpty()) "No sensors active" else enabled.joinToString(" · ")
+            status.text = prefix + "\n" + if (enabled.isEmpty()) "Paired with PC" else enabled.joinToString(" · ")
         }
         refresh()
         val controls = mutableMapOf<String, Button>()
@@ -955,14 +1017,35 @@ class MainActivity : ComponentActivity() {
             controls[kind] = button
             sensorsPanel.addView(button)
         }
+        if (selection.touch || selection.keyboard) {
+            val control = if (!selection.keyboard) "touchpad" else if (selection.touch) "mouse and keyboard" else "keyboard"
+            padStatus.visibility = View.VISIBLE
+            val pending = "Paired · On your PC, choose Allow $control"
+            padStatus.text = pending
+            active.inputProgress = { phase ->
+                val label = if (phase == "opening") "Linux is enabling $control. Confirm the system dialog if shown." else pending
+                if (padStatus.text != label) padStatus.text = label
+            }
+            active.inputProblem = { reason ->
+                releasePointer()
+                pad.visibility = View.GONE
+                pointerOptions.visibility = View.GONE
+                typing?.clearDraft()
+                typing = null
+                typingArea.removeAllViews()
+                if (media.isEmpty() && names.isEmpty()) finishSession(reason)
+                else {
+                    refresh()
+                    padStatus.text = "$reason · Other devices are still sharing."
+                }
+            }
+        }
         if (selection.keyboard) {
             if (!active.inputProtocol) {
                 finishSession("Keyboard needs the matching Linux desktop app. Update the PC and reconnect.")
                 return
             }
             val name = if (selection.touch) "Mouse and keyboard" else "Keyboard"
-            padStatus.visibility = View.VISIBLE
-            padStatus.text = "$name · Waiting for approval on your PC"
             active.requestController(if (selection.touch) "remote" else "keys") {
                 padStatus.text = "$name enabled"
                 if (selection.touch) {
@@ -990,8 +1073,6 @@ class MainActivity : ComponentActivity() {
             if (selection.document) capture?.let { showDocument(it) }
         }
         if (selection.touch && !selection.keyboard) {
-            padStatus.visibility = View.VISIBLE
-            padStatus.text = "Allow touchpad access on the computer"
             active.requestPointer()
         }
     }

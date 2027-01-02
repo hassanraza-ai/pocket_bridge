@@ -3,3 +3,4 @@ Pillow>=12.2,<14
 qrcode>=8.2,<9
 cryptography>=46,<51
 psutil>=7,<9
+dbus-next==0.2.3; sys_platform == "linux"

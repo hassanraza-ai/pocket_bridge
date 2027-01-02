@@ -125,12 +125,15 @@ class Receiver:
         except OSError:
             pass
 
-    def approve_input(self, kind, token):
+    def approve_input(self, kind, token, allow=True):
         if self.sock and kind in ("touch", "game", "tablet", "keys", "remote", "slides", "media") and token and len(token) == 24:
             try:
-                self.sock.sendall(f"allow-input {kind} {token}\n".encode("ascii"))
+                verb = "allow-input" if allow else "deny-input"
+                self.sock.sendall(f"{verb} {kind} {token}\n".encode("ascii"))
+                return True
             except OSError:
                 pass
+        return False
 
     def parcel(self, ticket, action, value=""):
         if not self.sock or not ticket:

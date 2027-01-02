@@ -110,6 +110,8 @@ async def phone(event, output=False, keyboard=None, radios=False, parcel=False):
             if keyboard is not None:
                 await ws.send_str("remote:request")
                 assert await ws.receive_str(timeout=12) == "remote:on"
+                await ws.send_str("input:check")
+                assert await ws.receive_str(timeout=4) == "input:active"
                 assert await asyncio.to_thread(keyboard.wait, 10)
                 for packet in (b"\x0b\x00Desk 2!", bytes([11,2]), bytes([11,5]), b"\x0b\x00#"):
                     await ws.send_bytes(packet)
@@ -307,7 +309,9 @@ def test():
         spin(lambda: win.allow_input.get_visible() or errors)
         assert not errors, errors
         assert win.allow_input.get_label() == "Allow mouse and keyboard"
+        assert win.decline_input.get_visible() and win.allow_input.get_sensitive()
         win.allow_input.clicked()
+        assert not win.allow_input.get_sensitive()
         spin(lambda: latest.get("permission") == "active" or errors)
         assert not errors, errors
         test_window = Gtk.Window()

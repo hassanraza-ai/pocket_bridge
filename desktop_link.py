@@ -8,6 +8,7 @@ import time
 
 import qrcode
 import tether
+from input_session import InputSession
 from pairing_store import is_protected
 
 
@@ -91,6 +92,8 @@ class Panel:
                 break
         if s.remote.status():
             state.update(input=s.remote.mode, permission=s.remote.status())
+        if isinstance(getattr(s, "input_request", None), InputSession):
+            state.update(s.input_request.report())
         if frame:
             state["jpeg"] = encode(frame)
             state["size"] = s.preview_size
@@ -148,13 +151,18 @@ class Panel:
                         except ConnectionError:
                             pass
                 continue
-            if message.startswith(b"allow-input "):
+            if message.startswith((b"allow-input ", b"deny-input ")):
                 s = self.session
                 if s and s.sender and not s.sender.closed:
                     parts = message.decode("ascii").split()
                     if len(parts) != 3:
                         continue
-                    _, name, token = parts
+                    action, name, token = parts
+                    if isinstance(getattr(s, "input_request", None), InputSession):
+                        s.input_request.decide(self, name, token, action == "allow-input")
+                        continue
+                    if action != "allow-input":
+                        continue
                     grant = {"touch": s.pad, "game": s.game, "tablet": s.tablet}.get(name)
                     if name in ("keys", "remote", "slides", "media") and s.remote.mode == name:
                         grant = s.remote

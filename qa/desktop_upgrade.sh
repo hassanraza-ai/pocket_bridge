@@ -7,7 +7,7 @@ package=pocketbridge-usb-test
 unit=/etc/systemd/system/multi-user.target.wants/pocketbridge-camera.service
 current="$(find packages -maxdepth 1 -name '*linux*.deb' -print -quit)"
 version=$(dpkg-deb -f "$current" Version)
-[[ "$version" == '0.5.0~alpha1' ]]
+[[ "$version" == '0.5.1~alpha1' ]]
 test -L "$unit"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
