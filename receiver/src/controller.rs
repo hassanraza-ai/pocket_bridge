@@ -41,11 +41,11 @@ pub fn run(kind:&str)->Result<()>{
         let mut emit=|t,k,v|events.push(InputEvent::new(t,k,v));
         if game{
             for (bit,k) in buttons.iter().enumerate(){emit(EventType::KEY,k.code(),((frame[1]>>bit)&1) as i32);}
-            emit(EventType::ABS,0,frame[2] as i8 as i32);
-            emit(EventType::ABS,1,frame[3] as i8 as i32);
+            emit(EventType::ABSOLUTE,0,frame[2] as i8 as i32);
+            emit(EventType::ABSOLUTE,1,frame[3] as i8 as i32);
         }else{
             for key in [Key::BTN_TOUCH,Key::BTN_TOOL_PEN]{emit(EventType::KEY,key.code(),frame[1] as i32);}
-            for (n,axis) in [0,1,24].into_iter().enumerate(){emit(EventType::ABS,axis,u16::from_be_bytes([frame[2+n*2],frame[3+n*2]]) as i32);}
+            for (n,axis) in [0,1,24].into_iter().enumerate(){emit(EventType::ABSOLUTE,axis,u16::from_be_bytes([frame[2+n*2],frame[3+n*2]]) as i32);}
         }
         device.emit(&events)?;
     }

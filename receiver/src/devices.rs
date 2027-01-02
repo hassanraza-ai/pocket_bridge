@@ -70,6 +70,7 @@ async fn output(video:bool,mut rx:mpsc::Receiver<Vec<u8>>)->Result<()>{
 }
 #[derive(Default)]
 pub struct Devices {
+    parcel:Option<crate::parcel::Parcel>,radio:Option<crate::radio::Radio>,
     audio:Option<Stream>,video:Option<Stream>,level:f64,photo:Option<(Instant,String)>,
     readings:BTreeMap<String,(Instant,String)>,
 }
@@ -82,11 +83,28 @@ impl Devices {
         if let Some(a)=&self.audio{view["audio"]=a.status();view["level"]=json!(self.level);}
         if let Some(v)=&self.video{view["video"]=v.status();}
         if let Some((at,image))=&self.photo{if at.elapsed().as_secs()<2{view["preview"]=json!(image);}}
+        if let Some(r)=&self.radio{r.render(&mut view);}
+        if let Some(p)=&self.parcel{p.view(&mut view);}
         view
     }
-    pub async fn command(&mut self,_action:&str,_ws:&mut Socket)->Result<()>{Ok(())}
+    pub async fn command(&mut self,action:&str,ws:&mut Socket)->Result<()>{
+        let (key,arg)=action.split_once('/').unwrap_or((action,""));
+        if let Some(r)=self.radio.as_mut(){r.command(key,arg,ws).await?;}
+        if let Some(p)=self.parcel.as_mut(){p.command(key,arg,ws).await?;}
+        Ok(())
+    }
     pub async fn message(&mut self,msg:&str,ws:&mut Socket,_ui:&mut Ui)->Result<()>{
+        if let Some(p)=self.parcel.as_mut(){
+            let data=msg.strip_prefix("parcel:").ok_or_else(||anyhow::anyhow!("bad transfer"))?;
+            p.receive(data,None,ws).await?;_ui.rotate();return Ok(())
+        }
+        if let Some(r)=self.radio.as_mut(){
+            r.receive(msg.strip_prefix("radios:").ok_or_else(||anyhow::anyhow!("bad radio"))?)?;
+            _ui.rotate();return Ok(())
+        }
         match msg{
+            "parcel:open"=>{self.parcel=Some(crate::parcel::Parcel::new());_ui.rotate();send(ws,"parcel:ready").await?;}
+            "radios:start"=>{self.radio=Some(crate::radio::Radio::default());_ui.rotate();}
             "call:audio"|"call:video"|"call:video,audio"=>{
                 if msg.contains("video"){self.video.get_or_insert_with(||Stream::new(true));}
                 if msg.contains("audio"){self.audio.get_or_insert_with(||Stream::new(false));}
@@ -102,6 +120,7 @@ impl Devices {
     }
     pub async fn packet(&mut self,b:&[u8],_ws:&mut Socket)->Result<()>{
         let (&kind,data)=b.split_first().ok_or_else(||anyhow::anyhow!("empty packet"))?;
+        if let Some(p)=self.parcel.as_mut(){ensure!(kind==13);return p.receive("",Some(data),_ws).await}
         match kind{
             1 if data.len()<=524288=>{
                 let reader=image::ImageReader::with_format(std::io::Cursor::new(data),image::ImageFormat::Jpeg);

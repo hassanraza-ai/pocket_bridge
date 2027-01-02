@@ -72,7 +72,7 @@ impl Endpoint {
                 req.headers().get("host").and_then(|x|x.to_str().ok())!=Some(&self.origin[8..]) {
                 return Err(tokio_tungstenite::tungstenite::http::Response::builder().status(403).body(None).unwrap());
             }
-            for feature in ["session","sensors","call","document","desk","input","controllers","approval","buttons"] {
+            for feature in ["session","sensors","call","document","desk","input","controllers","approval","buttons","parcel","hotspot","radios"] {
                 res.headers_mut().insert(format!("x-pocketbridge-{feature}").parse::<tokio_tungstenite::tungstenite::http::HeaderName>().unwrap(),"1".parse().unwrap());
             }
             Ok(res)

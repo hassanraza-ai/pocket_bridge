@@ -24,3 +24,4 @@ subtle = "2"
 zbus = {version="4.4", default-features=false, features=["tokio"]}
 x11rb = {version="0.13", features=["xtest"]}
 evdev = "0.12"
+tempfile = "3"

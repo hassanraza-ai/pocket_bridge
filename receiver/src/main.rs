@@ -1,3 +1,5 @@
+mod parcel;
+mod radio;
 mod controller;
 mod desktop;
 mod input;

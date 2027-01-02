@@ -24,7 +24,7 @@ impl Ui {
         tokio::spawn(async move {
             let mut lines=BufReader::new(input).lines();
             while let Ok(Some(line))=lines.next_line().await {
-                if line.len()<1024 && line.starts_with("PB1:") && tx.send(line).await.is_err(){break}
+                if line.len()<8192 && line.starts_with("PB1:") && tx.send(line).await.is_err(){break}
             }
         });
         tokio::spawn(async move {
@@ -45,7 +45,7 @@ impl Ui {
             let Some(line)=self.events.recv().await else {return "quit".into()};
             if line=="PB1:quit" {return "quit".into()}
             if let Some(action)=line.strip_prefix(&format!("PB1:ui/{}/",self.revision)){
-                if let Some((name,_))=action.split_once('/') {return name.to_owned()}
+                if let Some((name,arg))=action.split_once('/') {return if arg=="0" && !matches!(name,"radio_list"|"screen_size"){name.into()}else{action.into()}}
             }
         }
     }
