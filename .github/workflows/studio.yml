@@ -51,18 +51,12 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Test and package the Rust-backed receiver
-        if: matrix.platform != 'android'
+      - name: Build and verify standalone Rust receiver
         run: |
-          mkdir "$RUNNER_TEMP/receiver"
-          git archive HEAD | tar -x -C "$RUNNER_TEMP/receiver"
-          python studio/receiver.py "$RUNNER_TEMP/receiver"
-          cd "$RUNNER_TEMP/receiver"
-          python -m pip install -r requirements-camera.txt "pyinstaller>=6.15,<7" "psutil>=7,<9" "pynput>=1.7.7,<2" "evdev>=1.7,<2"
-          python -m unittest test_one_scan test_input_session test_reconnect
-          python distribution/freeze.py
-          cp libpocket_core.so dist/PocketBridge/
-          cp work/THIRD-PARTY.txt dist/PocketBridge/
+          cargo test --manifest-path receiver/Cargo.toml --release
+          cargo build --manifest-path receiver/Cargo.toml --release
+          python -m pip install aiohttp
+          python receiver/qa.py receiver/target/release/pocketbridge-receiver
       - name: Build and clean-install standalone Studio DEB
         if: matrix.platform != 'android'
         run: |
@@ -71,20 +65,11 @@ jobs:
           bundle=$(realpath build/linux/*/release/bundle)
           cp "$GITHUB_WORKSPACE/studio/core/target/release/libpocket_core.so" "$bundle/lib/"
           mkdir "$GITHUB_WORKSPACE/output"
-          cd "$RUNNER_TEMP/receiver"
+          cd "$GITHUB_WORKSPACE"
           bash studio/package.sh "$bundle" "$GITHUB_WORKSPACE/output"
-          if [ "$(dpkg --print-architecture)" = arm64 ]; then
-            cp work/THIRD-PARTY.txt "$GITHUB_WORKSPACE/output/LINUX-ARM64-NOTICES.txt"
-          else
-            cp work/THIRD-PARTY.txt "$GITHUB_WORKSPACE/output/LINUX-NOTICES.txt"
-          fi
       - name: Build isolated Android preview
         if: matrix.platform == 'android'
         run: |
-          mkdir "$RUNNER_TEMP/receiver"
-          git archive HEAD | tar -x -C "$RUNNER_TEMP/receiver"
-          python studio/receiver.py "$RUNNER_TEMP/receiver"
-          python -m pip install -r requirements-camera.txt "psutil>=7,<9" "pynput>=1.7.7,<2" "evdev>=1.7,<2"
           manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           if [[ ! -x "$manager" ]]; then
             manager=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
@@ -103,11 +88,11 @@ jobs:
           cd "$APP"
           flutter build apk --release
           mkdir "$GITHUB_WORKSPACE/output"
-          apk="$GITHUB_WORKSPACE/output/PocketBridge-0.6.0-alpha-android.apk"
+          apk="$GITHUB_WORKSPACE/output/PocketBridge-0.7.0-alpha-android.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='ai.hassanraza.pocketbridge.studio' versionCode='6' versionName='0.6.0-alpha-studio'" "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='ai.hassanraza.pocketbridge.studio' versionCode='7' versionName='0.7.0-alpha-studio'" "$RUNNER_TEMP/badging.txt"
           for abi in arm64-v8a x86_64 armeabi-v7a; do
             unzip -tq "$apk" "lib/$abi/libpocket_core.so" "lib/$abi/libapp.so" "lib/$abi/libflutter.so"
           done
@@ -123,8 +108,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
           script: |
-            python3 studio/qa/android.py output/PocketBridge-0.6.0-alpha-android.apk
-            python3 studio/qa/session.py "$RUNNER_TEMP/receiver"
+            python3 studio/qa/android.py output/PocketBridge-0.7.0-alpha-android.apk
+            python3 studio/qa/session.py receiver/target/release/pocketbridge-receiver
       - name: Require the full widget suite before keeping a build
         if: steps.widgets.outcome != 'success'
         run: exit 1

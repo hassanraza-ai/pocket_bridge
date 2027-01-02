@@ -38,8 +38,8 @@ gradle = re.sub(r' version "[^"]+"', '', (native / "build.gradle.kts").read_text
 gradle = gradle.replace('id("org.jetbrains.kotlin.android")', 'id("org.jetbrains.kotlin.android")\n    id("dev.flutter.flutter-gradle-plugin")')
 # Use an ephemeral test key with optimized Dart and a distinct application ID.
 gradle = gradle.replace('applicationId = "ai.hassanraza.pocketbridge"', 'applicationId = "ai.hassanraza.pocketbridge.studio"')
-gradle = re.sub(r'versionCode = \d+', 'versionCode = 6', gradle)
-gradle = re.sub(r'versionName = "[^"]+"', 'versionName = "0.6.0-alpha"', gradle)
+gradle = re.sub(r'versionCode = \d+', 'versionCode = 7', gradle)
+gradle = re.sub(r'versionName = "[^"]+"', 'versionName = "0.7.0-alpha"', gradle)
 gradle = gradle.replace('buildTypes {', '''buildTypes {
         getByName("release") {
             signingConfig = signingConfigs.getByName("debug")

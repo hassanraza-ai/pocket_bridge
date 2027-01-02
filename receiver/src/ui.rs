@@ -43,6 +43,8 @@ impl Ui {
     pub async fn command(&mut self)->String {
         loop {
             let Some(line)=self.events.recv().await else {return "quit".into()};
+            if line=="PB1:ready"{eprintln!("Studio dashboard ready");}
+            if line=="PB1:synced"{eprintln!("Studio telemetry received");}
             if line=="PB1:quit" {return "quit".into()}
             if let Some(action)=line.strip_prefix(&format!("PB1:ui/{}/",self.revision)){
                 if let Some((name,arg))=action.split_once('/') {return if arg=="0" && !matches!(name,"radio_list"|"screen_size"){name.into()}else{action.into()}}

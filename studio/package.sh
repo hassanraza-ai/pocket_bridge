@@ -12,10 +12,11 @@ esac
 deb=work/deb
 root=$deb/usr/lib/pocketbridge
 mkdir -p "$deb/DEBIAN" "$deb/usr/"{bin,lib,share/applications,share/icons/hicolor/scalable/apps}
-cp -a dist/PocketBridge "$root"
-cp -a "$bundle" "$root/studio"
-install -m644 studio/linux_host.py "$root/studio/"
-ln -s ../lib/pocketbridge/PocketBridge "$deb/usr/bin/pocketbridge"
+cp -a "$bundle" "$root"
+install -m755 receiver/target/release/pocketbridge-receiver "$root/PocketBridge"
+for name in pocketbridge pocketbridge-desktop; do
+  ln -s ../lib/pocketbridge/PocketBridge "$deb/usr/bin/$name"
+done
 install -m644 distribution/pocketbridge.svg "$deb/usr/share/icons/hicolor/scalable/apps/"
 cat > "$deb/usr/share/applications/pocketbridge.desktop" <<'EOF'
 [Desktop Entry]
@@ -28,28 +29,31 @@ Categories=AudioVideo;Utility;
 EOF
 cat > "$deb/DEBIAN/control" <<EOF
 Package: pocketbridge-usb-test
-Version: 0.6.0~alpha1
+Version: 0.7.0~alpha1
 Architecture: $arch
 Maintainer: PocketBridge (github.com/hassanraza-ai/pocket_bridge)
 Section: video
 Priority: optional
 Conflicts: pocketbridge
-Depends: libc6
-Recommends: pulseaudio-utils
-Suggests: v4l2loopback-dkms
+Depends: libc6 (>= 2.35), libgtk-3-0, libgl1, libegl1, libstdc++6, liblzma5, libgl1-mesa-dri, pkexec | policykit-1, iproute2, kmod, libsecret-tools, ffmpeg, pulseaudio-utils
+Suggests: v4l2loopback-dkms, grim
 Description: PocketBridge Studio desktop and local phone receiver
- Includes Flutter, Rust session management, GTK tools and device helpers.
+ Flutter dashboard and Rust receiver for Linux.
 EOF
-bash distribution/install-desktop.sh
-sed -i 's/^Depends:.*/& , libgl1, libegl1, libstdc++6, liblzma5, libgl1-mesa-dri/;s/tools ,/tools,/' "$deb/DEBIAN/control"
-cp "$deb/usr/bin/pocketbridge-desktop" "$deb/usr/bin/pocketbridge-classic"
-sed -i 's|/ui/panel.py|/studio/linux_host.py|' "$deb/usr/bin/pocketbridge-desktop"
-pkg="$out/PocketBridge-0.6.0-alpha-linux-$suffix.deb"
+pkg="$out/PocketBridge-0.7.0-alpha-linux-$suffix.deb"
 dpkg-deb --root-owner-group -Zxz --build "$deb" "$pkg"
 test "$(dpkg-deb -f "$pkg" Architecture)" = "$arch"
 test ! -e /usr/lib/pocketbridge
 sudo apt-get install -y --no-install-recommends "$pkg"
-test "$(dpkg-query -W -f='${Version}' pocketbridge-usb-test)" = '0.6.0~alpha1'
-PYTHONPATH=. python distribution/check_bundle.py /usr/bin/pocketbridge
+test "$(dpkg-query -W -f='${Version}' pocketbridge-usb-test)" = '0.7.0~alpha1'
+dpkg -L pocketbridge-usb-test > "$RUNNER_TEMP/package-files"
+if grep -Ei 'python|\.py[co]?
+cd /tmp
+xvfb-run -a dbus-run-session -- bash "$GITHUB_WORKSPACE/studio/qa/linux.sh"
+ "$RUNNER_TEMP/package-files"; then exit 1; fi
+for exe in PocketBridge pocketbridge; do
+  ldd "/usr/lib/pocketbridge/$exe" > "$RUNNER_TEMP/deps"
+  if grep -Ei 'not found|python' "$RUNNER_TEMP/deps"; then exit 1; fi
+done
 cd /tmp
 xvfb-run -a dbus-run-session -- bash "$GITHUB_WORKSPACE/studio/qa/linux.sh"

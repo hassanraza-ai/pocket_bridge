@@ -57,7 +57,7 @@ class _LiveState extends State<Live> {
   void command(String action) {
     if (action.startsWith('ui/')) {
       final parts = action.split('/');
-      if (parts.length != 4 || parts[1] != data['revision'].toString()) return;
+      if (parts.length < 4 || parts[1] != data['revision'].toString()) return;
       final key = parts[2];
       const reviews = ['accept_pair', 'decline_pair', 'allow_input', 'decline_input', 'extend', 'grant', 'receive', 'decline'];
       if (!session.request(key == 'stop' ? 13 : reviews.contains(key) ? 14 : 15,

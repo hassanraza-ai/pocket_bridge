@@ -1,18 +1,10 @@
 """Connect the built APK to a real Rust-backed receiver with virtual outputs."""
 import asyncio
 import sys
-from pathlib import Path
-from unittest.mock import AsyncMock
-
-from aiohttp import web
+import json
 from android import adb, click, nodes
 import re
 import time
-
-sys.path.insert(0, str(Path(sys.argv[1]).resolve()))
-from bridge import Session, app, pairing_url
-from identity import temporary_context
-
 
 def enter(value):
     try:
@@ -56,45 +48,40 @@ def start(url, code):
     click("Continue")
 
 
-async def wait_for(check):
-    for _ in range(150):
-        if check():
-            return
-        await asyncio.sleep(.1)
-    raise AssertionError("Session did not reach expected state")
-
-
 async def exercise():
     assert adb("get-serialno").strip().startswith(b"emulator-")
-    origin = "https://127.0.0.1:8443"
-    tls, pem = temporary_context("127.0.0.1", usb=True)
-    session = Session(AsyncMock(), origin)
-    session.native_input = True
-    session.transport = "usb"
-    url = pairing_url(origin, pem).replace("/#pb1=", "/#usb1=")
-    runner = web.AppRunner(app(session, origin, True), access_log=None, shutdown_timeout=2)
-    await runner.setup()
-    await web.TCPSite(runner, "127.0.0.1", 8443, ssl_context=tls).start()
+    proc = await asyncio.create_subprocess_exec(sys.argv[1], "--emulator",
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, limit=2000000)
+
+    async def view(phase, reading=""):
+        async with asyncio.timeout(20):
+            while True:
+                line = await proc.stdout.readline()
+                assert line
+                data = json.loads(line)
+                if data["phase"] == phase and reading in data.get("readings", ""):
+                    return data
+
     adb("reverse", "tcp:8443", "tcp:8443")
     try:
-        await asyncio.to_thread(start, url, session.code)
-        await wait_for(lambda: "battery" in session.readings.last)
-        first = session.sender
+        pair = await view("pair")
+        await asyncio.to_thread(start, pair["address"], pair["manual"])
+        await view("live", "Battery")
         await asyncio.to_thread(click, "Sensors", False, True)
         await asyncio.to_thread(click, "Stop sharing")
-        await wait_for(lambda: session.standby and not session.readings.last)
+        await view("standby")
         await asyncio.to_thread(click, "Ready to share", False, True)
         await asyncio.to_thread(battery)
         await asyncio.to_thread(click, "Start sharing")
-        await wait_for(lambda: not session.standby and "battery" in session.readings.last)
-        assert first is session.sender and first is not None
+        await view("live", "Battery")
         await asyncio.to_thread(click, "Disconnect")
-        await wait_for(lambda: session.sender is None and not session.readings.last)
-        print("APK and Rust receiver verified battery, idle, same-socket resume and disconnect")
+        await view("pair")
+        print("APK and standalone receiver verified battery, idle, resume and disconnect")
     finally:
+        proc.stdin.close()
         adb("reverse", "--remove", "tcp:8443")
         adb("shell", "rm", "-f", "/sdcard/picker.xml")
-        await runner.cleanup()
+        await asyncio.wait_for(proc.wait(), 8)
 
 
 asyncio.run(exercise())
