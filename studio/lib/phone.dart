@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'style.dart';
+import 'controls.dart';
 import 'core.dart';
 
 const phone = MethodChannel('pocketbridge/session');
@@ -61,7 +62,7 @@ class _PhoneState extends State<Phone> {
       final reply = await phone.invokeMapMethod<String, dynamic>('action', {'id': id, 'revision': data['revision'], 'value': value, if (editing) 'draft': draft.text});
       if (mounted && reply != null && reply['revision'] >= data['revision']) setState(() => accept(reply));
     } on PlatformException {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Use native controls to retry.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Check the connection and retry.')));
     } finally {
       sending = false;
       session.cancel();
@@ -83,15 +84,15 @@ class _PhoneState extends State<Phone> {
         child: primary ? FilledButton(onPressed: () => send(id), child: text)
           : OutlinedButton(onPressed: () => send(id), child: text));
     }
-    final classic = IconButton(tooltip: 'Use native controls', onPressed: () => phone.invokeMethod<void>('classic'),
-        icon: const Icon(Icons.open_in_new_rounded));
     if (phase == 3 || phase == 5) {
       final panel = data['panel'] as Map;
       final volume = panel['volume'] as int;
-      return Material(color: canvas, child: ListView(padding: const EdgeInsets.all(8), children: [
+      return Scaffold(backgroundColor: canvas, body: ListView(padding: const EdgeInsets.all(8), children: [
         Text(panel['mode'], style: title),
-        Wrap(spacing: 8, children: [action('stop', primary: true), action('disconnect'), classic]),
+        Wrap(spacing: 8, children: [action('stop', primary: true), action('disconnect')]),
         Text(data['status'], style: note),
+        if (const ['touch','remote','keys','game','tablet'].contains(panel['input']))
+          Controls(panel['input'], data['revision'], phone, key: ValueKey(panel['input'])),
         if (panel['editor'] == true)
           TextField(controller: draft, minLines: 2, maxLines: 6, maxLength: 4096,
             decoration: const InputDecoration(labelText: 'Text to offer')),
@@ -112,7 +113,7 @@ class _PhoneState extends State<Phone> {
     return Scaffold(
       bottomNavigationBar: phase == 0 ? null : Padding(padding: const EdgeInsets.all(8), child: action('start', primary: true)),
       body: ListView(padding: const EdgeInsets.all(12), children: [
-        Row(children: [const Expanded(child: Brand()), classic]),
+        const Brand(),
         const SizedBox(height: 12),
         Panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(phase == 2 ? 'CONNECTED' : phase == 1 ? 'PC FOUND' : 'GET STARTED', style: tag.copyWith(color: mint)),

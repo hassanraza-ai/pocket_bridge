@@ -18,7 +18,12 @@ shutil.copy(studio / "pubspec.yaml", out)
 cmake = out / "linux/CMakeLists.txt"
 cmake.write_text(cmake.read_text().replace("ai.hassanraza.pocketbridge", "ai.hassanraza.pocketbridge.studio"))
 runner = out / "linux/runner/my_application.cc"
-runner.write_text(runner.read_text().replace('"pocketbridge"', '"PocketBridge Studio"'))
+runner.write_text(runner.read_text().replace('"pocketbridge"', '"PocketBridge Studio"')
+    .replace("gtk_window_set_default_size(window,", """g_signal_connect(window, "delete-event", G_CALLBACK(+[](GtkWidget* widget, GdkEvent*, gpointer) -> gboolean {
+    gtk_window_iconify(GTK_WINDOW(widget));
+    return TRUE;
+  }), nullptr);
+  gtk_window_set_default_size(window,"""))
 
 app = out / "android/app"
 src = app / "src/main"
@@ -62,7 +67,7 @@ source = source.replace(anchor, """
         val pickerButton = settings.getChildAt(settings.indexOfChild(presets) - 1) as? Button
         if (pickerButton != null && pairingActions.size >= 2) {
             studioSession = SessionHost(this, root, status, summary,
-                sensorsPanel, playbackPanel, volume, bluetoothOutput, sound, {
+                sensorsPanel, playbackPanel, volume, bluetoothOutput, sound, { connection }, {
                     val choice = currentChoice
                     when {
                         choice == null -> "Session"
@@ -106,6 +111,8 @@ source = source.replace('                    promptCode()', '''                 
                     }''').replace('class MainActivity : ComponentActivity() {',
                     'class MainActivity : ComponentActivity() {\n    private var studioSession: SessionHost? = null')
 assert source.count("studioSession?.requestCode") == 1 and source.count("private var studioSession:") == 1
+assert source.count("controller.begin(selection.controller)") == 1
+source = source.replace("controller.begin(selection.controller)", "if (studioSession == null) controller.begin(selection.controller)")
 main.write_text(source)
 
 shutil.copy(studio / "android/Wire.kt", package)
@@ -122,4 +129,12 @@ for before, after in [
 ]:
     assert source.count(before) == 1, before
     source = source.replace(before, after)
+source = source.replace('    private fun enableInput()', '''    internal fun studioMode(): String? = when {
+        !paired || ended.get() || inputEnded || idle -> null
+        granted -> "touch"
+        approved -> mode
+        else -> null
+    }
+
+    private fun enableInput()''')
 link.write_text(source)

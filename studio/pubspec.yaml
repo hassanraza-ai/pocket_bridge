@@ -1,10 +1,11 @@
 name: pocketbridge
 description: PocketBridge Linux dashboard and Android device picker.
 publish_to: none
-version: 0.1.0+1
+version: 0.7.0+7
 environment:
   sdk: '>=3.8.0 <4.0.0'
 dependencies:
+  file_selector: 1.0.3
   flutter:
     sdk: flutter
 dev_dependencies:

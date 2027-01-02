@@ -92,9 +92,8 @@ class Dashboard extends StatelessWidget {
         padding: EdgeInsets.all(wide ? 30 : 16), children: [
           Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
             const Brand(),
-            if (wide) TextButton(onPressed: () => command('show'), child: const Text('Native controls')),
-            if (!wide || !managed) IconButton(tooltip: 'Open native controls', icon: const Icon(Icons.open_in_new),
-              onPressed: () => command('show')),
+            if (managed) TextButton.icon(icon: const Icon(Icons.power_settings_new),
+              onPressed: () => command('quit'), label: const Text('Quit')),
           ]),
           const SizedBox(height: 21),
           Panel(!wide ? hero : Row(children: [

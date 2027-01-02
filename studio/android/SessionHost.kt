@@ -17,7 +17,7 @@ class SessionHost(
     private val status: TextView, private val summary: TextView,
     private val sensors: LinearLayout, private val playback: LinearLayout,
     private val volume: SeekBar, private val bluetooth: Switch, private val sound: Button,
-    private val mode: () -> String,
+    private val link: () -> Link?, private val mode: () -> String,
     private val controls: Map<String, Button>, private val phase: () -> String
 ) : DefaultLifecycleObserver {
     private val engine = FlutterEngine(activity)
@@ -58,7 +58,7 @@ class SessionHost(
         if (commands != liveButtons || editor !== draft) revision++
         liveButtons = commands
         draft = editor
-        return mapOf("mode" to mode(), "lines" to lines, "editor" to (editor != null),
+        return mapOf("mode" to mode(), "input" to (if (active) link()?.studioMode() else null).orEmpty(), "lines" to lines, "editor" to (editor != null),
             "volume" to if (active && playback.visibility == View.VISIBLE) volume.progress else -1)
     }
 
@@ -72,7 +72,8 @@ class SessionHost(
             // Changing the clock or the live sound level must not invalidate a tap.
             if (last?.get("phase") != next["phase"] || last?.get("actions") != actions ||
                 last?.get("summary") != next["summary"] ||
-                (last?.get("panel") as? Map<*, *>)?.get("mode") != panel["mode"]) revision++
+                (last?.get("panel") as? Map<*, *>)?.get("mode") != panel["mode"] ||
+                (last?.get("panel") as? Map<*, *>)?.get("input") != panel["input"]) revision++
             generation++
             last = next
         }
@@ -84,8 +85,7 @@ class SessionHost(
         val enabled = visible && !fallback
         surface.visibility = if (enabled) View.VISIBLE else View.GONE
         header.forEach { it.visibility = if (enabled) View.GONE else View.VISIBLE }
-        val nativeSurface = live && mode() in listOf("Gamepad", "Drawing tablet", "Mouse & keyboard",
-            "Keyboard", "Touchpad", "Video call", "Camera", "Document camera")
+        val nativeSurface = live && mode() in listOf("Video call", "Camera", "Document camera")
         scroll.visibility = if (!enabled || nativeSurface) View.VISIBLE else View.GONE
         sensors.alpha = if (enabled) 0f else 1f
         sensors.layoutParams = sensors.layoutParams.apply { height = if (enabled) 0 else -2 }
@@ -166,6 +166,50 @@ class SessionHost(
                 "classic" -> {
                     classic()
                     result.success(null)
+                }
+                "control" -> {
+                    val active = link()
+                    if (!visible || !resumed || fallback || phase() != "live" || active == null ||
+                        call.argument<Int>("revision") != revision || active.studioMode() != call.argument<String>("mode")) {
+                        result.success(false)
+                    } else {
+                        fun n(key: String) = call.argument<Number>(key)?.toDouble()?.takeIf { it.isFinite() } ?: 0.0
+                        val kind = active.studioMode()
+                        val op = call.argument<String>("op")
+                        val code = n("code").toInt()
+                        when {
+                            kind == "game" && op == "game" -> {
+                                val axes = InputReports.stick(n("x").toFloat(), n("y").toFloat(), n("zone").toFloat())
+                                active.report(InputReports.game(code and 255, axes.first, axes.second))
+                            }
+                            kind == "tablet" && op == "tablet" ->
+                                active.report(InputReports.pen(code == 1, n("x").toFloat(), n("y").toFloat(), n("p").toFloat()))
+                            kind == "touch" || kind == "remote" && op != "key" -> {
+                                val packet = when (op) {
+                                    "move" -> Pad.move(n("x").toInt(), n("y").toInt())
+                                    "scroll" -> Pad.scroll(code > 0)
+                                    "click" -> Pad.click(code == 1)
+                                    "drag" -> Pad.drag()
+                                    "release" -> Pad.release()
+                                    "renew" -> Pad.renew()
+                                    else -> null
+                                }
+                                if (packet != null) active.pointer(packet)
+                                else return@setMethodCallHandler result.success(false)
+                            }
+                            kind in listOf("keys", "remote") && op == "key" -> {
+                                val key = when (code) {
+                                    0 -> Pad.text(call.argument<String>("text").orEmpty())
+                                    in 1..13, in 32..37 -> Pad.key(code)
+                                    else -> null
+                                }
+                                if (key == null || !active.key(key) { result.success(true) }) result.success(false)
+                                return@setMethodCallHandler
+                            }
+                            else -> return@setMethodCallHandler result.success(false)
+                        }
+                        result.success(true)
+                    }
                 }
                 "action" -> {
                     val id = call.argument<String>("id") ?: ""

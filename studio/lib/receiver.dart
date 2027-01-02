@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'style.dart';
@@ -18,11 +19,36 @@ class Receiver extends StatelessWidget {
     final revision = data['revision'];
     final stale = data['phase'] == 'stale';
     void dispatch(String id, [int index = 0]) => send('ui/$revision/$id/$index');
+    Future<void> choose(String id) async {
+      String? value;
+      if (id == 'file_send') {
+        value = (await openFile())?.path;
+      } else if (id == 'receive' && data['textOffer'] != true) {
+        value = (await getSaveLocation(suggestedName: 'PocketBridge-file'))?.path;
+      } else if (id == 'text_send') {
+        var draft = '';
+        value = await showDialog<String>(context: context, builder: (context) => AlertDialog(
+          title: const Text('Send text to phone'),
+          content: TextField(maxLines: 5, autofocus: true, maxLength: 4096, onChanged: (s) => draft = s),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            FilledButton(onPressed: () {
+              if (draft.isNotEmpty && utf8.encode(draft).length <= 4096) Navigator.pop(context, draft);
+            }, child: const Text('Send up to 4096 bytes')),
+          ]));
+      } else {
+        dispatch(id);
+        return;
+      }
+      if (value != null && value.isNotEmpty && context.mounted) {
+        send('ui/$revision/$id/${base64Encode(utf8.encode(value))}');
+      }
+    }
     const settings = ['network', 'retry', 'install', 'protect', 'forget', 'background', 'autostart', 'clear_inputs'];
     const approve = ['accept_pair', 'allow_input', 'extend', 'grant', 'receive'];
     Widget button(String id) {
       final label = Text(buttons[id], textAlign: TextAlign.center);
-      final callback = stale && id != 'stop' ? null : () => dispatch(id);
+      final callback = stale && id != 'stop' ? null : () => choose(id);
       if (approve.contains(id) || id == 'call_button') {
         return FilledButton(onPressed: callback, child: label);
       }
@@ -43,6 +69,7 @@ class Receiver extends StatelessWidget {
             builder: (context, photo, _) => photo == null ? const SizedBox.shrink() :
               SizedBox(height: 240, child: _PrivateImage(photo, false)))),
         lineOf('readings'), lineOf('extra'), lineOf('transfer'),
+        if (data['receivedText'] != null) SelectableText(data['receivedText']),
         if (data['progress'] != null) LinearProgressIndicator(value: (data['progress'] as num).toDouble()),
         for (final key in options.keys)
           DropdownButton<int>(isExpanded: true, hint: Text(key == 'screen_size' ? 'Display size' : 'Bluetooth accessory'),
@@ -57,6 +84,7 @@ class Receiver extends StatelessWidget {
         Wrap(spacing: 10, runSpacing: 8, children: [
           for (final key in buttons.keys) if (!settings.contains(key)) button(key),
         ]),
+        const Text('Close to minimize. Quit ends the connection.', style: note),
         lineOf('health'), lineOf('notice'),
         ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('Connection & device settings'),
           children: [Wrap(spacing: 8, runSpacing: 8, children: [
@@ -102,6 +130,6 @@ class _PrivateImageState extends State<_PrivateImage> {
     image: provider, fit: BoxFit.contain, gaplessPlayback: !widget.qr,
     filterQuality: widget.qr ? FilterQuality.none : FilterQuality.low,
     semanticLabel: widget.qr ? 'Scan this code from PocketBridge on Android' : 'Camera preview',
-    errorBuilder: (_, __, ___) => const Text('Image unavailable. Open native controls.'),
+    errorBuilder: (_, __, ___) => const Text('Image unavailable. Reconnect to retry.'),
   );
 }
