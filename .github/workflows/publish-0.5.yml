@@ -1,0 +1,78 @@
+name: Publish verified PocketBridge 0.5 alpha
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-0.5.yml']
+permissions:
+  contents: read
+concurrency:
+  group: pocketbridge-public-0-5-alpha
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'hassanraza-ai/pocket_bridge' && github.actor == 'hassanraza-ai' && github.triggering_actor == 'hassanraza-ai' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: hassanraza-ai/pocket_bridge
+      VERSION: v0.5.0-alpha
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check commit attribution, successful runs and exact archive digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 distribution/collect_approved.py
+      - name: Inspect packages without running their contents
+        run: |
+          set -euo pipefail
+          cd packages
+          sha256sum -c SHA256SUMS
+          for package in *.deb; do
+            test "$(dpkg-deb -f "$package" Package)" = pocketbridge-usb-test
+            test "$(dpkg-deb -f "$package" Version)" = '0.5.0~alpha1'
+          done
+          test "$(dpkg-deb -f *-x86_64.deb Architecture)" = amd64
+          test "$(dpkg-deb -f *-arm64.deb Architecture)" = arm64
+          unzip -tq *.apk
+          grep -q 'AndroidManifest.xml' <(unzip -Z1 *.apk)
+          for f in *.exe; do file "$f" | grep -F 'PE32+' || file "$f" | grep -F 'PE32'; done
+          file *-x86_64.AppImage | grep "ELF 64-bit.*x86-64"
+          file *-arm64.AppImage | grep "ELF 64-bit.*aarch64"
+          for f in *.tar.gz; do tar -tzf "$f" > "$RUNNER_TEMP/list"; grep -Fx 'PocketBridge/PocketBridge' "$RUNNER_TEMP/list"; done
+          unzip -tq *-simulator-arm64.zip
+      - name: Publish the approved prerelease without replacing earlier versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SOURCE=$(jq -r .source distribution/approved-0.5.json)
+          if ! gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release create "$VERSION" packages/* --target "$SOURCE" --prerelease --latest=false \
+              --title 'PocketBridge v0.5.0-alpha · One-scan pairing and Linux call devices' \
+              --notes-file distribution/NOTES-0.5.md
+          fi
+          gh api "repos/$GH_REPO/releases/tags/$VERSION" > "$RUNNER_TEMP/published.json"
+          python3 - "$RUNNER_TEMP/published.json" "$SOURCE" <<'PY'
+          import hashlib, json, pathlib, sys
+          release = json.load(open(sys.argv[1]))
+          assert release["prerelease"] and not release["draft"] and release["target_commitish"] == sys.argv[2]
+          actual = {a["name"]: a["digest"] for a in release["assets"]}
+          expected = {p.name: "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()
+                      for p in pathlib.Path("packages").iterdir()}
+          assert actual == expected
+          PY
+      - name: Download every asset as an anonymous visitor and compare all bytes
+        run: |
+          set -euo pipefail
+          for path in packages/*; do
+            name=$(basename "$path")
+            curl --proto '=https' -fsSL --retry 6 --retry-all-errors --max-time 120 \
+              "https://github.com/$GH_REPO/releases/download/$VERSION/$name" -o "$RUNNER_TEMP/download"
+            cmp "$path" "$RUNNER_TEMP/download"
+            echo "Verified anonymous download $name"
+          done

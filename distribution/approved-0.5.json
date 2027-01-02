@@ -1,0 +1,143 @@
+{
+  "source": "86873e841dcf350c8fd1781f34599aecbdb802d931cf2ccf19c0c722ced030bc",
+  "jobs": [
+    {
+      "id": 53233314935,
+      "file": "usb-test.yml",
+      "revision": "07de78d7f07e8d771faa4538d7c8d9ee63f4b1fe1b05a7d5152a5426e614e59e",
+      "artifacts": [
+        {
+          "id": 18439327150,
+          "name": "PocketBridge-Linux-AV-preview",
+          "digest": "sha256:9938b18a5f011178230e339c71bbb8c575fa0d3d50afc5f8247522d764ddacd3",
+          "files": [
+            "LINUX-NOTICES.txt",
+            "PocketBridge-USB-test-android.apk",
+            "PocketBridge-USB-test-linux-x86_64.deb",
+            "SHA256SUMS",
+            "TEST-MANIFEST.json"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 53233315078,
+      "file": "linux-desktop.yml",
+      "revision": "07de78d7f07e8d771faa4538d7c8d9ee63f4b1fe1b05a7d5152a5426e614e59e",
+      "artifacts": []
+    },
+    {
+      "id": 53233314949,
+      "file": "portable-linux.yml",
+      "revision": "07de78d7f07e8d771faa4538d7c8d9ee63f4b1fe1b05a7d5152a5426e614e59e",
+      "artifacts": [
+        {
+          "id": 18438483945,
+          "name": "linux-appimage",
+          "digest": "sha256:9f3c299fdfde92c65ef5536794dc3201731e0cbe320564cf9b4af08a61611a01",
+          "files": [
+            "PocketBridge-0.5.0-alpha-linux-x86_64.AppImage"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 53233314900,
+      "file": "linux-arm.yml",
+      "revision": "07de78d7f07e8d771faa4538d7c8d9ee63f4b1fe1b05a7d5152a5426e614e59e",
+      "artifacts": [
+        {
+          "id": 18438942126,
+          "name": "linux-arm64",
+          "digest": "sha256:adb35cee88a9c3e1856a5086377a9b187e1d2a5fbf9cb02642c53bfd67d5947f",
+          "files": [
+            "PocketBridge-0.5.0-alpha-linux-arm64.AppImage",
+            "PocketBridge-0.5.0-alpha-linux-arm64.deb",
+            "LINUX-ARM64-NOTICES.txt"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 53233001180,
+      "file": "windows-preview.yml",
+      "revision": "bf97d385f6d8f69ed915cb3d40d8270a9f6155b3ce49e1a5cbac4491787ac9cf",
+      "artifacts": [
+        {
+          "id": 18439011637,
+          "name": "windows-x64",
+          "digest": "sha256:ed3ffa30d644c79289658d42cb672d0c837650f575483c558f879498782b53d8",
+          "files": [
+            "PocketBridge-0.5.0-alpha-windows-x64-setup.exe",
+            "PocketBridge-0.5.0-alpha-windows-x64.exe",
+            "WINDOWS-NOTICES.txt"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 53233592476,
+      "file": "apple-preview.yml",
+      "revision": "86873e841dcf350c8fd1781f34599aecbdb802d931cf2ccf19c0c722ced030bc",
+      "artifacts": [
+        {
+          "id": 18440135829,
+          "name": "macos-x86_64",
+          "digest": "sha256:3c57b459056fd112305d5c4d44d7f7e62136df937ce2f24afa0f917e2daea09e",
+          "files": [
+            "PocketBridge-0.5.0-alpha-macos-x86_64.tar.gz"
+          ]
+        },
+        {
+          "id": 18439616577,
+          "name": "macos-arm64",
+          "digest": "sha256:075e8a4e9b0a4b78b087d66d819303c7af8ac41e048cb175cd2ae09c73380bd9",
+          "files": [
+            "PocketBridge-0.5.0-alpha-macos-arm64.tar.gz"
+          ]
+        },
+        {
+          "id": 18439556474,
+          "name": "ios-simulator",
+          "digest": "sha256:5c78147cf6bc9ad69cbbbf28979c59c48bbfae52721f98ac51cd8123daf4e4be",
+          "files": [
+            "PocketBridge-0.5.0-alpha-ios-simulator-arm64.zip"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 53233001240,
+      "file": "check.yml",
+      "revision": "bf97d385f6d8f69ed915cb3d40d8270a9f6155b3ce49e1a5cbac4491787ac9cf",
+      "artifacts": []
+    },
+    {
+      "id": 53233001341,
+      "file": "android-source.yml",
+      "revision": "bf97d385f6d8f69ed915cb3d40d8270a9f6155b3ce49e1a5cbac4491787ac9cf",
+      "artifacts": []
+    },
+    {
+      "id": 53233001179,
+      "file": "ios-source.yml",
+      "revision": "bf97d385f6d8f69ed915cb3d40d8270a9f6155b3ce49e1a5cbac4491787ac9cf",
+      "artifacts": []
+    }
+  ],
+  "expected": [
+    "PocketBridge-0.5.0-alpha-android.apk",
+    "PocketBridge-0.5.0-alpha-linux-x86_64.deb",
+    "PocketBridge-0.5.0-alpha-linux-arm64.deb",
+    "PocketBridge-0.5.0-alpha-linux-x86_64.AppImage",
+    "PocketBridge-0.5.0-alpha-linux-arm64.AppImage",
+    "PocketBridge-0.5.0-alpha-windows-x64-setup.exe",
+    "PocketBridge-0.5.0-alpha-windows-x64.exe",
+    "PocketBridge-0.5.0-alpha-macos-arm64.tar.gz",
+    "PocketBridge-0.5.0-alpha-macos-x86_64.tar.gz",
+    "PocketBridge-0.5.0-alpha-ios-simulator-arm64.zip",
+    "WINDOWS-NOTICES.txt",
+    "LINUX-ARM64-NOTICES.txt",
+    "LINUX-NOTICES.txt"
+  ]
+}
