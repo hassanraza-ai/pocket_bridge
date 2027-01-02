@@ -9,8 +9,8 @@ Choose a successful [Studio migration run](https://github.com/hassanraza-ai/pock
 ### Linux x86-64
 
 1. Install the [0.5.2 Linux x86-64 DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.5.2-alpha) and quit any existing PocketBridge desktop window with **Quit**. A running session keeps its current window.
-2. In a new folder, extract `PocketBridge-Studio-linux-x86_64.tar.gz` and run `./studio` as your desktop user. Keep the extracted files together. The launcher starts the installed receiver and connects it to the dashboard.
-3. Open **Connection options** or **Show pairing code** to continue in the native receiver. The same window handles device setup, approvals, video preview and call test results.
+2. Extract `PocketBridge-Studio-linux-x86_64.tar.gz` in a new folder and run `./studio` as your desktop user. Keep the files together. Studio launches its bundled Rust-backed receiver and uses the GTK adapter and device helpers installed by the DEB. The existing launcher still runs the original receiver.
+3. Scan the pairing QR in Studio and compare the number shown on both devices. Only approve a matching request. Use **Connection & device settings** for setup and the dashboard for tool approvals. Open **Native controls** for troubleshooting.
 4. Check the activity cards. The camera rate measures frames delivered to Linux. A website can display a different rate. The microphone meter shows recent input activity. **Test my call** requires both streams and the browser test prerequisites in [DESKTOP.md](DESKTOP.md).
 5. Closing the dashboard brings back the receiver. Use **Disconnect** to end a session or **Quit** to close the receiver. The normal PocketBridge launcher still works without Studio.
 
@@ -18,20 +18,35 @@ Choose a successful [Studio migration run](https://github.com/hassanraza-ai/pock
 
 1. Install `PocketBridge-Studio-android.apk`. Look for **PocketBridge Studio**. The package ID ends in `.studio`, so the normal app and its saved pairing remain separate. Stop the other app's session before testing. The test key can change between runs. If Android rejects a Studio upgrade, uninstall only the previous Studio app and pair it again.
 2. Plug in the cable and enable USB tethering. No USB debugging or ADB is needed for normal use. Pair in the native app. A new installation has no access to another app's pairing secrets.
-3. While idle, tap **Open device picker**. Choose a shortcut or combine individual devices. Tap **Apply selection**, check the native camera, audio and other options, then tap **Start sharing**. Applying choices alone never starts capture.
+3. From **Link your computer**, choose **Scan computer QR**. Use **Open device picker** to combine devices or apply a shortcut. Check camera, file and background options, then tap **Start sharing**. Applying choices alone never starts capture. Manual pairing accepts the desktop address and code in Android dialogs.
 4. To switch tools, stop sharing without disconnecting, then reopen the picker. Drawing tablet and gamepad each run alone. Picking either replaces the previous combination. The PC may ask for approval the first time each input is used on that connection.
-5. Use the existing device switches if the picker is unavailable. Background operation still uses the existing Android notification and Linux **Keep running on close** option.
+5. **Use native controls** returns to the classic interface until you reopen the app. Background sharing still requires the Android notification. The Linux **Keep running on close** setting applies to the receiver window.
 
 ## Implementation and limits
 
-- Flutter renders responsive layouts and short transitions. The Linux microphone meter has its own listener and repaint boundary. The rest of the dashboard updates when visible state changes. Android batches switch updates and reuses unchanged shortcut backgrounds.
-- Rust ABI v1 handles 17 device bits and stream freshness. Dart uses scalar FFI calls. The Android activity is private and returns a selection through a platform channel. Kotlin validates the mask again before changing native switches.
-- The GTK host owns the single receiver. It sends an allowlist of status fields to Flutter over a child pipe at most five times per second. The dashboard receives no QR codes, keys, file contents, coordinates, camera frames or raw audio. Consent stays in the native window. An unresponsive dashboard cannot block the receiver's telemetry writes.
-- The preview targets Android and Linux x86-64. The Linux host depends on the 0.5.2 GTK interface. Windows, Apple platforms and Linux ARM builds retain their existing interfaces. Transport, media codecs, input delivery, device drivers and permission lifetimes have not migrated to Rust.
+| Area | Flutter | Platform responsibility |
+| --- | --- | --- |
+| Android setup | Connection screen, trust and background settings, picker, tool options | Android scanner, manual entry dialogs, biometrics and OS permission prompts |
+| Android live session | Status, session controls, slides, media keys, playback, documents, desk view, radio and transfer commands | Kotlin handles capture, file and OS dialogs, touchpad, keyboard input, gamepad, pen, camera and monitor surfaces |
+| Linux | Pairing QR, comparison, access requests, preview, sensors, call test, transfers, Bluetooth accessories, hotspot status, display selection and settings | GTK adapter, security confirmations, file choosers, installer, compositor portals and service lifecycle |
+
+### Session lifetime
+
+Each socket has its own Rust state. Successful manual pairing enters streaming. Automatic reconnect enters standby with nothing shared. Stopping a tool drains the old inputs and awaits acknowledgement before standby. A new selection resumes on the same socket. The Android acknowledgement timeout is 10 seconds and standby expires after 30 minutes. Closing a session makes its Rust state terminal. Platform code handles authentication, transport, timers, held input cleanup and device grants.
+
+Linux checks each displayed request revision against the native controls before invoking an action. Replacing an approval request invalidates older clicks. Android sends versioned commands to its existing activity.
+
+### Local data
+
+The private child pipe now carries the pairing QR, comparison or manual code, reduced JPEG preview, device labels, shared readings, file status and diagnostic text needed to render the desktop. Treat it as sensitive. Never log or persist the payload. Flutter evicts cached pairing and preview images when replaced or removed. Only the latest unsent snapshot is queued. The preview updates at most five times per second independently of the webcam. Raw audio, file bytes, saved pairing keys and native approval handles stay outside this pipe.
+
+Android keeps pairing input in protected native dialogs. Flutter sees selections, live status and text the user enters for a transfer. Only explicit actions submit a transfer.
+
+Studio targets Android and Linux x86-64. Linux ARM, Windows and Apple builds retain their existing interfaces.
 
 ## Build and test
 
-The [workflow](.github/workflows/studio.yml) pins the Flutter version and stages generated platform runners in a temporary directory. It overlays the native Android sources, adds the private Flutter activity and compiles the Rust library for each packaged CPU. Release-mode Android previews use a temporary test signature. The Linux job verifies the DEB digest before installation.
+The [workflow](.github/workflows/studio.yml) stages Flutter runners and overlays Android sources in a temporary directory. It builds optimized Android code with a temporary test signature. On Linux it extracts a disposable source tree, applies [the receiver adapter](studio/receiver.py), runs session tests and freezes the receiver with its Rust library. The installed DEB is checked against its pinned digest. Both staging scripts check source anchors, so changes to native entry points need corresponding adapter updates.
 
 Run the platform-independent checks from the repository root with Rust and Python 3.10 or newer.
 
@@ -56,10 +71,10 @@ PB_TEST_CORE="$root/studio/core/target/release/libpocket_core.so" flutter test
 
 ## Verified preview
 
-[Studio run 53270320050](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53270320050) passed three Rust tests, three Python bridge tests, static analysis and five Flutter tests. The Linux x86-64 build exchanged telemetry with the installed receiver under Xvfb. An Android 14 emulator applied and reopened the mic and controls combination, then switched to drawing tablet and reopened it. This tests selection and restoration before sharing.
+[Studio run 53274454426](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53274454426) passed five Rust tests, four host tests, seven Flutter tests, 15 receiver tests and a 50-cycle JNI replay. Linux launched under Xvfb. The Android 14 emulator restored the mic and controls selection, switched to drawing tablet, and connected the built APK to a Rust-backed receiver with virtual outputs. Battery readings stopped in standby, resumed over the same socket and cleared on disconnect. This test used manual pairing and an emulator-only ADB tunnel. Physical tethering, camera performance, sensor accuracy and battery consumption still need hardware validation.
 
 The separate [native regression run](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53269373546) exercised pairing, streaming and reconnection. Browser tests with synthetic media at 1280 × 720 averaged 29.99 fps on PipeWire and 30.04 fps on PulseAudio over 20 seconds each. Both detected sound in 200 of 200 probes. These results cover the existing receiver and virtual devices. Physical phone performance, battery drain, and frame pacing with both Studio screens in use still need measurement.
 
 ## Next validation steps
 
-Compare the two interfaces on the same devices. Check a single pairing through mic-only, call, mouse and keyboard, drawing tablet, then gamepad. Test Cancel and denial, close and reopen, session expiry and cable removal. Measure frame pacing, input latency, audio gaps and temperature during a tethered call before moving media or session ownership. See the [migration sequence](STACK.md) and [hardware checklist](HARDWARE.md).
+Compare the two interfaces on the same devices. Check a single pairing through mic-only, call, mouse and keyboard, drawing tablet, then gamepad. Test Cancel and denial, close and reopen, session expiry and cable removal. Measure frame pacing, input latency, audio gaps and temperature during a tethered call before promoting the preview. See the [migration sequence](STACK.md) and [hardware checklist](HARDWARE.md).

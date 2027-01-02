@@ -2,7 +2,7 @@
 
 Use a phone's camera, microphone and motion sensors on a computer over an existing USB tether or local network. No cloud relay. **Experimental developer preview.** The Python receiver supports browser clients and native [Android](android/README.md) and [iPhone](ios/README.md) client source. See [test evidence](PROGRESS.md), [phone testing checklist](HARDWARE.md) and [cross-platform plan](ROADMAP.md).
 
-**UI migration preview** · [Try PocketBridge Studio on Linux and Android](STUDIO.md). Studio is an optional test build with a Flutter dashboard, device picker and shared Rust logic.
+**UI migration preview** · [Try PocketBridge Studio on Linux and Android](STUDIO.md). Studio is an optional test build with Flutter session screens and Rust lifecycle code shared by the Android client and Linux receiver.
 
 | Component | Current scope |
 |---|---|

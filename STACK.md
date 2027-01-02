@@ -2,7 +2,7 @@
 
 ## What to build next
 
-I recommend **Flutter for the product UI, Rust for the connection core, and platform code for devices**. Start with the Linux desktop as a pilot and keep shipping the working Kotlin and GTK apps during the transition. The [Studio preview](STUDIO.md) starts this migration with the Android tool picker, the Linux activity dashboard and Rust device selection and stream status. Kotlin, Python and GTK still own sharing, transport and consent.
+I recommend **Flutter for the product UI, Rust for the connection core, and platform code for devices**. Start with the Linux desktop as a pilot and keep shipping the working Kotlin and GTK apps during the transition. The [Studio preview](STUDIO.md) uses Flutter session screens and shared Rust lifecycle code in the Linux receiver and Android client. Native adapters handle transport, device I/O and operating system permissions.
 
 A single experience matters most where people switch devices. A phone and PC should agree on who is connected, what is live, what needs consent, and how to stop. Keep these as separate states. A paired phone can have zero active devices. Only the same connection may reuse a previously approved input mode.
 
