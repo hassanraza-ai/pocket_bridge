@@ -6,10 +6,12 @@ These are development builds. A green automated run covers its named tests only.
 |---|---|---|
 | Android 8+ | Foreground camera, microphone, readings, input and playback. Android 14 emulator tests exercise pairing, TLS, reconnect and generated media. Optional local biometric confirmation needs Android 11+. | Real Android versions, USB cable, camera cadence, stylus, sensor quality, battery and heat. |
 | Ubuntu and Debian x86-64 and ARM64 | [GTK desktop](DESKTOP.md) in the test DEB. PulseAudio or PipeWire-Pulse and v4l2loopback. [CLI](LINUX_AV.md) and browser dashboard for manual modes. | Physical desktops, ARM64 virtual devices and drivers, Wayland, actual reboot, Secure Boot where enabled, meeting sites, installed Firefox policies, OBS, 30-minute call and ten replug cycles. |
-| Windows x64 | Interactive receiver preview. Manual private adapter selection. Preinstalled OBS Virtual Camera or Unity Video Capture, a compatible VB-Audio cable and optional pointer control. | Windows 11 client, real installed drivers, audio routing, latency, sleep, desktop permission and conferencing checks. Windows Server CI does not validate Windows 11 devices. |
-| macOS and iOS | Intel and Apple silicon terminal builds, plus the ARM64 iOS Simulator build and iPhone source. | Signing and real app and device compatibility. No notarized Mac app or signed iPhone installer. |
+| Windows x64 | [Flutter and Rust Studio preview](workstation/TESTING.md) and compatibility receiver. Manual private adapter selection. Preinstalled OBS Virtual Camera or Unity Video Capture, a compatible VB-Audio cable and optional pointer control. | Windows 11 client, real installed drivers, audio routing, latency, sleep, desktop permission and conferencing checks. Windows Server CI does not validate Windows 11 devices. |
+| macOS and iOS | Intel and Apple silicon Flutter and Rust Studio previews with the compatibility terminal receiver, plus the ARM64 iOS Simulator build and iPhone source. | Signing and real app and device compatibility. No notarized Mac app or signed iPhone installer. |
 
 ## Windows setup preview
+
+For the new [Studio preview](workstation/TESTING.md), open the Flutter app, select optional outputs and choose the desktop interface. The following console instructions apply to the earlier public release and the bundled Compatibility receiver.
 
 Use the console on a trusted private network. With the phone supplying USB tethering, select the PC address on that adapter. Automatic tether discovery and GTK currently target Linux. The Windows build accepts `PocketBridge.exe --list-devices` to inspect recognized endpoints. It looks for the default friendly names of registered [pyvirtualcam backends](https://github.com/letmaik/pyvirtualcam) and stereo VB-Audio playback endpoints that accept 48 kHz samples. Renamed devices and unsupported formats may be absent. The discovery list is a hint, and a registration can be stale.
 

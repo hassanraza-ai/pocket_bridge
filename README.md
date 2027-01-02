@@ -7,7 +7,7 @@ Use a phone's camera, microphone and motion sensors on a computer over an existi
 | Component | Current scope |
 |---|---|
 | Phone | Android and iPhone apps or an HTTPS tab targeting Android Chrome and iOS Safari. Browser support and permissions determine available features. |
-| Desktop | Flutter Linux Studio app and separate legacy dashboard targeting Linux, Windows and macOS. Shows video, microphone peak and six motion axes. |
+| Desktop | Flutter Studio on Linux and [Windows and Mac development builds](STUDIO.md#windows-and-macos-studio-test-builds), with a separate legacy dashboard. Shows video, microphone peak and six motion axes. |
 | Virtual webcam | Optional [pyvirtualcam](https://github.com/letmaik/pyvirtualcam) adapter. Requires an installed backend. |
 | Virtual microphone | Optional Linux adapter using pactl and pacat via PulseAudio or pipewire-pulse. Optional stereo playback into a preinstalled virtual cable on Windows or macOS. |
 

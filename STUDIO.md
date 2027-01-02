@@ -26,7 +26,18 @@
 
 The desktop sends its latest snapshot through a private child pipe. It can contain pairing material, preview frames, selected readings, filenames and intentionally shared text. Do not log it. Raw microphone audio, file contents, saved pairing keys and privileged handles stay with the receiver. Disconnect before handing the device to another person.
 
-The previous Python receiver remains in the repository for browser clients, other platforms and reference tests. The Studio build uses Python for staging and QA only. Windows and Apple packages are unchanged.
+The previous Python receiver remains in the repository for browser clients, other platforms and reference tests. The Linux and Android Studio build uses Python for staging and QA only.
+
+## Windows and macOS Studio test builds
+
+[Native build and test results](https://github.com/hassanraza-ai/pocket_bridge/actions/runs/53345335587) · [Install and test](workstation/TESTING.md) · [Packaging workflow](.github/workflows/workstation.yml)
+
+The 0.8 development builds cover Windows x64, Intel macOS and Apple silicon. The Flutter dashboard uses a private pipe to a Rust receiver and loads the shared Rust session library. Select the computer's private address for USB tethering or trusted Wi-Fi. One-scan pairing requires matching numbers. Stop sharing returns to standby. Disconnect ends access.
+
+The optional Compatibility tool retains the earlier command line, browser dashboard and direct ADB mode. Virtual camera and Windows cable output also use its bundled Python adapters. No separate Python install is required. The Mac app has an ad hoc development signature and lacks notarization. Windows packages are unsigned. Website downloads remain on the existing public releases.
+
+All three packaged receivers passed loopback checks for TLS pinning, pairing, replay rejection, tool switches, synthetic 720p JPEG preview, PCM metering, media cleanup, input refusal, radio commands and text transfer. Flutter startup and the packaged compatibility dashboard were tested. Windows also passed clean installation, reinstallation and removal with a user file preserved. Physical USB, actual camera and audio drivers, OS accessibility grants, sustained performance and meeting app compatibility still require hardware testing.
+
 
 ## Verification
 
