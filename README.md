@@ -2,12 +2,12 @@
 
 Use a phone's camera, microphone and motion sensors on a computer over an existing USB tether or local network. No cloud relay. **Experimental developer preview.** The Python receiver supports browser clients and native [Android](android/README.md) and [iPhone](ios/README.md) client source. See [test evidence](PROGRESS.md), [phone testing checklist](HARDWARE.md) and [cross-platform plan](ROADMAP.md).
 
-**UI migration preview** · [Try PocketBridge Studio on Linux and Android](STUDIO.md). Studio is an optional test build with Flutter session screens and Rust lifecycle code shared by the Android client and Linux receiver.
+**Standalone desktop preview** · [Try PocketBridge Studio on Linux and Android](STUDIO.md). Studio is an optional test build with Flutter session screens and Rust lifecycle code shared by the Android client and Linux receiver.
 
 | Component | Current scope |
 |---|---|
 | Phone | Android and iPhone apps or an HTTPS tab targeting Android Chrome and iOS Safari. Browser support and permissions determine available features. |
-| Desktop | Native Linux GTK app and local dashboard targeting Linux, Windows and macOS. Shows video, microphone peak and six motion axes. |
+| Desktop | Linux Studio app with GTK fallback and local dashboard targeting Linux, Windows and macOS. Shows video, microphone peak and six motion axes. |
 | Virtual webcam | Optional [pyvirtualcam](https://github.com/letmaik/pyvirtualcam) adapter. Requires an installed backend. |
 | Virtual microphone | Optional Linux adapter using pactl and pacat via PulseAudio or pipewire-pulse. Optional stereo playback into a preinstalled virtual cable on Windows or macOS. |
 
@@ -17,28 +17,28 @@ Review [permissions and revocation](SECURITY.md) and [upgrading, troubleshooting
 
 [Development plan](PLAN.md) · [Product priorities](PRODUCT.md) · [Use Android as a mouse and keyboard](PERIPHERALS.md#mouse-and-keyboard)
 
-**Android and Linux DEB · v0.5.2-alpha** · [Switch tools after one scan](DESKTOP.md#switch-tools-without-scanning-again) · [Input approval help](PERIPHERALS.md#if-the-phone-still-asks-for-approval) · [Recommended cross-platform stack](STACK.md)
+**Android and Linux DEB · v0.6.0-alpha** · [Switch tools after one scan](DESKTOP.md#switch-tools-without-scanning-again) · [Input approval help](PERIPHERALS.md#if-the-phone-still-asks-for-approval) · [Recommended cross-platform stack](STACK.md)
 
 ## [Download PocketBridge](https://hassanraza-ai.github.io/pocket_bridge/)
 
 | Platform | Download | Pairing |
 |---|---|---|
-| Android 8+ | [APK](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.2-alpha/PocketBridge-0.5.2-alpha-android.apk) | Optional background sharing |
-| Linux x86-64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.2-alpha/PocketBridge-0.5.2-alpha-linux-x86_64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-x86_64.AppImage) | One scan in GTK, manual in dashboard |
-| Linux ARM64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.2-alpha/PocketBridge-0.5.2-alpha-linux-arm64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-arm64.AppImage) | One scan in GTK, manual in dashboard |
+| Android 8+ | [APK](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.6.0-alpha/PocketBridge-0.6.0-alpha-android.apk) | Optional background sharing |
+| Linux x86-64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.6.0-alpha/PocketBridge-0.6.0-alpha-linux-x86_64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-x86_64.AppImage) | One scan in Studio, manual in dashboard |
+| Linux ARM64 | [Desktop DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.6.0-alpha/PocketBridge-0.6.0-alpha-linux-arm64.deb) · [AppImage](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-linux-arm64.AppImage) | One scan in Studio, manual in dashboard |
 | Windows x64 | [Installer](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-windows-x64-setup.exe) · [Portable EXE](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-windows-x64.exe) | Manual |
 | macOS | [Apple silicon](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-macos-arm64.tar.gz) · [Intel](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-macos-x86_64.tar.gz) | Manual, terminal receiver |
 | Xcode on Apple silicon | [iOS Simulator ZIP](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/PocketBridge-0.5.0-alpha-ios-simulator-arm64.zip) | Development only, no physical iPhone installer |
 
-[Android and DEB checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.2-alpha/SHA256SUMS) · [Android and DEB manifest](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.2-alpha/TEST-MANIFEST.json) · [Release notes](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.5.2-alpha) · [Previous releases](https://github.com/hassanraza-ai/pocket_bridge/releases)
+[Android and DEB checksums](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.6.0-alpha/SHA256SUMS) · [Android and DEB manifest](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.6.0-alpha/TEST-MANIFEST.json) · [Release notes](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.6.0-alpha) · [Previous releases](https://github.com/hassanraza-ai/pocket_bridge/releases)
 
 AppImages, Windows and Apple downloads use v0.5.0-alpha. [Checksums for those files](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/SHA256SUMS) · [Build manifest](https://github.com/hassanraza-ai/pocket_bridge/releases/download/v0.5.0-alpha/TEST-MANIFEST.json)
 
 For one-scan pairing and system-wide call devices use the Android APK and Linux DEB. The Android debug key is temporary. Reinstalling can clear saved pairing. Windows builds are unsigned and macOS builds lack notarization. See [installation and rollback](docs/README.md) and [hardware checks](HARDWARE.md).
 
-## Linux desktop · v0.5.2-alpha
+## Linux desktop · v0.6.0-alpha
 
-[Install and use the native GTK app](DESKTOP.md). Its setup window can prepare the camera driver and audio utilities on Ubuntu and Debian after administrator approval. Scan once, compare numbers and approve on Linux. The window monitors camera and microphone health automatically. Select **Use manual code** for older clients. The desktop has its own private receiver connection.
+[Install and use the standalone Studio desktop](STUDIO.md). Its setup window can prepare the camera driver and audio utilities on Ubuntu and Debian after administrator approval. Scan once, compare numbers and approve on Linux. The window monitors camera and microphone health automatically. Select **Use manual code** for older clients. The desktop has its own private receiver connection.
 
 The [Android and Linux peripheral preview](PERIPHERALS.md) offers **Microphone only**, **Camera only**, **Call**, **Mic + controls**, **Mouse & keyboard** and **Speaker**. Tap **Stop sharing** on the phone to change tools without scanning. The idle connection expires in 30 minutes. It supports a separate phone playback output, a touchpad with tap and drag, explicit text entry, gamepad and a pressure-aware drawing tablet. Approve each input mode once per connection. The desktop can set up the drawing tablet or gamepad through a system prompt. [Keep sharing in the background](DESKTOP.md#keep-sharing-in-the-background) on Android and Linux.
 

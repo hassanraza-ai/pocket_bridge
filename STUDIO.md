@@ -1,22 +1,22 @@
 # PocketBridge Studio
 
-Studio is an opt-in preview of the Flutter interface and Rust device logic. The public Android app and Linux receiver remain on the existing release. Studio uses the same transport and permissions. You can try either side separately.
+Studio 0.6.0-alpha includes the Flutter desktop, Rust-backed receiver, GTK controls and setup helpers in one DEB. No previous PocketBridge installation or Flutter SDK is required.
 
 ## Try the preview
 
-Choose a successful [Studio migration run](https://github.com/hassanraza-ai/pocket_bridge/actions/workflows/studio.yml) and download its artifacts while signed in to GitHub. The artifacts expire after 14 days. Extract the downloaded ZIP first.
+Download the [Android APK and one Linux DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.6.0-alpha). Check the downloaded files with the release SHA256SUMS before installing.
 
-### Linux x86-64
+### Linux x86-64 and ARM64
 
-1. Install the [0.5.2 Linux x86-64 DEB](https://github.com/hassanraza-ai/pocket_bridge/releases/tag/v0.5.2-alpha) and quit any existing PocketBridge desktop window with **Quit**. A running session keeps its current window.
-2. Extract `PocketBridge-Studio-linux-x86_64.tar.gz` in a new folder and run `./studio` as your desktop user. Keep the files together. Studio launches its bundled Rust-backed receiver and uses the GTK adapter and device helpers installed by the DEB. The existing launcher still runs the original receiver.
+1. Quit running receivers. From your downloads directory, run `uname -m`. For `x86_64`, run `sudo apt install ./PocketBridge-0.6.0-alpha-linux-x86_64.deb`. For `aarch64`, use `sudo apt install ./PocketBridge-0.6.0-alpha-linux-arm64.deb`. APT installs system dependencies and upgrades an existing 0.5.2 test DEB in place. Review any proposed removals before proceeding.
+2. Open PocketBridge from Applications or run `pocketbridge-desktop` as the desktop user. Open **Connection & device settings** to review optional system camera and microphone setup. You can also start the GTK fallback with `pocketbridge-classic` when Studio is closed.
 3. Scan the pairing QR in Studio and compare the number shown on both devices. Only approve a matching request. Use **Connection & device settings** for setup and the dashboard for tool approvals. Open **Native controls** for troubleshooting.
 4. Check the activity cards. The camera rate measures frames delivered to Linux. A website can display a different rate. The microphone meter shows recent input activity. **Test my call** requires both streams and the browser test prerequisites in [DESKTOP.md](DESKTOP.md).
 5. Closing the dashboard brings back the receiver. Use **Disconnect** to end a session or **Quit** to close the receiver. The normal PocketBridge launcher still works without Studio.
 
 ### Android
 
-1. Install `PocketBridge-Studio-android.apk`. Look for **PocketBridge Studio**. The package ID ends in `.studio`, so the normal app and its saved pairing remain separate. Stop the other app's session before testing. The test key can change between runs. If Android rejects a Studio upgrade, uninstall only the previous Studio app and pair it again.
+1. Install `PocketBridge-0.6.0-alpha-android.apk`. Look for **PocketBridge Studio**. The package ID ends in `.studio`, so the normal app and its saved pairing remain separate. Stop the other app's session before testing. The test key can change between runs. If Android rejects a Studio upgrade, uninstall only the previous Studio app and pair it again.
 2. Plug in the cable and enable USB tethering. No USB debugging or ADB is needed for normal use. Pair in the native app. A new installation has no access to another app's pairing secrets.
 3. From **Link your computer**, choose **Scan computer QR**. Use **Open device picker** to combine devices or apply a shortcut. Check camera, file and background options, then tap **Start sharing**. Applying choices alone never starts capture. Manual pairing accepts the desktop address and code in Android dialogs.
 4. To switch tools, stop sharing without disconnecting, then reopen the picker. Drawing tablet and gamepad each run alone. Picking either replaces the previous combination. The PC may ask for approval the first time each input is used on that connection.
@@ -42,11 +42,11 @@ The private child pipe now carries the pairing QR, comparison or manual code, re
 
 Android keeps pairing input in protected native dialogs. Flutter sees selections, live status and text the user enters for a transfer. Only explicit actions submit a transfer.
 
-Studio targets Android and Linux x86-64. Linux ARM, Windows and Apple builds retain their existing interfaces.
+Studio targets Android and Linux x86-64 and ARM64. Windows and Apple builds retain their existing interfaces.
 
 ## Build and test
 
-The [workflow](.github/workflows/studio.yml) stages Flutter runners and overlays Android sources in a temporary directory. It builds optimized Android code with a temporary test signature. On Linux it extracts a disposable source tree, applies [the receiver adapter](studio/receiver.py), runs session tests and freezes the receiver with its Rust library. The installed DEB is checked against its pinned digest. Both staging scripts check source anchors, so changes to native entry points need corresponding adapter updates.
+The [workflow](.github/workflows/studio.yml) stages Flutter runners and overlays Android sources in a temporary directory. It builds optimized Android code with a temporary test signature. On Linux it extracts a disposable source tree, applies [the receiver adapter](studio/receiver.py), runs session tests and freezes the receiver with its Rust library. Each DEB is installed on a runner without a previous PocketBridge installation. The workflow launches the installed desktop and receiver under Xvfb. Both staging scripts check source anchors, so changes to native entry points need corresponding adapter updates.
 
 Run the platform-independent checks from the repository root with Rust and Python 3.10 or newer.
 

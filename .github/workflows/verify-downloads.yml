@@ -67,7 +67,7 @@ jobs:
           assert len(set(links)) == len(links) == 14 and all(url.startswith(prefix) for url in links)
           digests = {}
           sizes = {}
-          for version in ("v0.5.0-alpha", "v0.5.2-alpha"):
+          for version in ("v0.5.0-alpha", "v0.6.0-alpha"):
               # Only the hardcoded GitHub metadata endpoint uses the read-only workflow token.
               request = urllib.request.Request(
                   "https://api.github.com/repos/hassanraza-ai/pocket_bridge/releases/tags/" + version,
@@ -78,7 +78,7 @@ jobs:
               sizes.update({a["browser_download_url"]: a["size"] for a in assets})
           public_files = {u for u in digests if not u.endswith("NOTICES.txt")
                           and not ("/v0.5.0-alpha/" in u and u.endswith((".deb", ".apk")))}
-          assert len([u for u in public_files if "/v0.5.2-alpha/" in u]) == 5
+          assert len([u for u in public_files if "/v0.6.0-alpha/" in u]) == 5
           assert set(links) == public_files, (set(links) ^ public_files)
           for url in links:
               assert url in digests
